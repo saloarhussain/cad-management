@@ -473,14 +473,35 @@ async function getNextOrderId(userId: string, supabase: any, orderDate?: any): P
   return await getNextGstInvoiceNumber(supabase, orderDate);
 }
 
+function extractTagValue(tags: any, prefix: string): string | null {
+  if (!Array.isArray(tags)) return null;
+  const match = tags.find((t: any) => typeof t === 'string' && t.startsWith(prefix));
+  return match ? match.slice(prefix.length).trim() : null;
+}
+
+function syncSourceTags(baseTags: any, source: string, sourceRef: string): string[] {
+  const tags = Array.isArray(baseTags) ? [...baseTags] : [];
+  const filtered = tags.filter(
+    (t: any) => typeof t === 'string' && !t.startsWith('SOURCE:') && !t.startsWith('REF:')
+  );
+  filtered.push(`SOURCE:${source}`);
+  if (sourceRef) {
+    filtered.push(`REF:${sourceRef}`);
+  }
+  return filtered;
+}
+
+function normalizeProjectSource(rawSource?: string | null): 'Direct' | 'Fiverr' | 'Upwork' | 'Other' {
+  if (rawSource === 'Fiverr' || rawSource === 'Upwork' || rawSource === 'Other') return rawSource;
+  return 'Direct';
+}
+
 export async function saveProject(formData: FormData) {
   try {
     const { user, supabase } = await getAuthenticatedUser();
     
     // Determine source: Direct | Fiverr | Upwork | Other (default to Direct)
-    const rawSource = (formData.get('source') as string) || 'Direct';
-    const source: 'Direct' | 'Fiverr' | 'Upwork' | 'Other' = 
-      rawSource === 'Fiverr' ? 'Fiverr' : rawSource === 'Upwork' ? 'Upwork' : rawSource === 'Other' ? 'Other' : 'Direct';
+    const source = normalizeProjectSource(formData.get('source') as string);
 
     // Source reference (e.g. Fiverr order ID: FO8234038CF82, Upwork contract ID, etc.) - Optional
     let source_ref = ((formData.get('source_ref') as string) || '').trim();
@@ -506,12 +527,7 @@ export async function saveProject(formData: FormData) {
         }
       }
       // Ensure source and source_ref are safely tracked in tags for backwards compatibility
-      baseTags = baseTags.filter(t => !t.startsWith('SOURCE:') && !t.startsWith('REF:'));
-      baseTags.push(`SOURCE:${source}`);
-      if (source_ref) {
-        baseTags.push(`REF:${source_ref}`);
-      }
-      return baseTags;
+      return syncSourceTags(baseTags, source, source_ref);
     })();
 
     const newProject = {
@@ -783,7 +799,7 @@ export async function updateProject(projectId: string, data: any) {
   try {
     const { user, supabase } = await getAuthenticatedUser();
     // 1. Check for designer change to sync escrow
-    const { data: oldProject } = await supabase.from('projects').select('designer, description').eq('id', projectId).maybeSingle();
+    const { data: oldProject } = await supabase.from('projects').select('designer, description, tags').eq('id', projectId).maybeSingle();
 
     const desc = data.description !== undefined ? data.description : oldProject?.description;
     const hasManual = Boolean(desc && desc.includes('[MANUAL_PAYMENT]'));
@@ -792,11 +808,23 @@ export async function updateProject(projectId: string, data: any) {
       resolvedPayoutStatus = 'PAID';
     }
 
-    await updateRecord('projects', projectId, {
+    const payload: any = {
       ...data,
       ...(resolvedPayoutStatus !== undefined ? { payoutStatus: resolvedPayoutStatus } : {}),
       updatedAt: new Date().toISOString()
-    }, user.id, supabase);
+    };
+
+    if (data.source !== undefined || data.source_ref !== undefined) {
+      const resolvedSource = normalizeProjectSource(
+        data.source !== undefined ? data.source : extractTagValue(oldProject?.tags, 'SOURCE:')
+      );
+      const resolvedRef = data.source_ref !== undefined
+        ? String(data.source_ref || '').trim()
+        : (extractTagValue(oldProject?.tags, 'REF:') || '');
+      payload.tags = syncSourceTags(data.tags ?? oldProject?.tags, resolvedSource, resolvedRef);
+    }
+
+    await updateRecord('projects', projectId, payload, user.id, supabase);
 
     // 2. Escrow Synchronization
     if (oldProject && data.designer && oldProject.designer !== data.designer) {
@@ -815,8 +843,10 @@ export async function updateProject(projectId: string, data: any) {
       }
     }
 
+    revalidatePath('/');
     revalidatePath('/projects');
     revalidatePath(`/projects/${projectId}`);
+    revalidatePath('/gst-table-13');
     return { success: true };
   } catch (err: any) {
     console.error('[updateProject] Error:', err.message);
@@ -829,19 +859,34 @@ export async function updateProjectAction(formData: FormData) {
     const { user, supabase } = await getAuthenticatedUser();
     const projectId = formData.get('id') as string;
 
-    const { data: existingProj } = await supabase.from('projects').select('orderId, source, source_ref, tags').eq('id', projectId).maybeSingle();
+    let { data: existingProj, error: existingProjErr } = await supabase
+      .from('projects')
+      .select('orderId, source, source_ref, tags, paidAmount')
+      .eq('id', projectId)
+      .maybeSingle();
+
+    if (existingProjErr) {
+      const fallbackRes = await supabase
+        .from('projects')
+        .select('orderId, tags, paidAmount')
+        .eq('id', projectId)
+        .maybeSingle();
+      existingProj = fallbackRes.data as any;
+    }
+
     let orderId = existingProj?.orderId || (formData.get('orderId') as string);
     if (!orderId || !orderId.startsWith('MC/')) {
       const rawOrderDate = (formData.get('orderDate') as string) || undefined;
       orderId = await getNextGstInvoiceNumber(supabase, rawOrderDate);
     }
 
-    const rawSource = (formData.get('source') as string) || existingProj?.source || 'Direct';
-    const source: 'Direct' | 'Fiverr' | 'Upwork' | 'Other' = 
-      rawSource === 'Fiverr' ? 'Fiverr' : rawSource === 'Upwork' ? 'Upwork' : rawSource === 'Other' ? 'Other' : 'Direct';
-    const rawSourceRef = formData.get('source_ref') !== null 
-      ? (formData.get('source_ref') as string).trim() 
-      : (existingProj?.source_ref || '');
+    const existingSource = existingProj?.source || extractTagValue(existingProj?.tags, 'SOURCE:');
+    const existingSourceRef = existingProj?.source_ref || extractTagValue(existingProj?.tags, 'REF:') || '';
+
+    const source = normalizeProjectSource((formData.get('source') as string) || existingSource);
+    const rawSourceRef = formData.get('source_ref') !== null
+      ? (formData.get('source_ref') as string).trim()
+      : existingSourceRef;
 
     const updatedData: any = {
       title: formData.get('title'),
@@ -876,16 +921,22 @@ export async function updateProjectAction(formData: FormData) {
         }
         return val || 'PENDING';
       })(),
-      paidAmount: formData.get('paidAmount'),
+      paidAmount: formData.get('paidAmount') !== null ? formData.get('paidAmount') : existingProj?.paidAmount,
       updatedAt: new Date().toISOString(),
       tags: (() => {
         const val = formData.get('tags');
-        if (!val) return undefined;
-        try {
-          return JSON.parse(val as string);
-        } catch {
-          return (val as string).split(',').map(s => s.trim()).filter(Boolean);
+        let baseTags: string[] = [];
+        if (val) {
+          try {
+            baseTags = JSON.parse(val as string);
+          } catch {
+            baseTags = (val as string).split(',').map(s => s.trim()).filter(Boolean);
+          }
+        } else if (Array.isArray(existingProj?.tags)) {
+          baseTags = [...existingProj.tags];
         }
+        // Keep SOURCE: and REF: tags synced with source & source_ref even if DB columns aren't migrated yet
+        return syncSourceTags(baseTags, source, rawSourceRef);
       })()
     };
 
@@ -1038,8 +1089,10 @@ export async function updateProjectAction(formData: FormData) {
       }
     }
 
+    revalidatePath('/');
     revalidatePath('/projects');
     revalidatePath(`/projects/${projectId}`);
+    revalidatePath('/gst-table-13');
     return { success: true };
   } catch (err: any) {
     console.error('[updateProjectAction] Error:', err.message);

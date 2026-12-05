@@ -24,12 +24,40 @@ const normalizeCurrency = (curr?: string) => {
   return trimmed.toUpperCase();
 };
 
+const resolveProjectSource = (p: any): string => {
+  if (p?.source) return p.source;
+  if (Array.isArray(p?.tags)) {
+    const tag = p.tags.find((t: string) => typeof t === 'string' && t.startsWith('SOURCE:'));
+    if (tag) return tag.replace('SOURCE:', '').trim() || 'Direct';
+  }
+  if (p?.orderId && (p.orderId.startsWith('FO') || p.orderId.startsWith('#FO'))) return 'Fiverr';
+  return 'Direct';
+};
+
+const resolveProjectSourceRef = (p: any): string => {
+  if (p?.source_ref && String(p.source_ref).trim()) return String(p.source_ref).trim();
+  if (Array.isArray(p?.tags)) {
+    const tag = p.tags.find((t: string) => typeof t === 'string' && t.startsWith('REF:'));
+    if (tag) return tag.replace('REF:', '').trim();
+  }
+  if (p?.orderId && (p.orderId.startsWith('FO') || p.orderId.startsWith('#FO'))) {
+    return p.orderId.replace(/^#/, '').trim();
+  }
+  return '';
+};
+
+const normalizeDateInput = (val?: string): string => {
+  if (!val) return '';
+  const match = String(val).trim().match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : '';
+};
+
 const DatePickerFacade = ({ label, isDeadline, name, initialValue }: { label: string, isDeadline?: boolean, name?: string, initialValue?: string }) => {
-  const [date, setDate] = useState(initialValue || "");
+  const [date, setDate] = useState(normalizeDateInput(initialValue));
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (initialValue) setDate(initialValue);
+    setDate(normalizeDateInput(initialValue));
   }, [initialValue]);
 
   const handleClick = () => {
@@ -59,7 +87,6 @@ const DatePickerFacade = ({ label, isDeadline, name, initialValue }: { label: st
           ref={inputRef}
           type="date"
           name={name}
-          required
           value={date}
           onChange={(e) => setDate(e.target.value)}
           className="absolute right-0 top-0 w-12 h-full opacity-0 cursor-pointer" 
@@ -323,8 +350,8 @@ export default function EditProjectPage() {
                 <input type="hidden" name="expense" value={project.expense} />
                 <input type="hidden" name="expenseCurrency" value={normalizeCurrency(project.expenseCurrency) || 'INR'} />
                 <input type="hidden" name="payoutStatus" value={project.payoutStatus || 'PENDING'} />
-                <input type="hidden" name="source" value={project.source || (project.orderId?.startsWith('FO') ? 'Fiverr' : 'Direct')} />
-                <input type="hidden" name="source_ref" value={project.source_ref || (project.orderId?.startsWith('FO') ? project.orderId : '')} />
+                <input type="hidden" name="source" value={resolveProjectSource(project)} />
+                <input type="hidden" name="source_ref" value={resolveProjectSourceRef(project)} />
                 <input type="hidden" name="orderDate" value={project.orderDate} />
                 <input type="hidden" name="deadlineDate" value={project.deadlineDate} />
                 <input type="hidden" name="brief" value={project.description || project.brief} />
@@ -456,7 +483,7 @@ export default function EditProjectPage() {
                             <label className="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400">Source</label>
                             <select 
                               name="source" 
-                              defaultValue={project.source || (project.orderId?.startsWith('FO') ? 'Fiverr' : 'Direct')}
+                              defaultValue={resolveProjectSource(project)}
                               className="w-full bg-surface-container-lowest border-none rounded p-3 text-on-surface focus:ring-2 focus:ring-[#fce003] transition-all text-sm text-white"
                             >
                               <option value="Direct">Direct</option>
@@ -470,7 +497,7 @@ export default function EditProjectPage() {
                             <label className="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400">Source Ref ID (Optional)</label>
                             <input 
                               name="source_ref" 
-                              defaultValue={project.source_ref || (project.orderId?.startsWith('FO') ? project.orderId : '')} 
+                              defaultValue={resolveProjectSourceRef(project)} 
                               placeholder="e.g. FO8234038CF82, Upwork ref, or external PO" 
                               className="w-full bg-surface-container-lowest border-none rounded p-3 text-on-surface focus:ring-2 focus:ring-[#fce003] transition-all text-sm font-mono text-white" 
                               type="text" 
@@ -600,7 +627,7 @@ export default function EditProjectPage() {
                             </select>
                             <span className="material-symbols-outlined absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-[#fce003] scale-75">expand_more</span>
                           </div>
-                          <input name="revenue" required defaultValue={project.revenue} className="w-full bg-transparent border-none p-3 text-white focus:ring-0" type="number" />
+                          <input name="revenue" required step="any" defaultValue={project.revenue} className="w-full bg-transparent border-none p-3 text-white focus:ring-0" type="number" />
                         </div>
                       </div>
                       <div className="space-y-2">
@@ -620,7 +647,7 @@ export default function EditProjectPage() {
                             </select>
                             <span className="material-symbols-outlined absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-error scale-75">expand_more</span>
                           </div>
-                          <input name="expense" required defaultValue={project.expense} className="w-full bg-transparent border-none p-3 text-white focus:ring-0" type="number" />
+                          <input name="expense" required step="any" defaultValue={project.expense} className="w-full bg-transparent border-none p-3 text-white focus:ring-0" type="number" />
                         </div>
                       </div>
                     </div>
