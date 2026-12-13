@@ -3,11 +3,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { updateProjectAction, getDb } from '@/app/actions';
+import { updateProjectAction, getDb, getMySettings } from '@/app/actions';
 import CadFileUpload from '@/components/viewport/CadFileUpload';
 import AuthGuard from '@/components/AuthGuard';
 import { CloudinaryUpload } from '@/components/CloudinaryUpload';
 import { GLOBAL_CURRENCIES } from '@/lib/config';
+import {
+  BankAccountInfo,
+  extractProjectPaymentPrefs,
+  extractReceivingAccounts,
+} from '@/lib/invoiceTemplate';
 
 const normalizeCurrency = (curr?: string) => {
   if (!curr) return 'USD';
@@ -107,12 +112,21 @@ export default function EditProjectPage() {
   const [project, setProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [fixedItems, setFixedItems] = useState<Record<string, boolean>>({});
+  const [receivingAccounts, setReceivingAccounts] = useState<BankAccountInfo[]>([]);
+  const [receivingBankId, setReceivingBankId] = useState<string>('');
 
   useEffect(() => {
     const fetchData = async () => {
-      const { getDesignerProjectDetail, getDb } = await import('@/app/actions');
+      const { getDesignerProjectDetail, getDb, getMySettings } = await import('@/app/actions');
       
-      const db = await getDb();
+      const [db, settingsRes] = await Promise.all([
+        getDb(),
+        !isDesigner ? getMySettings() : Promise.resolve(null),
+      ]);
+
+      if (settingsRes?.success && settingsRes.settings) {
+        setReceivingAccounts(extractReceivingAccounts(settingsRes.settings));
+      }
       
       const dbClients: any[] = [...(db.clients || [])];
       const dbDesigners: any[] = [...(db.designers || [])];
@@ -164,6 +178,10 @@ export default function EditProjectPage() {
         const found = db.projects?.find((p: any) => p.id === params.id);
         if (found) {
           setProject(found);
+          const prefs = extractProjectPaymentPrefs(found);
+          if (prefs.receivingBankId) {
+            setReceivingBankId(prefs.receivingBankId);
+          }
         }
       }
       setLoading(false);
@@ -692,6 +710,53 @@ export default function EditProjectPage() {
                               </select>
                               <span className="material-symbols-outlined absolute right-3 top-3 pointer-events-none text-stone-500">expand_more</span>
                             </div>
+                          </div>
+
+                          <div className="space-y-2 md:col-span-2">
+                            <div className="flex items-center justify-between">
+                              <label className="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                                Receiving Bank / Account
+                              </label>
+                              <Link href="/settings" className="text-[10px] font-bold text-[#fce003] hover:underline">
+                                + Manage in Settings
+                              </Link>
+                            </div>
+                            <div className="relative group">
+                              <select
+                                name="receivingBankId"
+                                value={receivingBankId}
+                                onChange={(e) => setReceivingBankId(e.target.value)}
+                                className="w-full bg-surface-container-lowest border-none rounded p-3 pr-10 text-on-surface focus:ring-2 focus:ring-[#fce003] transition-all appearance-none cursor-pointer text-white text-sm"
+                              >
+                                <option value="">
+                                  {receivingAccounts.length > 0 ? 'Select later on Invoice' : 'No accounts saved — Add in Settings'}
+                                </option>
+                                {receivingAccounts.map((acc) => (
+                                  <option key={String(acc.id)} value={String(acc.id)}>
+                                    {[acc.label || acc.bankName || acc.type, acc.value || acc.holder]
+                                      .filter(Boolean)
+                                      .join(' — ')}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="material-symbols-outlined absolute right-3 top-3 pointer-events-none text-stone-500">expand_more</span>
+                            </div>
+                            <input
+                              type="hidden"
+                              name="paymentMode"
+                              value={(() => {
+                                const chosen = receivingAccounts.find((a) => String(a.id) === receivingBankId);
+                                if (!chosen) return '';
+                                return [
+                                  chosen.label || chosen.type,
+                                  chosen.value && !String(chosen.type || '').toLowerCase().includes('bank')
+                                    ? `(${chosen.value})`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ');
+                              })()}
+                            />
                           </div>
                         </div>
                       );

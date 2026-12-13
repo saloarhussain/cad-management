@@ -951,8 +951,16 @@ export async function updateProjectAction(formData: FormData) {
         } else if (Array.isArray(existingProj?.tags)) {
           baseTags = [...existingProj.tags];
         }
-        // Keep SOURCE: and REF: tags synced with source & source_ref even if DB columns aren't migrated yet
-        return syncSourceTags(baseTags, source, rawSourceRef);
+        // Keep SOURCE:, REF:, PAYMODE:, and BANKID: tags synced even if DB columns aren't migrated yet
+        const withSource = syncSourceTags(baseTags, source, rawSourceRef);
+        const hasPaymentFields =
+          formData.get('receivingBankId') !== null || formData.get('paymentMode') !== null;
+        if (!hasPaymentFields) {
+          return withSource;
+        }
+        const rawBankId = ((formData.get('receivingBankId') as string) || '').trim();
+        const rawPayMode = ((formData.get('paymentMode') as string) || '').trim();
+        return syncPaymentTags(withSource, rawPayMode, rawBankId);
       })()
     };
 
