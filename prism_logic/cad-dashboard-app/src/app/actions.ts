@@ -491,6 +491,19 @@ function syncSourceTags(baseTags: any, source: string, sourceRef: string): strin
   return filtered;
 }
 
+function syncPaymentTags(baseTags: string[], paymentMode?: string | null, receivingBankId?: string | null): string[] {
+  const filtered = baseTags.filter(
+    (t) => !t.startsWith('PAYMODE:') && !t.startsWith('BANKID:')
+  );
+  if (paymentMode && paymentMode.trim()) {
+    filtered.push(`PAYMODE:${paymentMode.trim()}`);
+  }
+  if (receivingBankId && receivingBankId.trim()) {
+    filtered.push(`BANKID:${receivingBankId.trim()}`);
+  }
+  return filtered;
+}
+
 function normalizeProjectSource(rawSource?: string | null): 'Direct' | 'Fiverr' | 'Upwork' | 'Other' {
   if (rawSource === 'Fiverr' || rawSource === 'Upwork' || rawSource === 'Other') return rawSource;
   return 'Direct';
@@ -516,6 +529,9 @@ export async function saveProject(formData: FormData) {
     const rawOrderDate = (formData.get('orderDate') as string) || undefined;
     const orderId = await getNextGstInvoiceNumber(supabase, rawOrderDate);
 
+    const paymentMode = ((formData.get('paymentMode') as string) || '').trim();
+    const receivingBankId = ((formData.get('receivingBankId') as string) || '').trim();
+
     const parsedTags = (() => {
       const val = formData.get('tags');
       let baseTags: string[] = [];
@@ -526,8 +542,8 @@ export async function saveProject(formData: FormData) {
           baseTags = (val as string).split(',').map(s => s.trim()).filter(Boolean);
         }
       }
-      // Ensure source and source_ref are safely tracked in tags for backwards compatibility
-      return syncSourceTags(baseTags, source, source_ref);
+      // Ensure source, source_ref, paymentMode, and receivingBankId are safely tracked in tags
+      return syncPaymentTags(syncSourceTags(baseTags, source, source_ref), paymentMode, receivingBankId);
     })();
 
     const newProject = {
@@ -1622,14 +1638,29 @@ export async function sendInvoice(
     const { data: settings } = await adminSupabase.from('settings').select('*').eq('user_id', user.id).maybeSingle();
     const credentials = getMailCredentials(settings);
 
-    const { normalizeSellerOrgSettings, resolveReceivingAccount } = await import('@/lib/invoiceTemplate');
+    const {
+      normalizeSellerOrgSettings,
+      resolveReceivingAccount,
+      extractProjectPaymentPrefs,
+    } = await import('@/lib/invoiceTemplate');
     const orgSettings = normalizeSellerOrgSettings(settings);
+    const projectPrefs = extractProjectPaymentPrefs(project);
     let bankAccount =
       bankOption && typeof bankOption === 'object'
         ? { type: 'Bank Account', ...bankOption }
-        : resolveReceivingAccount(settings, typeof bankOption === 'string' ? bankOption : undefined);
-    if (bankAccount && bankOption && typeof bankOption === 'object' && bankOption.paymentMode) {
-      bankAccount = { ...bankAccount, paymentMode: bankOption.paymentMode };
+        : resolveReceivingAccount(
+            settings,
+            (typeof bankOption === 'string' ? bankOption : undefined) || projectPrefs.receivingBankId
+          );
+    if (bankAccount) {
+      const resolvedMode =
+        (bankOption && typeof bankOption === 'object' && bankOption.paymentMode) ||
+        projectPrefs.paymentMode;
+      if (resolvedMode) {
+        bankAccount = { ...bankAccount, paymentMode: resolvedMode };
+      }
+    } else if (projectPrefs.paymentMode) {
+      bankAccount = { type: projectPrefs.paymentMode, paymentMode: projectPrefs.paymentMode };
     }
 
     const { sendEmail, invoiceTemplate } = await import('@/lib/mailer');

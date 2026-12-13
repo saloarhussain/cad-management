@@ -6,6 +6,7 @@ import { CountrySearch } from '@/components/CountrySearch';
 import { getTaxIdLabel } from '@/lib/tax';
 import {
   BankAccountInfo,
+  extractProjectPaymentPrefs,
   extractReceivingAccounts,
   normalizeSellerOrgSettings,
   renderInvoiceHtml,
@@ -1495,6 +1496,18 @@ export default function ClientDossierPage() {
                       type="button"
                       disabled={selectedProjects.length === 0}
                       onClick={() => {
+                        const prefs = extractProjectPaymentPrefs(selectedProjects[0]);
+                        if (prefs.paymentMode) {
+                          setSelectedPaymentMode(prefs.paymentMode);
+                        }
+                        if (
+                          prefs.receivingBankId &&
+                          savedBankAccounts.some(
+                            (acc) => String(acc.id) === prefs.receivingBankId
+                          )
+                        ) {
+                          setSelectedBankId(prefs.receivingBankId);
+                        }
                         setCombinedInvoiceNo(`INV-${Date.now().toString().slice(-6)}`);
                         setShowInvoiceModal(true);
                       }}

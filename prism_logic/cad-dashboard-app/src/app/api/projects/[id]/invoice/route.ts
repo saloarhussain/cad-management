@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabaseServer';
 import { invoiceTemplate } from '@/lib/mailer';
 import {
   BankAccountInfo,
+  extractProjectPaymentPrefs,
   normalizeSellerOrgSettings,
   resolveReceivingAccount,
 } from '@/lib/invoiceTemplate';
@@ -53,7 +54,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const customHolder = searchParams.get('bankHolder');
     const customAccount = searchParams.get('bankAccount');
     const customRouting = searchParams.get('bankRouting');
-    const paymentMode = searchParams.get('paymentMode');
+    const projectPrefs = extractProjectPaymentPrefs(project);
+    const paymentMode = searchParams.get('paymentMode') || projectPrefs.paymentMode;
+    const requestedBankId = searchParams.get('bankId') || projectPrefs.receivingBankId;
 
     let bankAccount: BankAccountInfo | null = null;
     if (customBankName || customHolder || customAccount || customRouting) {
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         routing: customRouting || undefined,
       };
     } else {
-      const resolved = resolveReceivingAccount(settings, searchParams.get('bankId'));
+      const resolved = resolveReceivingAccount(settings, requestedBankId);
       bankAccount = resolved
         ? { ...resolved, ...(paymentMode ? { paymentMode } : {}) }
         : paymentMode

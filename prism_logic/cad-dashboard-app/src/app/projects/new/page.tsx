@@ -3,10 +3,11 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { saveProject, getDb } from '@/app/actions';
+import { saveProject, getDb, getMySettings } from '@/app/actions';
 import AuthGuard from '@/components/AuthGuard';
 import { CloudinaryUpload } from '@/components/CloudinaryUpload';
 import { GLOBAL_CURRENCIES } from '@/lib/config';
+import { BankAccountInfo, extractReceivingAccounts } from '@/lib/invoiceTemplate';
 
 const PRESET_SKILLS = [
   'High-Poly',
@@ -491,6 +492,9 @@ export default function NewProjectPage() {
   const [expCurr, setExpCurr] = useState("INR");
   const [source, setSource] = useState<'Direct' | 'Fiverr' | 'Upwork' | 'Other'>('Direct');
   const [sourceRef, setSourceRef] = useState('');
+  const [receivingAccounts, setReceivingAccounts] = useState<BankAccountInfo[]>([]);
+  const [paymentMode, setPaymentMode] = useState<string>('Direct Bank Transfer');
+  const [receivingBankId, setReceivingBankId] = useState<string>('');
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -498,7 +502,17 @@ export default function NewProjectPage() {
     router.prefetch('/projects');
     const fetchData = async () => {
       try {
-        const db = await getDb();
+        const [db, settingsRes] = await Promise.all([getDb(), getMySettings()]);
+        if (settingsRes?.success && settingsRes.settings) {
+          const accounts = extractReceivingAccounts(settingsRes.settings);
+          setReceivingAccounts(accounts);
+          const firstBank = accounts.find((a) =>
+            String(a.type || '').toLowerCase().includes('bank')
+          );
+          if (firstBank?.id) {
+            setReceivingBankId(String(firstBank.id));
+          }
+        }
         const dbClients: any[] = [...(db.clients || [])];
         const dbDesigners: any[] = [...(db.designers || [])];
         const dbProjects: any[] = db.projects || [];
@@ -551,6 +565,16 @@ export default function NewProjectPage() {
     return designers.find(d => d.fullName === selectedDesignerName);
   }, [designers, selectedDesignerName]);
 
+  const savedBankAccounts = useMemo(
+    () => receivingAccounts.filter((a) => String(a.type || '').toLowerCase().includes('bank')),
+    [receivingAccounts]
+  );
+
+  const savedGateways = useMemo(
+    () => receivingAccounts.filter((a) => !String(a.type || '').toLowerCase().includes('bank')),
+    [receivingAccounts]
+  );
+
   const handleQuickAddSkill = (skill: string) => {
     if (!skills.includes(skill)) {
       setSkills(prev => [...prev, skill]);
@@ -580,6 +604,8 @@ export default function NewProjectPage() {
     formData.set('designer', designerVal);
     formData.set('source', source);
     formData.set('source_ref', sourceRef.trim());
+    formData.set('paymentMode', paymentMode);
+    formData.set('receivingBankId', receivingBankId);
     formData.append('tags', JSON.stringify(skills));
 
     const tempProject = {
@@ -1189,6 +1215,61 @@ export default function NewProjectPage() {
                         defaultValue="0" 
                         step="any"
                       />
+                    </div>
+
+                    {/* Payment Mode & Receiving Bank Account */}
+                    <div className="space-y-2">
+                      <label className="font-label text-[10px] font-black uppercase tracking-wider text-stone-300 ml-1">
+                        Payment Mode (How Client Pays)
+                      </label>
+                      <select
+                        name="paymentMode"
+                        value={paymentMode}
+                        onChange={(e) => setPaymentMode(e.target.value)}
+                        className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white font-semibold text-xs focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all cursor-pointer shadow-inner"
+                      >
+                        <option value="Direct Bank Transfer" className="bg-[#14120c]">Direct Bank Transfer</option>
+                        <option value="Fiverr" className="bg-[#14120c]">Fiverr</option>
+                        <option value="Upwork" className="bg-[#14120c]">Upwork</option>
+                        {savedGateways.map((gw) => {
+                          const gwText = [gw.label || gw.type, gw.value ? `(${gw.value})` : '']
+                            .filter(Boolean)
+                            .join(' ');
+                          return (
+                            <option key={String(gw.id)} value={gwText} className="bg-[#14120c]">
+                              {gwText}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="font-label text-[10px] font-black uppercase tracking-wider text-stone-300 ml-1">
+                          Receiving Bank Account
+                        </label>
+                        <Link href="/settings" className="text-[10px] font-bold text-amber-400 hover:underline">
+                          + Manage Banks
+                        </Link>
+                      </div>
+                      <select
+                        name="receivingBankId"
+                        value={receivingBankId}
+                        onChange={(e) => setReceivingBankId(e.target.value)}
+                        className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white font-semibold text-xs focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all cursor-pointer shadow-inner"
+                      >
+                        {savedBankAccounts.map((acc) => (
+                          <option key={String(acc.id)} value={String(acc.id)} className="bg-[#14120c]">
+                            {[acc.label || acc.bankName || acc.type, acc.value || acc.holder]
+                              .filter(Boolean)
+                              .join(' — ')}
+                          </option>
+                        ))}
+                        <option value="" className="bg-[#14120c]">
+                          {savedBankAccounts.length > 0 ? 'Select later on Invoice' : 'No bank saved — Add in Settings'}
+                        </option>
+                      </select>
                     </div>
                   </div>
 

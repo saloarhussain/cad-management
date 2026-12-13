@@ -157,6 +157,28 @@ export function resolveReceivingAccount(
   return accounts[0];
 }
 
+export function extractProjectPaymentPrefs(project: any): {
+  paymentMode: string | null;
+  receivingBankId: string | null;
+} {
+  const tags = Array.isArray(project?.tags) ? project.tags : [];
+  let paymentMode: string | null = null;
+  let receivingBankId: string | null = null;
+
+  for (const t of tags) {
+    if (typeof t !== 'string') continue;
+    if (t.startsWith('PAYMODE:')) {
+      const val = t.slice('PAYMODE:'.length).trim();
+      if (val) paymentMode = val;
+    } else if (t.startsWith('BANKID:')) {
+      const val = t.slice('BANKID:'.length).trim();
+      if (val) receivingBankId = val;
+    }
+  }
+
+  return { paymentMode, receivingBankId };
+}
+
 export interface RenderInvoiceHtmlParams {
   projects: any[];
   client?: any;
