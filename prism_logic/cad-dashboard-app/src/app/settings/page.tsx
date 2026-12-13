@@ -500,22 +500,16 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* 12-Column Responsive Settings Architecture */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full items-start">
-            
-            {/* Left Navigation Column */}
-            <div className="lg:col-span-4 xl:col-span-3 space-y-5 lg:sticky lg:top-24 h-fit">
-              {/* Tab Navigation Card */}
-              <div className="bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-2xl p-3 shadow-xl space-y-1.5">
-                <div className="px-3 py-2 text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em]">
-                  Configuration Modules
-                </div>
+          {/* Horizontal Configuration Modules Row */}
+          <div className="w-full bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-2xl p-2 shadow-xl">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 flex-1">
                 {[
-                  { id: 'user', label: 'Identity & Profile', icon: 'person', desc: 'Organization Profile & Contact' },
-                  { id: 'payment', label: 'Payment Methods', icon: 'payments', desc: 'Bank Accounts & Gateways' },
-                  { id: 'email', label: 'Notifications', icon: 'notifications_active', desc: 'Email Protocols & Alerts' },
+                  { id: 'user', label: 'Identity & Profile', icon: 'person', desc: 'Profile & Contact' },
+                  { id: 'payment', label: 'Payment Methods', icon: 'payments', desc: 'Banks & Gateways' },
+                  { id: 'email', label: 'Notifications', icon: 'notifications_active', desc: 'Email & Alerts' },
                   { id: 'alerts', label: 'Platform Alerts', icon: 'webhook', desc: 'Fiverr, Upwork & Phone' },
-                  { id: 'wallet', label: 'Wallet & Rewards', icon: 'wallet', desc: 'Points Ledger & Escrows' }
+                  { id: 'wallet', label: 'Wallet & Rewards', icon: 'wallet', desc: 'Points & Escrows' }
                 ].map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
@@ -523,76 +517,54 @@ export default function SettingsPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id as any)}
-                      className={`w-full flex items-center justify-between p-3 rounded-xl transition-all duration-200 group text-left ${
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-all duration-200 group text-left relative ${
                         isActive
-                          ? 'bg-zinc-800/90 text-white border-l-4 border-l-yellow-400 border-y border-r border-zinc-700/60 shadow-lg shadow-black/30'
-                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40 border-l-4 border-l-transparent'
+                          ? 'bg-zinc-800/95 text-white border border-yellow-400/35 shadow-lg shadow-black/30'
+                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40 border border-transparent'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                           isActive
-                            ? 'bg-yellow-400/10 text-yellow-400'
+                            ? 'bg-yellow-400/15 text-yellow-400'
                             : 'bg-zinc-800/60 text-zinc-400 group-hover:text-yellow-400'
-                        }`}>
-                          <span className="material-symbols-outlined text-base">{tab.icon}</span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className={`text-xs font-bold tracking-tight truncate leading-tight ${isActive ? 'text-white' : 'text-zinc-300'}`}>
-                            {tab.label}
-                          </p>
-                          <p className="text-[10px] font-medium truncate text-zinc-500 mt-0.5">
-                            {tab.desc}
-                          </p>
-                        </div>
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-base">{tab.icon}</span>
                       </div>
-                      <span className={`material-symbols-outlined text-base transition-transform group-hover:translate-x-0.5 ${isActive ? 'text-yellow-400' : 'text-zinc-600'}`}>
-                        chevron_right
-                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-bold tracking-tight truncate leading-tight ${
+                            isActive ? 'text-white' : 'text-zinc-300'
+                          }`}
+                        >
+                          {tab.label}
+                        </p>
+                        <p className="text-[10px] font-medium truncate text-zinc-500 mt-0.5 hidden sm:block">
+                          {tab.desc}
+                        </p>
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Workstation Status & Security Card */}
-              <div className="bg-zinc-900/30 border border-zinc-800/60 rounded-2xl p-5 space-y-4 shadow-md">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">Protocol Ledger</span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 border border-green-500/20 text-[8px] font-black uppercase tracking-widest">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                    Synchronized
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between pt-1">
-                  <div>
-                    <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-bold">Rewards Pool</p>
-                    <p className="text-xl font-black text-white tabular-nums tracking-tight">
-                      {pointsBalance.toLocaleString()} <span className="text-xs text-yellow-400 font-bold">PTS</span>
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-bold">Security</p>
-                    <p className="text-xs font-bold text-zinc-300">TLS 256-bit</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Danger Zone Quick Trigger */}
-              <div className="px-1">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(true)}
-                  className="w-full py-2.5 px-4 rounded-xl border border-red-500/20 bg-red-500/5 hover:bg-red-500/10 text-red-400 hover:text-red-300 text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2"
-                >
-                  <span className="material-symbols-outlined text-sm">delete_forever</span>
-                  Terminate Workstation
-                </button>
+              <div className="hidden xl:flex items-center gap-3 px-3 py-2 rounded-xl bg-zinc-950/60 border border-zinc-800/80 shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-[9px] font-black text-green-400 uppercase tracking-widest">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
+                  Synced
+                </span>
+                <span className="w-px h-4 bg-zinc-800" />
+                <span className="text-xs font-black text-white tabular-nums">
+                  {pointsBalance.toLocaleString()} <span className="text-yellow-400 text-[10px]">PTS</span>
+                </span>
               </div>
             </div>
+          </div>
 
-            {/* Right Content Column */}
-            <div className="lg:col-span-8 xl:col-span-9 space-y-8">
-              <form onSubmit={handleSubmit} className="space-y-8 relative">
+          {/* Full-Width Settings Content */}
+          <div className="w-full space-y-8">
+            <form onSubmit={handleSubmit} className="space-y-8 relative">
             {activeTab === 'user' && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
                 
@@ -1896,7 +1868,6 @@ export default function SettingsPage() {
           </form>
         </div>
       </div>
-    </div>
 
         {/* Delete Confirmation Modal */}
         {showDeleteModal && (
