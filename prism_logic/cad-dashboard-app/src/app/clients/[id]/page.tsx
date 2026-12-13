@@ -1,11 +1,195 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { getDb } from '@/app/actions';
-import Avatar from '@/components/Avatar';
 import { CountrySearch } from '@/components/CountrySearch';
 import { getTaxIdLabel } from '@/lib/tax';
+
+interface NoirCheckboxProps {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: () => void;
+  ariaLabel: string;
+}
+
+function NoirCheckbox({ checked, indeterminate = false, onChange, ariaLabel }: NoirCheckboxProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.indeterminate = indeterminate;
+    }
+  }, [indeterminate]);
+
+  const isActive = checked || indeterminate;
+
+  return (
+    <span
+      className="relative inline-flex items-center justify-center w-4 h-4 shrink-0"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input
+        ref={inputRef}
+        type="checkbox"
+        aria-label={ariaLabel}
+        checked={checked}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        onClick={onChange}
+        className={`w-4 h-4 rounded-[4px] border flex items-center justify-center cursor-pointer transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[#facc15]/30 ${
+          isActive
+            ? 'bg-[#facc15] border-[#facc15] text-[#0b0c0e]'
+            : 'bg-[#101216] border-[#3f4451] hover:border-[#facc15]/60'
+        }`}
+      >
+        {indeterminate ? (
+          <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
+            <rect x="3" y="7" width="10" height="2" rx="1" />
+          </svg>
+        ) : checked ? (
+          <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z" />
+          </svg>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildCombinedInvoiceHtml(client: any, selectedProjects: any[]): string {
+  const invoiceDate = new Date().toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const invoiceNo = `INV-${Date.now().toString().slice(-6)}`;
+  const totalAmount = selectedProjects.reduce((sum, p) => {
+    const budget = parseFloat(p.revenue || '0') || 0;
+    const normStatus = (p.paymentStatus || 'Unpaid').toLowerCase();
+    const isFullyPaid =
+      normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
+    const paid =
+      isFullyPaid && (parseFloat(p.paidAmount || '0') || 0) === 0
+        ? budget
+        : parseFloat(p.paidAmount || '0') || 0;
+    const balance = Math.max(0, budget - paid);
+    return sum + (balance > 0 ? balance : budget);
+  }, 0);
+
+  const taxIdLabel = getTaxIdLabel(client?.country || '');
+  const clientAddressLines = [
+    client?.name ? `<div><strong>Name</strong> - ${escapeHtml(client.name)}</div>` : '',
+    client?.companyName ? `<div><strong>Company</strong> - ${escapeHtml(client.companyName)}</div>` : '',
+    client?.taxId ? `<div><strong>${escapeHtml(taxIdLabel)}</strong> - ${escapeHtml(client.taxId)}</div>` : '',
+    client?.email ? `<div><strong>Email</strong> - ${escapeHtml(client.email)}</div>` : '',
+    client?.mobile ? `<div><strong>Ph No</strong> - ${escapeHtml(client.mobile)}</div>` : '',
+    client?.address ? `<div><strong>Address</strong> - ${escapeHtml(client.address)}</div>` : '',
+    client?.city ? `<div><strong>City</strong> - ${escapeHtml(client.city)}</div>` : '',
+    client?.state ? `<div><strong>State</strong> - ${escapeHtml(client.state)}</div>` : '',
+    client?.pincode ? `<div><strong>Zip code</strong> - ${escapeHtml(client.pincode)}</div>` : '',
+    client?.country ? `<div><strong>Country</strong> - ${escapeHtml(client.country)}</div>` : '',
+  ]
+    .filter(Boolean)
+    .join('');
+
+  const rowsHtml = selectedProjects
+    .map((p) => {
+      const budget = parseFloat(p.revenue || '0') || 0;
+      const normStatus = (p.paymentStatus || 'Unpaid').toLowerCase();
+      const isFullyPaid =
+        normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
+      const paid =
+        isFullyPaid && (parseFloat(p.paidAmount || '0') || 0) === 0
+          ? budget
+          : parseFloat(p.paidAmount || '0') || 0;
+      const balance = Math.max(0, budget - paid);
+      const amountDue = balance > 0 ? balance : budget;
+
+      return `
+        <tr>
+          <td>3D Jewellery CAD Design Work - ${escapeHtml(p.title)}</td>
+          <td>998391</td>
+          <td>1</td>
+          <td>$${amountDue.toFixed(2)}</td>
+          <td>$${amountDue.toFixed(2)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 0; }
+    .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 40px; }
+    .header-title { font-size: 36px; font-weight: bold; margin: 0 0 36px 0; text-align: center; }
+    .header-container { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+    .invoice-meta { font-size: 15px; font-weight: bold; line-height: 1.6; }
+    .logo { display: inline-flex; align-items: center; font-size: 24px; font-weight: 900; color: #f29c1f; letter-spacing: 1px; }
+    .logo-icon { display: inline-flex; justify-content: center; align-items: center; width: 34px; height: 34px; background: #f29c1f; color: #fff; border-radius: 50%; font-size: 20px; margin-right: 10px; }
+    .address-box { border: 1px solid #e0e0e0; margin-bottom: 28px; }
+    .col-header { background: #fcae3f; color: #fff; padding: 10px 18px; font-weight: bold; font-size: 16px; }
+    .col-body { padding: 16px 18px; font-size: 13px; line-height: 1.75; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    th { background: #fcae3f; color: #fff; text-align: left; padding: 10px 14px; font-weight: bold; font-size: 14px; border-right: 1px solid #fff; }
+    th:last-child { border-right: none; }
+    td { padding: 11px 14px; border: 1px solid #e0e0e0; font-size: 13px; }
+    .bold-td { font-weight: bold; }
+    .bg-orange { background: #fcae3f; color: #fff; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="header-title">Invoice</h1>
+    <div class="header-container">
+      <div>
+        <div class="invoice-meta">INVOICE NO - ${escapeHtml(invoiceNo)}</div>
+        <div class="invoice-meta">INVOICE DATE - ${escapeHtml(invoiceDate)}</div>
+      </div>
+      <div class="logo"><span class="logo-icon">C</span> CADONCE</div>
+    </div>
+    <div class="address-box">
+      <div class="col-header">Bill To</div>
+      <div class="col-body">${clientAddressLines || '<div>Client details unavailable</div>'}</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 44%">Description</th>
+          <th>SAC Code</th>
+          <th>Qty</th>
+          <th>Rate (USD)</th>
+          <th>Total (USD)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr>
+          <td class="bold-td">Total Amount (${selectedProjects.length} Projects)</td>
+          <td colspan="3"></td>
+          <td class="bg-orange">$${totalAmount.toFixed(2)} USD</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>`;
+}
 
 export default function ClientDossierPage() {
   const params = useParams();
@@ -15,8 +199,14 @@ export default function ClientDossierPage() {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedPortal, setCopiedPortal] = useState(false);
+  const [copiedIntakeBtn, setCopiedIntakeBtn] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'projects'>('profile');
+  const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [isSendingInvoice, setIsSendingInvoice] = useState(false);
+  const combinedInvoiceIframeRef = useRef<HTMLIFrameElement>(null);
+
   const [formData, setFormData] = useState({
     name: '',
     companyName: '',
@@ -29,15 +219,15 @@ export default function ClientDossierPage() {
     address: '',
     city: '',
     state: '',
-    pincode: ''
+    pincode: '',
   });
 
   useEffect(() => {
     const fetchClient = async () => {
-      const db = await import('@/app/actions').then(mod => mod.getDb());
+      const db = await import('@/app/actions').then((mod) => mod.getDb());
       const clients = db.clients || [];
       const found = clients.find((c: any) => c.id === params.id);
-      
+
       if (found) {
         setClient(found);
         setFormData({
@@ -52,15 +242,15 @@ export default function ClientDossierPage() {
           address: found.address || '',
           city: found.city || '',
           state: found.state || '',
-          pincode: found.pincode || ''
+          pincode: found.pincode || '',
         });
 
-        // Find projects for this client
         const personName = found.companyName || found.name;
-        const clientProjects = (db.projects || []).filter((p: any) => 
-          p.client === found.name || 
-          p.client === found.companyName || 
-          p.client === personName
+        const clientProjects = (db.projects || []).filter(
+          (p: any) =>
+            p.client === found.name ||
+            p.client === found.companyName ||
+            p.client === personName
         );
         setProjects(clientProjects);
       } else {
@@ -72,7 +262,11 @@ export default function ClientDossierPage() {
   }, [params.id]);
 
   const handleDelete = async () => {
-    if (confirm('Are you sure you want to delete this client record? This will permanently remove them from the Intelligence Matrix.')) {
+    if (
+      confirm(
+        'Are you sure you want to delete this client record? This will permanently remove them from the Intelligence Matrix.'
+      )
+    ) {
       const { deleteClient } = await import('@/app/actions');
       const res = await deleteClient(params.id as string);
       if (res.success) {
@@ -89,16 +283,15 @@ export default function ClientDossierPage() {
     const result = await updateClient(params.id as string, formData);
     if (result.success) {
       setIsEditing(false);
-      // Refresh local state
       setClient({ ...client, ...formData });
 
-      // Refresh local projects list too
-      const db = await import('@/app/actions').then(mod => mod.getDb());
+      const db = await import('@/app/actions').then((mod) => mod.getDb());
       const personName = formData.companyName || formData.name;
-      const clientProjects = (db.projects || []).filter((p: any) => 
-        p.client === formData.name || 
-        p.client === formData.companyName || 
-        p.client === personName
+      const clientProjects = (db.projects || []).filter(
+        (p: any) =>
+          p.client === formData.name ||
+          p.client === formData.companyName ||
+          p.client === personName
       );
       setProjects(clientProjects);
     } else {
@@ -107,596 +300,1312 @@ export default function ClientDossierPage() {
     setSaving(false);
   };
 
+  const handleCancelEdit = () => {
+    if (client) {
+      setFormData({
+        name: client.name || '',
+        companyName: client.companyName || '',
+        email: client.email || '',
+        mobile: client.mobile || '',
+        country: client.country || '',
+        website: client.website || '',
+        platform: client.platform || '',
+        taxId: client.taxId || '',
+        address: client.address || '',
+        city: client.city || '',
+        state: client.state || '',
+        pincode: client.pincode || '',
+      });
+    }
+    setIsEditing(false);
+  };
+
+  const getIntakeUrl = () => {
+    const baseUrl = window.location.origin;
+    return `${baseUrl}/projects/request?clientId=${client.id}&clientName=${encodeURIComponent(
+      client.companyName || client.name
+    )}`;
+  };
+
+  const handleCopyPortalLink = () => {
+    navigator.clipboard.writeText(getIntakeUrl());
+    setCopiedPortal(true);
+    setTimeout(() => setCopiedPortal(false), 2000);
+  };
+
+  const handleSendIntake = () => {
+    navigator.clipboard.writeText(getIntakeUrl());
+    setCopiedIntakeBtn(true);
+    setTimeout(() => setCopiedIntakeBtn(false), 2000);
+  };
+
+  const computedProjects = useMemo(() => {
+    return projects.map((project, idx) => {
+      const rowKey = String(project.id || idx);
+      const paymentStatus = project.paymentStatus || 'Unpaid';
+      const normStatus = paymentStatus.toLowerCase();
+      const budget = parseFloat(project.revenue || '0') || 0;
+      const isFullyPaid =
+        normStatus === 'paid' ||
+        normStatus === 'funds released' ||
+        normStatus === 'escrow released';
+      const paid =
+        isFullyPaid && (parseFloat(project.paidAmount || '0') || 0) === 0
+          ? budget
+          : parseFloat(project.paidAmount || '0') || 0;
+      const balance = Math.max(0, budget - paid);
+
+      let paymentBadgeClass =
+        'bg-red-500/10 border border-red-500/25 text-red-400';
+      if (isFullyPaid) {
+        paymentBadgeClass =
+          'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400';
+      } else if (
+        normStatus.includes('partial') ||
+        normStatus.includes('secured') ||
+        normStatus.includes('escrow') ||
+        normStatus.includes('advance')
+      ) {
+        paymentBadgeClass =
+          'bg-[#facc15]/10 border border-[#facc15]/20 text-[#facc15]';
+      }
+
+      const workStatus = project.status || 'Pending';
+      const lowerStatus = workStatus.toLowerCase();
+      let statusBadgeClass =
+        'bg-[#facc15]/10 border border-[#facc15]/20 text-[#facc15]';
+      if (
+        lowerStatus.includes('completed') ||
+        lowerStatus.includes('done') ||
+        lowerStatus.includes('approved')
+      ) {
+        statusBadgeClass =
+          'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400';
+      } else if (
+        lowerStatus.includes('urgent') ||
+        lowerStatus.includes('delay') ||
+        lowerStatus.includes('expired') ||
+        lowerStatus.includes('cancelled')
+      ) {
+        statusBadgeClass =
+          'bg-red-500/10 border border-red-500/25 text-red-400';
+      } else if (
+        lowerStatus.includes('progress') ||
+        lowerStatus.includes('active') ||
+        lowerStatus.includes('brief') ||
+        lowerStatus.includes('draft')
+      ) {
+        statusBadgeClass =
+          'bg-blue-500/10 border border-blue-500/20 text-blue-400';
+      }
+
+      const invoiceAmount = balance > 0 ? balance : budget;
+
+      return {
+        ...project,
+        rowKey,
+        paymentStatus,
+        budget,
+        paid,
+        balance,
+        invoiceAmount,
+        paymentBadgeClass,
+        workStatus,
+        statusBadgeClass,
+      };
+    });
+  }, [projects]);
+
+  const totalBudget = useMemo(
+    () => computedProjects.reduce((sum, p) => sum + p.budget, 0),
+    [computedProjects]
+  );
+
+  const activeProjectsCount = useMemo(
+    () =>
+      projects.filter(
+        (p) =>
+          p.status?.toLowerCase() !== 'completed' &&
+          p.status?.toLowerCase() !== 'cancelled'
+      ).length,
+    [projects]
+  );
+
+  const selectedProjects = useMemo(
+    () => computedProjects.filter((p) => selectedProjectIds.has(p.rowKey)),
+    [computedProjects, selectedProjectIds]
+  );
+
+  const selectedTotal = useMemo(
+    () => selectedProjects.reduce((sum, p) => sum + p.invoiceAmount, 0),
+    [selectedProjects]
+  );
+
+  const allSelected =
+    computedProjects.length > 0 && selectedProjects.length === computedProjects.length;
+  const someSelected =
+    selectedProjects.length > 0 && selectedProjects.length < computedProjects.length;
+
+  const toggleProjectSelection = (rowKey: string) => {
+    setSelectedProjectIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedProjectIds(new Set());
+    } else {
+      setSelectedProjectIds(new Set(computedProjects.map((p) => p.rowKey)));
+    }
+  };
+
+  const handleSendSingleInvoice = async () => {
+    if (selectedProjects.length !== 1 || isSendingInvoice) return;
+    setIsSendingInvoice(true);
+    try {
+      const { sendInvoice } = await import('@/app/actions');
+      const result = await sendInvoice(selectedProjects[0].id);
+      if (result.success) {
+        setShowInvoiceModal(false);
+      } else {
+        alert(result.error || 'Failed to send invoice.');
+      }
+    } finally {
+      setIsSendingInvoice(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#fce003] border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-[#0b0c0e] flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#facc15] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
 
   if (!client) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <h2 className="text-2xl font-headline font-bold text-white mb-4">Client Not Found</h2>
-        <Link href="/clients" className="text-primary-fixed-dim hover:underline">Return to Client Matrix</Link>
+      <div className="min-h-screen bg-[#0b0c0e] flex flex-col items-center justify-center p-6 text-center">
+        <h2 className="text-2xl font-bold text-white mb-4">Client Not Found</h2>
+        <Link href="/clients" className="text-[#facc15] hover:underline text-sm">
+          Return to Client Matrix
+        </Link>
       </div>
     );
   }
 
+  const formattedClientSince = client.createdAt
+    ? new Date(client.createdAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : 'N/A';
+
+  const taxLabel = getTaxIdLabel(formData.country);
+
+  const normalizedWebsiteHref = formData.website
+    ? formData.website.startsWith('http://') || formData.website.startsWith('https://')
+      ? formData.website
+      : `https://${formData.website}`
+    : '';
+
+  const fieldClass = `w-full rounded-xl pl-3.5 pr-9 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
+    isEditing
+      ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
+      : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+  }`;
+
+  const plainFieldClass = `w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
+    isEditing
+      ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
+      : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+  }`;
+
   return (
-    <div className="bg-background text-on-surface font-body min-h-screen">
-      
-      <main className="max-w-6xl mx-auto px-6 pt-44 pb-32 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        {/* Visual Accent Header with Avatar */}
-        <div className="space-y-2 text-left lg:col-span-4 lg:sticky lg:top-44">
-          <div className="flex items-center gap-6 mb-6">
-            <div className="relative">
-              <div className="absolute inset-0 bg-[#fce003]/20 rounded-3xl blur-2xl"></div>
-              <Avatar
-                email={client.email}
-                name={client.companyName || client.name}
-                website={client.website}
-                size={80}
-                className="relative w-20 h-20 rounded-3xl ring-2 ring-white/10 flex-shrink-0 object-cover shadow-2xl"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="h-[2px] w-10 bg-gradient-to-r from-[#fce003] to-orange-600"></div>
-                <span className="font-label text-[9px] font-black tracking-[0.3em] text-[#fce003] uppercase">Customer Intelligence</span>
-              </div>
-              <h2 className="font-headline text-3xl font-black text-white tracking-tighter italic uppercase">{client.companyName || client.name}</h2>
-              <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest mt-1">{client.email}</p>
-            </div>
-          </div>
-          <p className="text-white/60 text-sm max-w-lg text-left italic font-medium leading-relaxed">
-            Comprehensive profile data for {formData.companyName || formData.name}. Tactical records are synced across the secure network.
-          </p>
-
-          {/* Quick Metrics Panel */}
-          <div className="mt-8 pt-8 border-t border-white/10 space-y-6">
-            <div>
-              <span className="font-label text-[9px] font-black tracking-[0.2em] text-[#fce003]/60 uppercase">FINANCIAL SUMMARY</span>
-              <div className="grid grid-cols-2 gap-4 mt-3">
-                <div className="bg-surface-container-low/40 p-4 rounded-xl border border-white/5">
-                  <p className="text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Total Budget</p>
-                  <p className="text-lg font-black text-white">
-                    ${projects.reduce((sum, p) => sum + (parseFloat(p.revenue) || 0), 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                  </p>
+    <div className="min-h-screen bg-[#0b0c0e] text-gray-200 antialiased selection:bg-[#facc15] selection:text-[#0b0c0e]">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-24 pb-16">
+        <div className="w-full flex flex-col xl:flex-row gap-5 sm:gap-6 items-start">
+          {/* LEFT COLUMN: Client Profile Summary */}
+          <section
+            className="w-full xl:w-[320px] shrink-0 space-y-5"
+            data-purpose="client-profile-summary"
+          >
+            <div className="bg-[#14161b] border border-white/[0.06] rounded-2xl p-4 sm:p-5 space-y-5">
+              {/* Identity Header */}
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#15171c] border border-white/10 flex items-center justify-center shrink-0 shadow-[0_0_40px_rgba(250,204,21,0.08)]">
+                  <svg
+                    className="w-6 h-6 sm:w-7 sm:h-7 text-[#facc15]"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M6 4h12l4 5-10 11L2 9l4-5z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M2 9h20M6 4l3 5 3-5 3 5 3-5M9 9l3 11 3-11"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </div>
-                <div className="bg-surface-container-low/40 p-4 rounded-xl border border-white/5">
-                  <p className="text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Active Projects</p>
-                  <p className="text-lg font-black text-[#fce003]">
-                    {projects.filter(p => p.status?.toLowerCase() !== 'completed' && p.status?.toLowerCase() !== 'cancelled').length}
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-medium text-emerald-400 mb-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    Active Client
+                  </div>
+                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug break-words">
+                    {client.companyName || client.name}
+                  </h1>
+                  <p className="mt-0.5 text-xs text-gray-400 truncate">
+                    {client.email || 'No email on file'}
                   </p>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <span className="font-label text-[9px] font-black tracking-[0.2em] text-[#fce003]/60 uppercase">RELATIONSHIP METADATA</span>
-              <div className="bg-surface-container-low/30 rounded-xl border border-white/5 p-4 mt-3 space-y-3 font-body">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-neutral-500 font-bold uppercase tracking-wider text-[9px]">Source Node</span>
-                  <span className="text-white font-semibold uppercase tracking-wider text-[9px] bg-white/5 px-2 py-0.5 rounded border border-white/10">{client.platform || 'Direct Referral'}</span>
+              {/* Financial Summary */}
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="bg-[#191c22] border border-white/[0.06] rounded-xl p-3.5">
+                  <div className="text-[11px] font-medium text-gray-400">Total Budget</div>
+                  <div className="mt-1 text-lg font-bold text-white font-mono">
+                    ${totalBudget.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </div>
                 </div>
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-neutral-500 font-bold uppercase tracking-wider text-[9px]">Registration Date</span>
-                  <span className="text-white font-medium text-[10px]">
-                    {client.createdAt ? new Date(client.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
+                <div className="bg-[#191c22] border border-white/[0.06] rounded-xl p-3.5">
+                  <div className="text-[11px] font-medium text-gray-400">Active Projects</div>
+                  <div className="mt-1 text-lg font-bold text-[#facc15] font-mono">
+                    {activeProjectsCount}
+                  </div>
+                </div>
+              </div>
+
+              {/* Client Details */}
+              <div className="pt-3 border-t border-white/5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-400">Source</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#1a1d24] border border-white/10 text-[11px] font-medium text-gray-200">
+                    {client.platform || 'Direct Referral'}
                   </span>
                 </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-400">Client Since</span>
+                  <span className="font-medium text-gray-200">{formattedClientSince}</span>
+                </div>
               </div>
-            </div>
 
-            {/* Quick Actions */}
-            <div>
-              <span className="font-label text-[9px] font-black tracking-[0.2em] text-[#fce003]/60 uppercase">OPERATIONAL ACTIONS</span>
-              <div className="mt-3 space-y-2">
+              {/* Copy Intake Portal Link */}
+              <button
+                type="button"
+                onClick={handleCopyPortalLink}
+                className={`w-full border transition rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-medium ${
+                  copiedPortal
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    : 'bg-[#191c22] border-white/[0.06] hover:bg-[#1a1d24] hover:border-white/15 text-gray-200'
+                }`}
+              >
+                {copiedPortal ? (
+                  <svg
+                    className="w-4 h-4 text-emerald-400"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg
+                    className="w-4 h-4 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                <span>{copiedPortal ? 'Link Copied' : 'Copy Intake Portal Link'}</span>
+              </button>
+            </div>
+          </section>
+
+          {/* RIGHT COLUMN: Overview & Designs/Payments */}
+          <section
+            className="flex-1 w-full bg-[#14161b] border border-white/[0.06] rounded-2xl overflow-hidden flex flex-col"
+            data-purpose="designs-and-payments-panel"
+          >
+            {/* Card Top Header: Tabs & Actions */}
+            <div className="px-4 sm:px-6 pt-4 pb-0 border-b border-white/5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-5 sm:gap-7">
                 <button
+                  type="button"
+                  disabled={isEditing}
                   onClick={() => {
-                    const baseUrl = window.location.origin;
-                    const link = `${baseUrl}/projects/request?clientId=${client.id}&clientName=${encodeURIComponent(client.companyName || client.name)}`;
-                    navigator.clipboard.writeText(link);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 3000);
+                    if (!isEditing) setActiveTab('profile');
                   }}
-                  className={`w-full py-3 rounded-lg border font-headline font-bold text-[10px] tracking-widest uppercase flex items-center justify-center gap-2 transition-all ${
-                    copied
-                      ? 'bg-green-500/10 border-green-500/20 text-green-400'
-                      : 'bg-white/5 border-white/10 text-white hover:bg-white/10 hover:border-white/20'
+                  className={`pb-3.5 text-xs transition whitespace-nowrap border-b-2 ${
+                    isEditing ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    activeTab === 'profile'
+                      ? 'font-semibold text-[#facc15] border-[#facc15]'
+                      : 'font-medium text-gray-400 hover:text-gray-200 border-transparent'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-xs">{copied ? 'check_circle' : 'content_copy'}</span>
-                  {copied ? 'Intake Link Copied' : 'Copy Intake Portal Link'}
+                  Overview
                 </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Form Section */}
-        <div className="lg:col-span-8 w-full">
-          {/* Unified Dossier Container */}
-          <div className="bg-surface-container-low p-8 rounded-xl relative overflow-hidden text-left shadow-2xl w-full min-h-[550px] flex flex-col">
-            
-            {/* Header Tabs & Controls */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b border-white/10 pb-6 relative z-30 mb-8 w-full">
-              {/* Tab Selector */}
-              <div className="flex gap-8">
-                <button 
-                  onClick={() => { if (!isEditing) setActiveTab('profile'); }}
+                <button
+                  type="button"
                   disabled={isEditing}
-                  className={`font-headline text-sm uppercase tracking-widest transition-all pb-4 relative group cursor-pointer ${isEditing ? 'opacity-50 cursor-not-allowed' : ''} ${
-                    activeTab === 'profile' ? 'text-[#fce003] font-bold' : 'text-white/40 hover:text-white'
+                  onClick={() => {
+                    if (!isEditing) setActiveTab('projects');
+                  }}
+                  className={`pb-3.5 text-xs transition whitespace-nowrap border-b-2 ${
+                    isEditing ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    activeTab === 'projects'
+                      ? 'font-semibold text-[#facc15] border-[#facc15]'
+                      : 'font-medium text-gray-400 hover:text-gray-200 border-transparent'
                   }`}
                 >
-                  Dossier
-                  {activeTab === 'profile' && (
-                    <span className="absolute bottom-[-1px] left-0 w-full h-[2px] bg-[#fce003] shadow-[0_0_8px_rgba(252,224,3,0.8)]"></span>
-                  )}
-                </button>
-                <button 
-                  onClick={() => { if (!isEditing) setActiveTab('projects'); }}
-                  disabled={isEditing}
-                  className={`font-headline text-sm uppercase tracking-widest transition-all pb-4 relative group cursor-pointer ${isEditing ? 'opacity-50 cursor-not-allowed' : ''} ${
-                    activeTab === 'projects' ? 'text-[#fce003] font-bold' : 'text-white/40 hover:text-white'
-                  }`}
-                >
-                  Designs & Payments
-                  {activeTab === 'projects' && (
-                    <span className="absolute bottom-[-1px] left-0 w-full h-[2px] bg-[#fce003] shadow-[0_0_8px_rgba(252,224,3,0.8)]"></span>
-                  )}
+                  Designs &amp; Payments
                 </button>
               </div>
 
-              {/* Integrated Controls (Dynamically filtered by Active Tab) */}
-              {!isEditing && (
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                  {activeTab === 'profile' && (
-                    <button 
-                      onClick={() => setIsEditing(true)} 
-                      className="w-12 h-12 sm:w-10 sm:h-10 rounded-xl bg-white/5 border border-white/10 text-[#fce003] flex items-center justify-center hover:bg-[#fce003]/10 hover:border-[#fce003]/30 transition-all active:scale-90 shadow-xl"
-                      title="Edit Dossier"
+              <div className="flex items-center gap-2 pb-3">
+                {activeTab === 'profile' && (
+                  <button
+                    type="button"
+                    onClick={() => (isEditing ? handleCancelEdit() : setIsEditing(true))}
+                    title="Edit client details"
+                    className="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-200 font-medium text-xs flex items-center gap-1.5 transition whitespace-nowrap"
+                  >
+                    <svg
+                      className="w-3.5 h-3.5 text-[#facc15]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      viewBox="0 0 24 24"
                     >
-                      <span className="material-symbols-outlined text-base">edit</span>
-                    </button>
+                      <path
+                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>{isEditing ? 'Editing' : 'Edit'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSendIntake}
+                  className={`px-3 sm:px-3.5 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition shadow-sm whitespace-nowrap ${
+                    copiedIntakeBtn
+                      ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-400'
+                      : 'bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e]'
+                  }`}
+                >
+                  {copiedIntakeBtn ? (
+                    <svg
+                      className="w-3.5 h-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="w-3.5 h-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                   )}
-                  <button 
-                    onClick={() => {
-                      const baseUrl = window.location.origin;
-                      const link = `${baseUrl}/projects/request?clientId=${client.id}&clientName=${encodeURIComponent(client.companyName || client.name)}`;
-                      navigator.clipboard.writeText(link);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 3000);
-                    }} 
-                    className={`flex-1 sm:flex-none h-12 sm:h-10 px-4 sm:px-6 rounded-xl border flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xl relative overflow-hidden group ${copied ? 'bg-green-500/20 border-green-500/40 text-green-400' : 'bg-[#fce003] border-[#fce003] text-black hover:brightness-110'}`}
+                  <span>{copiedIntakeBtn ? 'Copied' : 'Send Intake'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  title="Delete Client"
+                  className="w-8 h-8 rounded-lg bg-[#15171c] border border-white/10 text-gray-400 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10 flex items-center justify-center transition shrink-0"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    viewBox="0 0 24 24"
                   >
-                    <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <span className="material-symbols-outlined text-base relative z-10">{copied ? 'check_circle' : 'share'}</span>
-                    <span className="text-[10px] font-black uppercase tracking-widest relative z-10 whitespace-nowrap">
-                      {copied ? 'COPIED' : 'SEND INTAKE'}
-                    </span>
-                  </button>
-                  <button 
-                    onClick={handleDelete} 
-                    className="w-12 h-12 sm:w-10 sm:h-10 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500/40 hover:bg-red-500 hover:text-white hover:border-red-500 active:scale-90 transition-all flex items-center justify-center shadow-xl group"
-                    title="Delete Client"
-                  >
-                    <span className="material-symbols-outlined text-base">delete</span>
-                  </button>
-                </div>
-              )}
+                    <path
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
 
-            <div className="absolute -top-24 -right-24 w-48 h-48 bg-[#fce003]/5 blur-[80px] rounded-full pointer-events-none"></div>
-
-            {/* Render Tab Contents */}
             {activeTab === 'profile' ? (
-              /* TAB 1: PROFILE DOSSIER */
-              <div className="space-y-6 relative z-10 w-full">
-                {/* Customer Name */}
-                <div className="group">
-                  <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Customer Name</label>
-                  <div className="relative">
-                    <input 
-                      disabled={!isEditing}
-                      value={formData.name}
-                      onChange={(e) => setFormData({...formData, name: e.target.value})}
-                      className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`} 
-                      type="text" 
-                    />
-                    <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>person</span>
-                  </div>
-                </div>
-
-                {/* Company Name */}
-                <div className="group">
-                  <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Company Name</label>
-                  <div className="relative">
-                    <input 
-                      disabled={!isEditing}
-                      value={formData.companyName}
-                      onChange={(e) => setFormData({...formData, companyName: e.target.value})}
-                      className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`} 
-                      type="text" 
-                    />
-                    <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>business</span>
-                  </div>
-                </div>
-
-                {/* Brand Website URL */}
-                <div className="group">
-                  <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Brand Website URL</label>
-                  <div className="relative">
-                    <input 
-                      disabled={!isEditing}
-                      value={formData.website || ''}
-                      onChange={(e) => setFormData({...formData, website: e.target.value})}
-                      className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`} 
-                      type="url" 
-                    />
-                    <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>language</span>
-                  </div>
-                </div>
-
-                {/* Contact Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="group">
-                    <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Email Address</label>
-                    <div className="relative">
-                      <input 
-                        disabled={!isEditing}
-                        value={formData.email}
-                        onChange={(e) => setFormData({...formData, email: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`} 
-                        type="email" 
-                      />
-                      <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>mail</span>
+              /* TAB 1: OVERVIEW */
+              <div className="flex-1 flex flex-col">
+                <div className="p-4 sm:p-6 space-y-6">
+                  {/* Section 1: Contact & Brand */}
+                  <div className="space-y-4">
+                    <div>
+                      <h2 className="text-sm font-semibold text-white">Contact &amp; Brand</h2>
+                      <p className="mt-0.5 text-xs text-gray-400">
+                        Primary contact person and business channels.
+                      </p>
                     </div>
-                  </div>
-                  <div className="group">
-                    <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Mobile Number</label>
-                    <div className="relative">
-                      <input 
-                        disabled={!isEditing}
-                        value={formData.mobile}
-                        onChange={(e) => setFormData({...formData, mobile: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`} 
-                        type="tel" 
-                      />
-                      <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>smartphone</span>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Localization & Source */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="group">
-                    <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Country</label>
-                    {isEditing ? (
-                      <CountrySearch 
-                        name="country" 
-                        defaultValue={formData.country} 
-                        required 
-                        onChange={(val) => setFormData({...formData, country: val})}
-                      />
-                    ) : (
-                      <div className="w-full bg-surface-container-lowest border border-white/5 rounded-lg py-4 px-5 text-on-surface flex items-center justify-between">
-                        <span className="font-medium">{formData.country || 'Global'}</span>
-                        <span className="material-symbols-outlined text-neutral-600">public</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Customer Name */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-customer-name"
+                        >
+                          Customer Name
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="overview-customer-name"
+                            type="text"
+                            readOnly={!isEditing}
+                            value={formData.name}
+                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            placeholder="Enter customer name"
+                            className={fieldClass}
+                          />
+                          <svg
+                            className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
                       </div>
-                    )}
+
+                      {/* Company Name */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-company-name"
+                        >
+                          Company Name
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="overview-company-name"
+                            type="text"
+                            readOnly={!isEditing}
+                            value={formData.companyName}
+                            onChange={(e) =>
+                              setFormData({ ...formData, companyName: e.target.value })
+                            }
+                            placeholder="Enter company name"
+                            className={fieldClass}
+                          />
+                          <svg
+                            className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Brand Website */}
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-website"
+                        >
+                          Brand Website
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="overview-website"
+                            type="url"
+                            readOnly={!isEditing}
+                            value={formData.website}
+                            onChange={(e) =>
+                              setFormData({ ...formData, website: e.target.value })
+                            }
+                            placeholder="https://example.com"
+                            className={`w-full rounded-xl pl-3.5 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
+                              isEditing
+                                ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
+                                : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+                            }`}
+                          />
+                          {normalizedWebsiteHref ? (
+                            <a
+                              aria-label="Visit website"
+                              href={normalizedWebsiteHref}
+                              rel="noopener noreferrer"
+                              target="_blank"
+                              title="Open website"
+                              className="w-7 h-7 rounded-lg hover:bg-white/5 text-gray-400 hover:text-[#facc15] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 transition"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            </a>
+                          ) : (
+                            <svg
+                              className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.7"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Email Address */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-email"
+                        >
+                          Email Address
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="overview-email"
+                            type="email"
+                            readOnly={!isEditing}
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            placeholder="Enter email address"
+                            className={fieldClass}
+                          />
+                          <svg
+                            className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Mobile Number */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-phone"
+                        >
+                          Mobile Number
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="overview-phone"
+                            type="tel"
+                            readOnly={!isEditing}
+                            value={formData.mobile}
+                            onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                            placeholder="Enter mobile number"
+                            className={`${fieldClass} font-mono`}
+                          />
+                          <svg
+                            className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Platform / Source */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-source"
+                        >
+                          Platform / Source
+                        </label>
+                        <div className="relative">
+                          {isEditing ? (
+                            <select
+                              id="overview-source"
+                              value={formData.platform}
+                              onChange={(e) =>
+                                setFormData({ ...formData, platform: e.target.value })
+                              }
+                              className={`${fieldClass} appearance-none`}
+                            >
+                              <option value="Direct Referral">Direct Referral</option>
+                              <option value="Upwork">Upwork</option>
+                              <option value="LinkedIn">LinkedIn</option>
+                              <option value="Instagram">Instagram</option>
+                              <option value="Fiverr">Fiverr</option>
+                            </select>
+                          ) : (
+                            <input
+                              id="overview-source"
+                              type="text"
+                              readOnly
+                              value={formData.platform || 'Direct Referral'}
+                              className={fieldClass}
+                            />
+                          )}
+                          <svg
+                            className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Country */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-country"
+                        >
+                          Country
+                        </label>
+                        {isEditing ? (
+                          <CountrySearch
+                            name="country"
+                            defaultValue={formData.country}
+                            required
+                            onChange={(val) => setFormData({ ...formData, country: val })}
+                          />
+                        ) : (
+                          <div className="relative">
+                            <input
+                              id="overview-country"
+                              type="text"
+                              readOnly
+                              value={formData.country || 'Global'}
+                              className={fieldClass}
+                            />
+                            <svg
+                              className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.7"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="group">
-                    <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Platform/Source</label>
-                    <div className="relative">
-                      <select 
-                        disabled={!isEditing}
-                        value={formData.platform}
-                        onChange={(e) => setFormData({...formData, platform: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface appearance-none transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                      >
-                        <option value="Direct Referral">Direct Referral</option>
-                        <option value="Upwork">Upwork</option>
-                        <option value="LinkedIn">LinkedIn</option>
-                        <option value="Instagram">Instagram</option>
-                        <option value="Fiverr">Fiverr</option>
-                      </select>
-                      <span className={`absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined pointer-events-none transition-colors ${isEditing ? 'text-[#fce003]' : 'text-neutral-600'}`}>hub</span>
+
+                  <div className="border-t border-white/5" />
+
+                  {/* Section 2: Billing & Address */}
+                  <div className="space-y-4">
+                    <div>
+                      <h2 className="text-sm font-semibold text-white">Billing &amp; Address</h2>
+                      <p className="mt-0.5 text-xs text-gray-400">
+                        Tax registration and invoicing address details.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {/* Tax ID / TVA / BTW */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-vat"
+                        >
+                          {taxLabel}
+                        </label>
+                        <input
+                          id="overview-vat"
+                          type="text"
+                          readOnly={!isEditing}
+                          value={formData.taxId}
+                          onChange={(e) => setFormData({ ...formData, taxId: e.target.value })}
+                          placeholder={`Enter ${taxLabel}`}
+                          className={`${plainFieldClass} font-mono`}
+                        />
+                      </div>
+
+                      {/* Street Address */}
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-address"
+                        >
+                          Street Address
+                        </label>
+                        <input
+                          id="overview-address"
+                          type="text"
+                          readOnly={!isEditing}
+                          value={formData.address}
+                          onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                          placeholder="Enter street address"
+                          className={plainFieldClass}
+                        />
+                      </div>
+
+                      {/* City */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-city"
+                        >
+                          City
+                        </label>
+                        <input
+                          id="overview-city"
+                          type="text"
+                          readOnly={!isEditing}
+                          value={formData.city}
+                          onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                          placeholder="Enter city"
+                          className={plainFieldClass}
+                        />
+                      </div>
+
+                      {/* State / Province */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-state"
+                        >
+                          State / Province
+                        </label>
+                        <input
+                          id="overview-state"
+                          type="text"
+                          readOnly={!isEditing}
+                          value={formData.state}
+                          onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                          placeholder="Enter state"
+                          className={plainFieldClass}
+                        />
+                      </div>
+
+                      {/* Zip Code */}
+                      <div className="space-y-1.5">
+                        <label
+                          className="block text-xs font-medium text-gray-400"
+                          htmlFor="overview-zip"
+                        >
+                          Zip Code
+                        </label>
+                        <input
+                          id="overview-zip"
+                          type="text"
+                          readOnly={!isEditing}
+                          value={formData.pincode}
+                          onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                          placeholder="Enter zip code"
+                          className={`${plainFieldClass} font-mono`}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Billing & Address */}
-                <div className="pt-6 mt-6 border-t border-white/10">
-                  <h4 className="font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-6">Billing & Address Details</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="group">
-                      <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">{getTaxIdLabel(formData.country).toUpperCase()}</label>
-                      <input
-                        disabled={!isEditing}
-                        value={formData.taxId}
-                        onChange={(e) => setFormData({...formData, taxId: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                        placeholder={`Enter ${getTaxIdLabel(formData.country)}`}
-                        type="text"
-                      />
-                    </div>
-                    <div className="group md:col-span-2">
-                      <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Address</label>
-                      <input
-                        disabled={!isEditing}
-                        value={formData.address}
-                        onChange={(e) => setFormData({...formData, address: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                        placeholder="Street Address"
-                        type="text"
-                      />
-                    </div>
-                    <div className="group">
-                      <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">City</label>
-                      <input
-                        disabled={!isEditing}
-                        value={formData.city}
-                        onChange={(e) => setFormData({...formData, city: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                        placeholder="City"
-                        type="text"
-                      />
-                    </div>
-                    <div className="group">
-                      <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">State / Province</label>
-                      <input
-                        disabled={!isEditing}
-                        value={formData.state}
-                        onChange={(e) => setFormData({...formData, state: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                        placeholder="State"
-                        type="text"
-                      />
-                    </div>
-                    <div className="group">
-                      <label className="block font-label text-xs font-bold text-on-secondary-container uppercase tracking-widest mb-3">Zip Code</label>
-                      <input
-                        disabled={!isEditing}
-                        value={formData.pincode}
-                        onChange={(e) => setFormData({...formData, pincode: e.target.value})}
-                        className={`w-full bg-surface-container-lowest border rounded-lg py-4 px-5 text-on-surface placeholder:text-neutral-500 transition-all duration-300 outline-none ${isEditing ? 'border-[#fce003]/50 focus:border-[#fce003]' : 'border-white/5 cursor-default'}`}
-                        placeholder="Zip Code"
-                        type="text"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Save Button (Edit Mode Only) */}
+                {/* Edit Mode Action Bar */}
                 {isEditing && (
-                  <div className="pt-8 flex flex-col gap-4">
-                    <button 
-                      disabled={saving}
-                      onClick={handleSave}
-                      className="w-full bg-[#fce003] py-4 rounded-lg text-black font-headline font-bold uppercase tracking-widest text-sm shadow-lg active:scale-[0.98] transition-all hover:brightness-110 flex items-center justify-center gap-3"
-                    >
-                      {saving ? (
-                        <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-sm">save</span>
-                          SYNC DATA
-                        </>
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => setIsEditing(false)}
-                      className="w-full bg-white/5 py-4 rounded-lg text-white/40 font-bold uppercase tracking-widest text-[10px] hover:text-white transition-all"
-                    >
-                      CANCEL CHANGES
-                    </button>
+                  <div className="mt-auto px-4 sm:px-6 py-4 bg-[#101216]/90 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-gray-400">
+                      Editing client details. Save to update records.
+                    </p>
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        className="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-300 transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleSave}
+                        className="flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition shadow-sm disabled:opacity-60"
+                      >
+                        {saving ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
             ) : (
-              /* TAB 2: DESIGNS & PAYMENTS LEDGER */
-              <div className="space-y-6 relative z-10 w-full flex-grow flex flex-col">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
+              /* TAB 2: DESIGNS & PAYMENTS */
+              <div className="flex-1 flex flex-col">
+                {/* Section Title & Summary */}
+                <div className="px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                   <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="w-1.5 h-1.5 bg-[#fce003] rounded-full animate-pulse"></div>
-                      <span className="text-[9px] font-black text-[#fce003] uppercase tracking-[0.3em]">Ledger Node: Active</span>
-                    </div>
-                    <p className="text-white/40 text-[9px] font-bold uppercase tracking-[0.3em]">Real-time transactional project history</p>
+                    <h2 className="text-sm font-semibold text-white">Project History</h2>
+                    <p className="mt-0.5 text-xs text-gray-400">
+                      Select projects below to include them in a new invoice.
+                    </p>
                   </div>
-                  <div className="px-4 py-2 bg-white/5 border border-white/10 rounded-xl flex items-center gap-4 self-stretch sm:self-auto justify-around sm:justify-start">
+
+                  <div className="bg-[#191c22] border border-white/[0.06] rounded-xl px-4 py-2 flex items-center justify-between sm:justify-start gap-5 w-full sm:w-auto">
                     <div>
-                      <p className="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Projects</p>
-                      <p className="text-xs font-black text-white">{projects.length}</p>
+                      <div className="text-[11px] text-gray-400">Projects</div>
+                      <div className="text-sm font-bold text-white font-mono">
+                        {projects.length}
+                      </div>
                     </div>
-                    <div className="h-6 w-[1px] bg-white/10"></div>
+                    <div className="w-px h-6 bg-white/10" />
                     <div>
-                      <p className="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Total Value</p>
-                      <p className="text-xs font-black text-[#fce003]">
-                        ${projects.reduce((sum, p) => sum + (parseFloat(p.revenue) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      <div className="text-[11px] text-gray-400">Total Value</div>
+                      <div className="text-sm font-bold text-[#facc15] font-mono">
+                        ${totalBudget.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {computedProjects.length === 0 ? (
+                  <div className="px-4 sm:px-6 pb-6 flex-1 flex">
+                    <div className="w-full text-center py-16 bg-[#101216]/70 rounded-xl border border-white/5 flex flex-col items-center justify-center min-h-[260px]">
+                      <span className="material-symbols-outlined text-4xl text-white/10 mb-3 block">
+                        folder_open
+                      </span>
+                      <p className="text-xs font-semibold text-gray-300">No Projects Registered</p>
+                      <p className="text-xs text-gray-500 mt-1 max-w-xs">
+                        This client does not have any design assignments logged yet.
                       </p>
                     </div>
                   </div>
-                </div>
-
-                <div className="w-full flex-grow">
-                  {projects.length === 0 ? (
-                    <div className="text-center py-16 bg-surface-container-lowest rounded-xl border border-white/5 h-full flex flex-col items-center justify-center min-h-[300px]">
-                      <span className="material-symbols-outlined text-4xl text-white/10 mb-3 block">folder_open</span>
-                      <p className="text-xs font-bold text-white/40 uppercase tracking-widest">No Projects Registered</p>
-                      <p className="text-[10px] text-white/20 mt-1 max-w-xs uppercase tracking-widest leading-relaxed">This client does not have any design assignments logged.</p>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Desktop Table View */}
-                      <div className="hidden md:block overflow-x-auto w-full">
-                        <table className="w-full text-left border-collapse min-w-[600px] mt-4">
-                          <thead>
-                            <tr className="border-b border-white/5 font-label text-[10px] font-black text-neutral-500 uppercase tracking-widest">
-                              <th className="pb-3 pr-4">Design / Project Title</th>
-                              <th className="pb-3 px-4">Date</th>
-                              <th className="pb-3 px-4">Status</th>
-                              <th className="pb-3 px-4 text-right">Budget</th>
-                              <th className="pb-3 px-4 text-right">Paid</th>
-                              <th className="pb-3 px-4 text-right">Balance</th>
-                              <th className="pb-3 pl-4 text-center">Payment Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/5 font-body text-xs text-neutral-300">
-                            {projects.map((project, idx) => {
-                              const paymentStatus = project.paymentStatus || 'Unpaid';
-                              const normStatus = paymentStatus.toLowerCase();
-                              
-                              const budget = parseFloat(project.revenue || '0');
-                              // If payment status is marked fully paid, default the paid amount to the budget if database has it as 0
-                              const isFullyPaid = normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
-                              const paid = isFullyPaid && parseFloat(project.paidAmount || '0') === 0
-                                ? budget
-                                : parseFloat(project.paidAmount || '0');
-                              const balance = Math.max(0, budget - paid);
-                              
-                              let paymentBadgeClass = 'text-red-400 bg-red-400/10 border-red-400/20';
-                              if (isFullyPaid) {
-                                paymentBadgeClass = 'text-green-400 bg-green-400/10 border-green-400/20';
-                              } else if (normStatus.includes('partial') || normStatus.includes('secured') || normStatus.includes('escrow') || normStatus.includes('advance')) {
-                                paymentBadgeClass = 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20';
-                              }
-
-                              const workStatus = project.status || 'Pending';
-                              let statusBadgeClass = 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20';
-                              const lowerStatus = workStatus.toLowerCase();
-                              if (lowerStatus.includes('completed') || lowerStatus.includes('done') || lowerStatus.includes('approved')) {
-                                statusBadgeClass = 'text-green-400 bg-green-400/10 border-green-400/20';
-                              } else if (lowerStatus.includes('urgent') || lowerStatus.includes('delay') || lowerStatus.includes('expired')) {
-                                statusBadgeClass = 'text-red-500 bg-red-500/10 border-red-500/20';
-                              } else if (lowerStatus.includes('progress') || lowerStatus.includes('active') || lowerStatus.includes('brief') || lowerStatus.includes('draft')) {
-                                statusBadgeClass = 'text-blue-400 bg-blue-400/10 border-blue-400/20';
-                              }
-
-                              return (
-                                <tr key={project.id || idx} className="hover:bg-white/[0.02] transition-colors group">
-                                  <td className="py-4 pr-4 font-bold text-white group-hover:text-[#fce003] transition-colors">
-                                    <Link href={`/projects/${project.id}`}>
-                                      {project.title}
-                                    </Link>
-                                  </td>
-                                  <td className="py-4 px-4 text-neutral-400 font-mono text-[11px]">
-                                    {project.createdAt ? new Date(project.createdAt).toLocaleDateString() : '--/--/----'}
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    <span className={`inline-block px-2 py-0.5 border text-[10px] font-black uppercase rounded ${statusBadgeClass}`}>
-                                      {workStatus}
-                                    </span>
-                                  </td>
-                                  <td className="py-4 px-4 text-right font-mono font-bold text-neutral-200">
-                                    ${budget.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="py-4 px-4 text-right font-mono font-bold text-green-400/80">
-                                    ${paid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="py-4 px-4 text-right font-mono font-bold text-amber-500/80">
-                                    ${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="py-4 pl-4 text-center">
-                                    <span className={`inline-block px-2 py-0.5 border text-[10px] font-black uppercase rounded ${paymentBadgeClass}`}>
-                                      {paymentStatus}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                ) : (
+                  <>
+                    {/* Mobile Project Cards */}
+                    <div className="md:hidden px-4 pb-4 space-y-3">
+                      <div className="flex items-center justify-between pb-1 border-b border-white/10">
+                        <label
+                          onClick={toggleSelectAll}
+                          className="inline-flex items-center gap-2.5 text-xs font-medium text-gray-300 cursor-pointer"
+                        >
+                          <NoirCheckbox
+                            checked={allSelected}
+                            indeterminate={someSelected}
+                            onChange={toggleSelectAll}
+                            ariaLabel="Select all projects"
+                          />
+                          <span>Select All Projects</span>
+                        </label>
+                        <span className="text-[11px] text-gray-400">Tap a card to toggle</span>
                       </div>
 
-                      {/* Mobile Cards View */}
-                      <div className="block md:hidden w-full space-y-4 mt-4">
-                        {projects.map((project, idx) => {
-                          const paymentStatus = project.paymentStatus || 'Unpaid';
-                          const normStatus = paymentStatus.toLowerCase();
-                          
-                          const budget = parseFloat(project.revenue || '0');
-                          // If payment status is marked fully paid, default the paid amount to the budget if database has it as 0
-                          const isFullyPaid = normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
-                          const paid = isFullyPaid && parseFloat(project.paidAmount || '0') === 0
-                            ? budget
-                            : parseFloat(project.paidAmount || '0');
-                          const balance = Math.max(0, budget - paid);
-                          
-                          let paymentBadgeClass = 'text-red-400 bg-red-400/10 border-red-400/20';
-                          if (isFullyPaid) {
-                            paymentBadgeClass = 'text-green-400 bg-green-400/10 border-green-400/20';
-                          } else if (normStatus.includes('partial') || normStatus.includes('secured') || normStatus.includes('escrow') || normStatus.includes('advance')) {
-                            paymentBadgeClass = 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20';
-                          }
-
-                          const workStatus = project.status || 'Pending';
-                          let statusBadgeClass = 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20';
-                          const lowerStatus = workStatus.toLowerCase();
-                          if (lowerStatus.includes('completed') || lowerStatus.includes('done') || lowerStatus.includes('approved')) {
-                            statusBadgeClass = 'text-green-400 bg-green-400/10 border-green-400/20';
-                          } else if (lowerStatus.includes('urgent') || lowerStatus.includes('delay') || lowerStatus.includes('expired')) {
-                            statusBadgeClass = 'text-red-500 bg-red-500/10 border-red-500/20';
-                          } else if (lowerStatus.includes('progress') || lowerStatus.includes('active') || lowerStatus.includes('brief') || lowerStatus.includes('draft')) {
-                            statusBadgeClass = 'text-blue-400 bg-blue-400/10 border-blue-400/20';
-                          }
-
-                          return (
-                            <div key={project.id || idx} className="p-4 bg-surface-container-lowest rounded-xl border border-white/5 space-y-4 hover:border-[#fce003]/30 transition-all duration-300">
-                              <div className="flex justify-between items-start gap-4">
-                                <Link href={`/projects/${project.id}`} className="font-headline font-bold text-sm text-white hover:text-[#fce003] transition-colors text-left flex-grow">
-                                  {project.title}
-                                </Link>
-                                <span className={`inline-block px-2 py-0.5 border text-[9px] font-black uppercase rounded flex-shrink-0 ${statusBadgeClass}`}>
-                                  {workStatus}
+                      {computedProjects.map((project) => {
+                        const isSelected = selectedProjectIds.has(project.rowKey);
+                        return (
+                          <div
+                            key={project.rowKey}
+                            onClick={() => toggleProjectSelection(project.rowKey)}
+                            className={`rounded-xl p-3.5 space-y-3 cursor-pointer transition ${
+                              isSelected
+                                ? 'border border-[#facc15]/25 bg-[#facc15]/[0.03]'
+                                : 'bg-[#191c22] border border-white/[0.06]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <NoirCheckbox
+                                  checked={isSelected}
+                                  onChange={() => toggleProjectSelection(project.rowKey)}
+                                  ariaLabel={`Select ${project.title}`}
+                                />
+                                <div className="min-w-0">
+                                  <Link
+                                    href={`/projects/${project.id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-sm font-semibold text-white hover:text-[#facc15] truncate block transition-colors"
+                                  >
+                                    {project.title}
+                                  </Link>
+                                  <div className="text-[11px] text-gray-400 font-mono">
+                                    {project.createdAt
+                                      ? new Date(project.createdAt).toLocaleDateString()
+                                      : '--/--/----'}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-medium ${project.statusBadgeClass}`}
+                                >
+                                  {project.workStatus}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-medium ${project.paymentBadgeClass}`}
+                                >
+                                  {project.paymentStatus}
                                 </span>
                               </div>
+                            </div>
 
-                              <div className="flex flex-wrap gap-2 items-center text-[10px]">
-                                <span className="text-white/40 uppercase tracking-wider font-bold">Date:</span>
-                                <span className="text-white/70 font-mono">{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : '--/--/----'}</span>
-                                <span className="text-white/20">•</span>
-                                <span className={`inline-block px-2 py-0.5 border text-[9px] font-black uppercase rounded ${paymentBadgeClass}`}>
-                                  {paymentStatus}
-                                </span>
+                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5 text-xs">
+                              <div>
+                                <div className="text-[10px] text-gray-400">Budget</div>
+                                <div className="font-mono font-medium text-gray-200">
+                                  ${project.budget.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </div>
                               </div>
-
-                              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/5 text-left">
-                                <div>
-                                  <span className="block text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Budget</span>
-                                  <span className="font-mono font-bold text-white text-[11px]">
-                                    ${budget.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
+                              <div>
+                                <div className="text-[10px] text-gray-400">Paid</div>
+                                <div className="font-mono font-medium text-emerald-400">
+                                  ${project.paid.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
                                 </div>
-                                <div>
-                                  <span className="block text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Paid</span>
-                                  <span className="font-mono font-bold text-green-400 text-[11px]">
-                                    ${paid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Balance</span>
-                                  <span className="font-mono font-bold text-amber-500 text-[11px]">
-                                    ${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-[10px] text-gray-400">Balance</div>
+                                <div className="font-mono font-semibold text-[#facc15]">
+                                  ${project.balance.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
                                 </div>
                               </div>
                             </div>
-                          );
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Projects Ledger Table */}
+                    <div className="hidden md:block px-6 pb-4 overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[11px] font-semibold text-gray-400">
+                            <th className="py-3 pr-3 w-10">
+                              <NoirCheckbox
+                                checked={allSelected}
+                                indeterminate={someSelected}
+                                onChange={toggleSelectAll}
+                                ariaLabel="Select all projects"
+                              />
+                            </th>
+                            <th className="py-3 pr-4">Project</th>
+                            <th className="py-3 px-4">Date</th>
+                            <th className="py-3 px-4">Priority</th>
+                            <th className="py-3 px-4 text-right">Budget</th>
+                            <th className="py-3 px-4 text-right">Paid</th>
+                            <th className="py-3 px-4 text-right">Balance</th>
+                            <th className="py-3 pl-4 text-right">Payment</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-xs">
+                          {computedProjects.map((project) => {
+                            const isSelected = selectedProjectIds.has(project.rowKey);
+                            return (
+                              <tr
+                                key={project.rowKey}
+                                onClick={() => toggleProjectSelection(project.rowKey)}
+                                className={`hover:bg-white/[0.02] transition cursor-pointer ${
+                                  isSelected ? 'bg-[#facc15]/[0.03]' : ''
+                                }`}
+                              >
+                                <td className="py-3.5 pr-3">
+                                  <NoirCheckbox
+                                    checked={isSelected}
+                                    onChange={() => toggleProjectSelection(project.rowKey)}
+                                    ariaLabel={`Select ${project.title}`}
+                                  />
+                                </td>
+                                <td className="py-3.5 pr-4 font-semibold text-white">
+                                  <Link
+                                    href={`/projects/${project.id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="hover:text-[#facc15] transition-colors"
+                                  >
+                                    {project.title}
+                                  </Link>
+                                </td>
+                                <td className="py-3.5 px-4 text-gray-400 font-mono text-[11px]">
+                                  {project.createdAt
+                                    ? new Date(project.createdAt).toLocaleDateString()
+                                    : '--/--/----'}
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <span
+                                    className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-medium ${project.statusBadgeClass}`}
+                                  >
+                                    {project.workStatus}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-mono font-medium text-gray-200">
+                                  ${project.budget.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-mono font-medium text-emerald-400">
+                                  ${project.paid.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-mono font-semibold text-[#facc15]">
+                                  ${project.balance.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </td>
+                                <td className="py-3.5 pl-4 text-right">
+                                  <span
+                                    className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-medium ${project.paymentBadgeClass}`}
+                                  >
+                                    {project.paymentStatus}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+
+                {/* Invoice Selection Action Bar */}
+                <div
+                  className="mt-auto px-4 sm:px-6 py-4 bg-[#101216]/90 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
+                  data-purpose="invoice-selection-bar"
+                >
+                  <div className="flex items-center gap-2.5 text-xs text-gray-300">
+                    <span className="w-2 h-2 rounded-full bg-[#facc15] shrink-0" />
+                    <span className="font-semibold text-white">
+                      {selectedProjects.length}{' '}
+                      {selectedProjects.length === 1 ? 'Project' : 'Projects'} Selected
+                    </span>
+                    <span className="text-gray-600">·</span>
+                    <span>
+                      Total:{' '}
+                      <strong className="text-[#facc15] font-mono">
+                        ${selectedTotal.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
                         })}
-                      </div>
-                    </>
-                  )}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProjectIds(new Set())}
+                      className="flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-300 transition whitespace-nowrap"
+                    >
+                      Clear Selection
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedProjects.length === 0}
+                      onClick={() => setShowInvoiceModal(true)}
+                      className={`flex-1 sm:flex-initial justify-center px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs flex items-center gap-2 transition shadow-sm whitespace-nowrap ${
+                        selectedProjects.length === 0
+                          ? 'opacity-40 cursor-not-allowed'
+                          : ''
+                      }`}
+                    >
+                      <svg
+                        className="w-3.5 h-3.5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span>Generate Invoice ({selectedProjects.length})</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
+          </section>
+        </div>
+      </div>
+
+      {/* Invoice Preview Modal */}
+      {showInvoiceModal && selectedProjects.length > 0 && (
+        <div className="fixed inset-0 z-[600] flex items-center justify-center p-2 sm:p-4">
+          <div
+            className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+            onClick={() => setShowInvoiceModal(false)}
+          />
+          <div className="relative w-full max-w-4xl h-[90vh] bg-[#14161b] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <div className="p-4 sm:p-5 border-b border-white/10 flex justify-between items-center bg-[#101216] shrink-0 gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                  Invoice Preview
+                </h3>
+                <p className="text-xs text-gray-400 truncate">
+                  {selectedProjects.length === 1
+                    ? selectedProjects[0].title
+                    : `${selectedProjects.length} selected projects · $${selectedTotal.toFixed(2)}`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedProjects.length === 1) {
+                      window.open(
+                        `/api/projects/${selectedProjects[0].id}/invoice?print=true`,
+                        '_blank'
+                      );
+                    } else {
+                      combinedInvoiceIframeRef.current?.contentWindow?.print();
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-200 transition"
+                >
+                  Print / Download
+                </button>
+                {selectedProjects.length === 1 && (
+                  <button
+                    type="button"
+                    disabled={isSendingInvoice}
+                    onClick={handleSendSingleInvoice}
+                    className="px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition disabled:opacity-50"
+                  >
+                    {isSendingInvoice ? 'Sending...' : 'Send Invoice'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowInvoiceModal(false)}
+                  aria-label="Close invoice preview"
+                  className="w-8 h-8 rounded-lg bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-hidden bg-white relative">
+              {selectedProjects.length === 1 ? (
+                <iframe
+                  src={`/api/projects/${selectedProjects[0].id}/invoice`}
+                  className="w-full h-full border-none absolute inset-0"
+                  title="Invoice Preview"
+                />
+              ) : (
+                <iframe
+                  ref={combinedInvoiceIframeRef}
+                  srcDoc={buildCombinedInvoiceHtml(client, selectedProjects)}
+                  className="w-full h-full border-none absolute inset-0"
+                  title="Combined Invoice Preview"
+                />
+              )}
+            </div>
           </div>
         </div>
-      </main>
+      )}
     </div>
   );
 }
