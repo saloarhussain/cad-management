@@ -1354,6 +1354,7 @@ export async function saveAllSettings(formData: FormData, paymentMethods: any[])
       username: formData.get('username') as string,
       whatsapp: formData.get('whatsapp') as string,
       avatar_url: formData.get('avatarUrl') as string,
+      invoiceLogoUrl: formData.get('invoiceLogoUrl') as string,
       country: formData.get('country') as string,
       orgTaxId: formData.get('orgTaxId') as string,
       orgAddress: formData.get('orgAddress') as string,
@@ -1492,6 +1493,7 @@ export async function getMySettings() {
         data.ownerName = config.owner_name || config.ownerName;
         data.whatsapp = config.whatsapp;
         data.avatarUrl = config.avatar_url || config.avatarUrl;
+        data.invoiceLogoUrl = config.invoiceLogoUrl || '';
         data.country = config.country;
         data.pointsBalance = config.points_balance || config.pointsBalance || 0;
         
@@ -4042,6 +4044,67 @@ export async function uploadProfileImage(formData: FormData) {
     return { success: true, url: publicUrl };
   } catch (err: any) {
     console.error('[uploadProfileImage] Error:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function uploadInvoiceLogo(formData: FormData) {
+  try {
+    const { user } = await getAuthenticatedUser();
+    const file = formData.get('file') as File;
+    if (!file) throw new Error('No file provided');
+
+    const { uploadFile } = await import('@/lib/storage');
+    const fileExt = (file.name.split('.').pop() || 'png').toLowerCase();
+    const path = `${user.id}/invoice-logo.${fileExt}`;
+
+    const filePath = await uploadFile(file, path, 'project-assets');
+
+    const { createClient, createAdminClient } = await import('@/lib/supabaseServer');
+    const supabase = await createClient();
+    const { data: { publicUrl } } = supabase.storage.from('project-assets').getPublicUrl(filePath);
+    const freshUrl = `${publicUrl}?t=${Date.now()}`;
+
+    // Immediately persist into settings.payment_methods[system_config].invoiceLogoUrl
+    const adminSupabase = await createAdminClient();
+    const { data: existing } = await adminSupabase
+      .from('settings')
+      .select('id, payment_methods')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (existing) {
+      const methods = Array.isArray(existing.payment_methods) ? [...existing.payment_methods] : [];
+      const sysIdx = methods.findIndex((m: any) => m?.id === 'system_config');
+      if (sysIdx >= 0) {
+        methods[sysIdx] = { ...methods[sysIdx], invoiceLogoUrl: freshUrl };
+      } else {
+        methods.push({ id: 'system_config', type: 'INTERNAL_CONFIG', invoiceLogoUrl: freshUrl });
+      }
+      await adminSupabase
+        .from('settings')
+        .update({ payment_methods: methods })
+        .eq('id', existing.id);
+    } else {
+      const { data: maxRow } = await adminSupabase
+        .from('settings')
+        .select('id')
+        .order('id', { ascending: false })
+        .limit(1);
+      const nextId = (maxRow?.[0]?.id || 0) + 1;
+      await adminSupabase
+        .from('settings')
+        .insert({
+          id: nextId,
+          user_id: user.id,
+          payment_methods: [{ id: 'system_config', type: 'INTERNAL_CONFIG', invoiceLogoUrl: freshUrl }],
+        });
+    }
+
+    revalidatePath('/settings');
+    return { success: true, url: freshUrl };
+  } catch (err: any) {
+    console.error('[uploadInvoiceLogo] Error:', err.message);
     return { success: false, error: err.message };
   }
 }

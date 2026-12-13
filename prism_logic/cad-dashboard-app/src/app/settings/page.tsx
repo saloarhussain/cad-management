@@ -98,6 +98,8 @@ export default function SettingsPage() {
   const [whatsapp, setWhatsapp] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [invoiceLogoUrl, setInvoiceLogoUrl] = useState('');
+  const [uploadingInvoiceLogo, setUploadingInvoiceLogo] = useState(false);
   const [pointsBalance, setPointsBalance] = useState<number>(0);
   
   // Organization Invoice Details
@@ -194,6 +196,7 @@ export default function SettingsPage() {
         setOrgPincode(systemConfig.orgPincode || s.orgPincode || '');
         setOrgState(systemConfig.orgState || s.orgState || '');
         setOrgCountry(systemConfig.orgCountry || s.orgCountry || '');
+        setInvoiceLogoUrl(systemConfig.invoiceLogoUrl || s.invoiceLogoUrl || '');
         setPaymentMethods(paymentData.filter((m: any) => m.id !== 'system_config'));
 
         // Alert Integrations
@@ -346,6 +349,7 @@ export default function SettingsPage() {
         formData.append('username', username);
         formData.append('whatsapp', whatsapp);
         formData.append('avatarUrl', avatarUrl);
+        formData.append('invoiceLogoUrl', invoiceLogoUrl);
         formData.append('country', designerCountry);
         formData.append('pointsBalance', pointsBalance.toString());
         
@@ -807,6 +811,83 @@ export default function SettingsPage() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {/* Invoice Brand Logo Uploader */}
+                      <div className="md:col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
+                        <div className="flex items-center gap-4">
+                          <div className="w-28 h-16 rounded-xl bg-white border border-zinc-700 flex items-center justify-center p-2 overflow-hidden shrink-0">
+                            {invoiceLogoUrl ? (
+                              <img
+                                src={invoiceLogoUrl}
+                                alt="Invoice Logo"
+                                className="max-w-full max-h-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider text-center">
+                                Default Badge
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-white">Invoice Brand Logo</p>
+                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                              Displayed in the top-right header of client invoices (PNG, SVG, JPG, or WebP).
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                          <label className="flex-1 sm:flex-initial cursor-pointer px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                              className="hidden"
+                              disabled={uploadingInvoiceLogo}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setUploadingInvoiceLogo(true);
+                                try {
+                                  const { uploadInvoiceLogo } = await import('@/app/actions');
+                                  const fd = new FormData();
+                                  fd.append('file', file);
+                                  const res = await uploadInvoiceLogo(fd);
+                                  if (res.success && res.url) {
+                                    setInvoiceLogoUrl(res.url);
+                                    setNotification({
+                                      message: 'Invoice logo uploaded and saved!',
+                                      type: 'success',
+                                    });
+                                  } else {
+                                    throw new Error(res.error || 'Logo upload failed');
+                                  }
+                                } catch (err: any) {
+                                  setNotification({
+                                    message: `Logo upload failed: ${err.message}`,
+                                    type: 'error',
+                                  });
+                                } finally {
+                                  setUploadingInvoiceLogo(false);
+                                  e.target.value = '';
+                                }
+                              }}
+                            />
+                            <span className="material-symbols-outlined text-sm">
+                              {uploadingInvoiceLogo ? 'progress_activity' : 'upload'}
+                            </span>
+                            <span>{uploadingInvoiceLogo ? 'Uploading...' : 'Upload Logo'}</span>
+                          </label>
+                          {invoiceLogoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setInvoiceLogoUrl('')}
+                              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-red-500/10 border border-zinc-800 hover:border-red-500/30 text-xs font-medium text-zinc-300 hover:text-red-400 transition"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-zinc-300 ml-0.5">Country</label>
                         <CountrySearch 

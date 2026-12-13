@@ -94,6 +94,16 @@ export function normalizeSellerOrgSettings(settingsRow: any): Record<string, any
     orgCity: systemConfig.orgCity || settingsRow.orgCity,
     orgState: systemConfig.orgState || settingsRow.orgState,
     orgPincode: systemConfig.orgPincode || settingsRow.orgPincode,
+    invoiceLogoUrl:
+      systemConfig.invoiceLogoUrl ||
+      settingsRow.invoiceLogoUrl ||
+      '',
+    avatarUrl:
+      systemConfig.avatar_url ||
+      systemConfig.avatarUrl ||
+      settingsRow.avatarUrl ||
+      settingsRow.avatar_url ||
+      '',
   };
 }
 
@@ -301,6 +311,12 @@ export function renderInvoiceHtml({
 
   const brandName = String(orgCompany || 'MINECOM').trim();
   const brandInitial = brandName.charAt(0).toUpperCase() || 'M';
+  const invoiceLogoUrl = isValidValue(orgSettings?.invoiceLogoUrl)
+    ? String(orgSettings.invoiceLogoUrl).trim()
+    : '';
+  const avatarLogoUrl = isValidValue(orgSettings?.avatarUrl || orgSettings?.avatar_url)
+    ? String(orgSettings.avatarUrl || orgSettings.avatar_url).trim()
+    : '';
 
   const sourceRef =
     primaryProject.source_ref ||
@@ -330,6 +346,8 @@ export function renderInvoiceHtml({
       .header-right { text-align: right; }
       .logo { display: inline-flex; align-items: center; font-size: 28px; font-weight: 900; color: #f29c1f; letter-spacing: 1px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       .logo-icon { display: inline-flex; justify-content: center; align-items: center; width: 36px; height: 36px; background-color: #f29c1f !important; color: white !important; border-radius: 50%; font-size: 24px; margin-right: 10px; font-weight: bold; line-height: 1; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .invoice-logo-img { max-height: 60px; max-width: 220px; width: auto; height: auto; object-fit: contain; display: block; margin-left: auto; }
+      .invoice-logo-avatar { width: 38px; height: 38px; border-radius: 8px; object-fit: contain; margin-right: 10px; }
 
       /* Two Columns (Seller / Buyer) */
       .address-container { display: flex; border: 1px solid #e0e0e0; margin-bottom: 30px; }
@@ -420,9 +438,17 @@ export function renderInvoiceHtml({
           <div class="invoice-meta">INVOICE DATE - ${escapeHtml(invoiceDate)}</div>
         </div>
         <div class="header-right">
-          <div class="logo">
-            <div class="logo-icon">${escapeHtml(brandInitial)}</div> ${escapeHtml(brandName.toUpperCase())}
-          </div>
+          ${invoiceLogoUrl ? `
+            <img src="${escapeHtml(invoiceLogoUrl)}" alt="${escapeHtml(brandName)}" class="invoice-logo-img" />
+          ` : avatarLogoUrl ? `
+            <div class="logo">
+              <img src="${escapeHtml(avatarLogoUrl)}" alt="${escapeHtml(brandName)}" class="invoice-logo-avatar" /> ${escapeHtml(brandName.toUpperCase())}
+            </div>
+          ` : `
+            <div class="logo">
+              <div class="logo-icon">${escapeHtml(brandInitial)}</div> ${escapeHtml(brandName.toUpperCase())}
+            </div>
+          `}
         </div>
       </div>
 
