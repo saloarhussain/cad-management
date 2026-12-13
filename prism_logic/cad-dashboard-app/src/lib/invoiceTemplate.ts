@@ -318,8 +318,13 @@ export function renderInvoiceHtml({
   const isBankType =
     !bankAccount?.type || bankAccount.type.toLowerCase().includes('bank');
   const routingLabel = getRoutingCodeLabel(bankAccount?.type);
+  const rawPaymentMode = bankAccount?.paymentMode?.trim() || '';
+  const isPrivateLabelLeaked =
+    Boolean(bankAccount?.label) &&
+    rawPaymentMode.toLowerCase() === String(bankAccount?.label).trim().toLowerCase();
   const channelDisplay =
-    bankAccount?.paymentMode || bankAccount?.type || 'Bank Transfer';
+    (!isPrivateLabelLeaked && rawPaymentMode) ||
+    (isBankType ? 'Direct Bank Transfer' : bankAccount?.type || 'Direct Bank Transfer');
 
   const bankFieldsHtml = hasBankInfo
     ? [

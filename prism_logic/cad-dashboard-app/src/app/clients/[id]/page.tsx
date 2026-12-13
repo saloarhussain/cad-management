@@ -1497,8 +1497,19 @@ export default function ClientDossierPage() {
                       disabled={selectedProjects.length === 0}
                       onClick={() => {
                         const prefs = extractProjectPaymentPrefs(selectedProjects[0]);
-                        if (prefs.paymentMode) {
+                        const allowedModes = new Set([
+                          'Direct Bank Transfer',
+                          'Fiverr',
+                          'Upwork',
+                          'Direct Referral',
+                          ...savedGateways.map((gw) =>
+                            [gw.type, gw.value ? `(${gw.value})` : ''].filter(Boolean).join(' ')
+                          ),
+                        ]);
+                        if (prefs.paymentMode && allowedModes.has(prefs.paymentMode)) {
                           setSelectedPaymentMode(prefs.paymentMode);
+                        } else {
+                          setSelectedPaymentMode('Direct Bank Transfer');
                         }
                         if (
                           prefs.receivingBankId &&
@@ -1623,10 +1634,7 @@ export default function ClientDossierPage() {
                     <option value="Upwork">Upwork</option>
                     <option value="Direct Referral">Direct Referral</option>
                     {savedGateways.map((gw) => {
-                      const gwText = [
-                        gw.label || gw.type,
-                        gw.value ? `(${gw.value})` : '',
-                      ]
+                      const gwText = [gw.type, gw.value ? `(${gw.value})` : '']
                         .filter(Boolean)
                         .join(' ');
                       return (

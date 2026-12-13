@@ -591,10 +591,15 @@ export default function NewProjectPage() {
     formData.set('source', source);
     formData.set('source_ref', sourceRef.trim());
     const chosenAccount = receivingAccounts.find((a) => String(a.id) === receivingBankId);
+    const isBankAccount = Boolean(
+      chosenAccount && String(chosenAccount.type || '').toLowerCase().includes('bank')
+    );
     const derivedMode = chosenAccount
-      ? [chosenAccount.label || chosenAccount.type, chosenAccount.value && !String(chosenAccount.type || '').toLowerCase().includes('bank') ? `(${chosenAccount.value})` : '']
-          .filter(Boolean)
-          .join(' ')
+      ? isBankAccount
+        ? 'Direct Bank Transfer'
+        : [chosenAccount.type, chosenAccount.value ? `(${chosenAccount.value})` : '']
+            .filter(Boolean)
+            .join(' ')
       : source;
     formData.set('paymentMode', derivedMode);
     formData.set('receivingBankId', receivingBankId);

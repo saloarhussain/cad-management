@@ -747,11 +747,11 @@ export default function EditProjectPage() {
                               value={(() => {
                                 const chosen = receivingAccounts.find((a) => String(a.id) === receivingBankId);
                                 if (!chosen) return '';
+                                const isBank = String(chosen.type || '').toLowerCase().includes('bank');
+                                if (isBank) return 'Direct Bank Transfer';
                                 return [
-                                  chosen.label || chosen.type,
-                                  chosen.value && !String(chosen.type || '').toLowerCase().includes('bank')
-                                    ? `(${chosen.value})`
-                                    : '',
+                                  chosen.type,
+                                  chosen.value ? `(${chosen.value})` : '',
                                 ]
                                   .filter(Boolean)
                                   .join(' ');
