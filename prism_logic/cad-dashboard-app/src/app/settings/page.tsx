@@ -1289,102 +1289,118 @@ export default function SettingsPage() {
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                 {/* Unified Payment Protocols Header */}
                 <section className="space-y-6">
-                  <div className="bg-zinc-900/50 backdrop-blur-xl border border-zinc-800/80 rounded-2xl p-6 sm:p-8 relative group shadow-xl">
-                    <div className="flex items-center justify-between relative z-10">
+                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-6 sm:p-8 relative z-30 group shadow-xl">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center text-yellow-400 shadow-lg">
+                        <div className="w-10 h-10 rounded-xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center text-yellow-400 shadow-lg shrink-0">
                           <span className="material-symbols-outlined text-xl">payments</span>
                         </div>
                         <div>
                           <h2 className="text-lg font-black tracking-tight text-white uppercase">Payment Protocols</h2>
-                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">Select & Configure Billing Gateways</p>
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">Select & Configure Billing Gateways &amp; Bank Accounts</p>
                         </div>
                       </div>
 
-                      <div className="relative">
+                      <div className="flex items-center gap-2.5 relative">
                         <button
                           type="button"
-                          onClick={() => setShowGatewayDropdown(!showGatewayDropdown)}
-                          className="flex items-center gap-2 px-5 py-2.5 bg-yellow-400 text-black rounded-xl font-black text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-md active:scale-95"
+                          onClick={() => addPaymentMethod('Bank Account')}
+                          className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all active:scale-95"
                         >
-                          <span className="material-symbols-outlined text-sm">add_circle</span>
-                          Add Protocol
+                          <span className="material-symbols-outlined text-sm text-yellow-400">account_balance</span>
+                          Add Bank
                         </button>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setShowGatewayDropdown(!showGatewayDropdown)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-yellow-400 text-black rounded-xl font-black text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-md active:scale-95"
+                          >
+                            <span className="material-symbols-outlined text-sm">add_circle</span>
+                            Add Protocol
+                          </button>
 
-                        {showGatewayDropdown && (
-                          <div className="absolute right-0 mt-2 w-72 bg-zinc-900 border border-zinc-800 rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.8)] z-[100] overflow-hidden p-3 backdrop-blur-3xl animate-in zoom-in-95 duration-200">
-                            <div className="relative mb-3">
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-zinc-500 text-sm">search</span>
-                              <input
-                                type="text"
-                                placeholder="Search Protocols..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-black/40 border border-zinc-800 rounded-lg pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-yellow-400/50 transition-all font-mono"
-                                autoFocus
+                          {showGatewayDropdown && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-40"
+                                onClick={() => setShowGatewayDropdown(false)}
                               />
-                            </div>
-                            <div className="max-h-60 overflow-y-auto space-y-1 custom-scrollbar">
-                              {/* Unified Search Results */}
-                              {isDesigner ? (
-                                // Designer Specific Methods
-                                [
-                                  { type: 'UPI (India)', icon: 'bolt', recommended: true },
-                                  { type: 'Bank Account', icon: 'account_balance', recommended: true }
-                                ]
-                                  .filter(g =>
-                                    g.type.toLowerCase().includes(searchQuery.toLowerCase())
-                                  )
-                                  .map((g: any) => (
-                                    <button
-                                      key={g.type}
-                                      type="button"
-                                      onClick={() => addPaymentMethod(g.type)}
-                                      className="w-full text-left px-4 py-3 hover:bg-yellow-400 hover:text-black rounded-lg transition-all flex items-center justify-between group"
-                                    >
-                                      <div className="flex items-center gap-3">
-                                        <span className="material-symbols-outlined text-lg">{g.icon}</span>
-                                        <p className="text-[10px] font-black uppercase tracking-tight">{g.type}</p>
-                                      </div>
-                                      <span className="text-[6px] font-black opacity-60 uppercase tracking-widest group-hover:text-black/60">Recommended</span>
-                                    </button>
-                                  ))
-                              ) : (
-                                // Organization Standard Methods (Multiple accounts allowed)
-                                [
-                                  { type: 'Bank Account', icon: 'account_balance', recommended: true },
-                                  { type: 'Binance', icon: 'currency_bitcoin', recommended: true },
-                                  { type: 'Payoneer', icon: 'language', recommended: true },
-                                  { type: 'PayPal', icon: 'payments', recommended: true },
-                                  { type: 'Airtm', icon: 'cloud', recommended: true },
-                                  ...masterGateways.filter(g => !['Binance', 'Payoneer', 'PayPal', 'Airtm', 'Bank Account'].includes(g.type))
-                                ]
-                                  .filter(g =>
-                                    g.type.toLowerCase().includes(searchQuery.toLowerCase())
-                                  )
-                                  .map((g: any) => {
-                                    const isRec = g.recommended === true || (g.recommended && (g.recommended.includes(countryCode) || g.recommended.includes('GLOBAL')));
-                                    return (
-                                      <button
-                                        key={g.type}
-                                        type="button"
-                                        onClick={() => addPaymentMethod(g.type)}
-                                        className="w-full text-left px-4 py-3 hover:bg-yellow-400 hover:text-black rounded-lg transition-all flex items-center justify-between group"
-                                      >
-                                        <div className="flex items-center gap-3">
-                                          <span className="material-symbols-outlined text-lg">
-                                            {g.icon || (g.type === 'Stripe' ? 'credit_card' : 'account_balance_wallet')}
-                                          </span>
-                                          <p className="text-[10px] font-black uppercase tracking-tight">{g.type}</p>
-                                        </div>
-                                        {isRec && <span className="text-[6px] font-black opacity-60 uppercase tracking-widest group-hover:text-black/60">Recommended</span>}
-                                      </button>
-                                    );
-                                  })
-                              )}
-                            </div>
-                          </div>
-                        )}
+                              <div className="absolute right-0 mt-2 w-72 bg-[#14161b] border border-zinc-700 rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.95)] z-50 overflow-hidden p-3 animate-in zoom-in-95 duration-200">
+                                <div className="relative mb-3">
+                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-zinc-500 text-sm">search</span>
+                                  <input
+                                    type="text"
+                                    placeholder="Search Protocols..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full bg-[#0b0c0e] border border-zinc-800 rounded-lg pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-yellow-400/50 transition-all font-mono"
+                                    autoFocus
+                                  />
+                                </div>
+                                <div className="max-h-60 overflow-y-auto space-y-1 custom-scrollbar">
+                                  {/* Unified Search Results */}
+                                  {isDesigner ? (
+                                    // Designer Specific Methods
+                                    [
+                                      { type: 'UPI (India)', icon: 'bolt', recommended: true },
+                                      { type: 'Bank Account', icon: 'account_balance', recommended: true }
+                                    ]
+                                      .filter(g =>
+                                        g.type.toLowerCase().includes(searchQuery.toLowerCase())
+                                      )
+                                      .map((g: any) => (
+                                        <button
+                                          key={g.type}
+                                          type="button"
+                                          onClick={() => addPaymentMethod(g.type)}
+                                          className="w-full text-left px-4 py-3 hover:bg-yellow-400 hover:text-black rounded-lg transition-all flex items-center justify-between group"
+                                        >
+                                          <div className="flex items-center gap-3">
+                                            <span className="material-symbols-outlined text-lg">{g.icon}</span>
+                                            <p className="text-[10px] font-black uppercase tracking-tight">{g.type}</p>
+                                          </div>
+                                          <span className="text-[6px] font-black opacity-60 uppercase tracking-widest group-hover:text-black/60">Recommended</span>
+                                        </button>
+                                      ))
+                                  ) : (
+                                    // Organization Standard Methods (Multiple accounts allowed)
+                                    [
+                                      { type: 'Bank Account', icon: 'account_balance', recommended: true },
+                                      { type: 'Binance', icon: 'currency_bitcoin', recommended: true },
+                                      { type: 'Payoneer', icon: 'language', recommended: true },
+                                      { type: 'PayPal', icon: 'payments', recommended: true },
+                                      { type: 'Airtm', icon: 'cloud', recommended: true },
+                                      ...masterGateways.filter(g => !['Binance', 'Payoneer', 'PayPal', 'Airtm', 'Bank Account'].includes(g.type))
+                                    ]
+                                      .filter(g =>
+                                        g.type.toLowerCase().includes(searchQuery.toLowerCase())
+                                      )
+                                      .map((g: any) => {
+                                        const isRec = g.recommended === true || (g.recommended && (g.recommended.includes(countryCode) || g.recommended.includes('GLOBAL')));
+                                        return (
+                                          <button
+                                            key={g.type}
+                                            type="button"
+                                            onClick={() => addPaymentMethod(g.type)}
+                                            className="w-full text-left px-4 py-3 hover:bg-yellow-400 hover:text-black rounded-lg transition-all flex items-center justify-between group"
+                                          >
+                                            <div className="flex items-center gap-3">
+                                              <span className="material-symbols-outlined text-lg">
+                                                {g.icon || (g.type === 'Stripe' ? 'credit_card' : 'account_balance_wallet')}
+                                              </span>
+                                              <p className="text-[10px] font-black uppercase tracking-tight">{g.type}</p>
+                                            </div>
+                                            {isRec && <span className="text-[6px] font-black opacity-60 uppercase tracking-widest group-hover:text-black/60">Recommended</span>}
+                                          </button>
+                                        );
+                                      })
+                                  )}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1402,16 +1418,7 @@ export default function SettingsPage() {
                       const isBank = method.type.toLowerCase().includes('bank account');
 
                       return (
-                        <div key={method.id} className="bg-zinc-900/50 backdrop-blur-xl border border-zinc-800/80 rounded-2xl p-6 sm:p-8 relative group hover:border-yellow-400/30 transition-all shadow-xl">
-                          {/* Remove Button */}
-                          <button
-                            type="button"
-                            onClick={() => removePaymentMethod(method.id)}
-                            className="absolute top-6 right-6 w-8 h-8 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all z-20 shadow-md"
-                          >
-                            <span className="material-symbols-outlined text-sm">close</span>
-                          </button>
-
+                        <div key={method.id} className="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-6 sm:p-8 relative z-10 group hover:border-yellow-400/30 transition-all shadow-xl">
                           <div className="flex flex-col md:flex-row gap-6">
                             <div className="w-14 h-14 bg-black border border-zinc-800 rounded-xl flex items-center justify-center text-zinc-400 group-hover:text-yellow-400 transition-colors shrink-0 shadow-inner">
                               <span className="material-symbols-outlined text-2xl">
@@ -1433,12 +1440,22 @@ export default function SettingsPage() {
                                     {method.type === 'Binance' && <span className="text-[8px] font-black bg-green-500/10 text-green-400 px-2 py-0.5 rounded-md uppercase">Protocol Fee: 0%</span>}
                                   </div>
                                 </div>
-                                <input
-                                  value={method.label || ''}
-                                  onChange={(e) => setPaymentMethods(paymentMethods.map(m => m.id === method.id ? { ...m, label: e.target.value } : m))}
-                                  className="sm:w-64 w-full bg-black/40 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-yellow-400 outline-none transition-all"
-                                  placeholder="Account Nickname (e.g. HDFC Business)"
-                                />
+                                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                                  <input
+                                    value={method.label || ''}
+                                    onChange={(e) => setPaymentMethods(paymentMethods.map(m => m.id === method.id ? { ...m, label: e.target.value } : m))}
+                                    className="sm:w-64 flex-1 bg-black/40 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-yellow-400 outline-none transition-all"
+                                    placeholder="Account Nickname (e.g. HDFC Business)"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => removePaymentMethod(method.id)}
+                                    title="Remove payment method"
+                                    className="w-8 h-8 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shrink-0"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">close</span>
+                                  </button>
+                                </div>
                               </div>
 
                               {isBank ? (
