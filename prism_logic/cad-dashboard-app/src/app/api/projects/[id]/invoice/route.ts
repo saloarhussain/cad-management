@@ -1,15 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabaseServer';
 import { invoiceTemplate } from '@/lib/mailer';
+import {
+  BankAccountInfo,
+  normalizeSellerOrgSettings,
+  resolveReceivingAccount,
+} from '@/lib/invoiceTemplate';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const resolvedParams = await params;
     const projectId = resolvedParams.id;
     const supabase = await createClient();
-    
+
     // Ensure the user is authenticated
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
@@ -25,34 +32,52 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return new NextResponse('Project not found', { status: 404 });
     }
 
-    // Fetch client to get their name
+    // Fetch client (Buyer Details)
     const { data: client } = await supabase
       .from('clients')
       .select('*')
       .or(`name.eq."${project.client}",companyName.eq."${project.client}"`)
       .maybeSingle();
-      
-    const clientName = client?.name || project.client || 'Client';
 
-    // Fetch organization settings to populate "From" section
+    // Fetch organization settings to populate Seller Details & Receiving Bank Account
     const { data: settings } = await supabase
       .from('settings')
-      .select('payment_methods')
+      .select('*')
       .eq('user_id', user.id)
       .maybeSingle();
-      
-    const systemConfig = settings?.payment_methods?.find((m: any) => m.id === 'system_config') || {};
+
+    const searchParams = request.nextUrl.searchParams;
+    const orgSettings = normalizeSellerOrgSettings(settings);
+
+    const customBankName = searchParams.get('bankName');
+    const customHolder = searchParams.get('bankHolder');
+    const customAccount = searchParams.get('bankAccount');
+    const customRouting = searchParams.get('bankRouting');
+
+    let bankAccount: BankAccountInfo | null = null;
+    if (customBankName || customHolder || customAccount || customRouting) {
+      bankAccount = {
+        type: 'Bank Account',
+        bankName: customBankName || undefined,
+        holder: customHolder || undefined,
+        value: customAccount || undefined,
+        routing: customRouting || undefined,
+      };
+    } else {
+      bankAccount = resolveReceivingAccount(settings, searchParams.get('bankId'));
+    }
 
     // Generate the HTML
-    let html = invoiceTemplate(project, client, systemConfig);
+    let html = invoiceTemplate(project, client, orgSettings, bankAccount);
 
     // If print=true is passed, inject a script to open the print dialog automatically
-    const searchParams = request.nextUrl.searchParams;
     const isPrint = searchParams.get('print') === 'true';
 
     if (isPrint) {
-      // Inject print script before closing body tag
-      html = html.replace('</body>', '<script>window.onload = function() { window.print(); }</script></body>');
+      html = html.replace(
+        '</body>',
+        '<script>window.onload = function() { window.print(); }</script></body>'
+      );
     }
 
     return new NextResponse(html, {

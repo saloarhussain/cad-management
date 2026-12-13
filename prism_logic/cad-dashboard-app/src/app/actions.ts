@@ -1588,7 +1588,10 @@ function getMailCredentials(settings: any, forceFounder: boolean = false) {
   return { user, password, senderName, smtpHost, smtpPort, smtpSecure };
 }
 
-export async function sendInvoice(projectId: string) {
+export async function sendInvoice(
+  projectId: string,
+  bankOption?: string | { bankName?: string; holder?: string; value?: string; routing?: string }
+) {
   try {
     const { user } = await getAuthenticatedUser();
     const { createAdminClient } = await import('@/lib/supabaseServer');
@@ -1603,16 +1606,18 @@ export async function sendInvoice(projectId: string) {
       .or(`name.eq."${project.client}",companyName.eq."${project.client}"`)
       .maybeSingle();
     const email = client?.email || project.client_email;
-    const clientName = client?.name || project.client;
 
     if (!email) return { success: false, error: 'Client email not found.' };
 
     const { data: settings } = await adminSupabase.from('settings').select('*').eq('user_id', user.id).maybeSingle();
     const credentials = getMailCredentials(settings);
-    
-    const methods = settings?.payment_methods || [];
-    const parsedMethods = typeof methods === 'string' ? JSON.parse(methods) : methods;
-    const systemConfig = Array.isArray(parsedMethods) ? parsedMethods.find((m: any) => m.id === 'system_config') : {};
+
+    const { normalizeSellerOrgSettings, resolveReceivingAccount } = await import('@/lib/invoiceTemplate');
+    const orgSettings = normalizeSellerOrgSettings(settings);
+    const bankAccount =
+      bankOption && typeof bankOption === 'object'
+        ? { type: 'Bank Account', ...bankOption }
+        : resolveReceivingAccount(settings, typeof bankOption === 'string' ? bankOption : undefined);
 
     const { sendEmail, invoiceTemplate } = await import('@/lib/mailer');
     const { getInvoiceCurrencyDetails } = await import('@/lib/config');
@@ -1620,7 +1625,7 @@ export async function sendInvoice(projectId: string) {
     await sendEmail({
       to: email,
       subject: `Invoice for Project: ${project.title}`,
-      html: invoiceTemplate(project, client, systemConfig),
+      html: invoiceTemplate(project, client, orgSettings, bankAccount),
       text: `Invoice for ${project.title}. Total: ${curr.symbol}${project.revenue} ${curr.code}. Balance: ${curr.symbol}${parseFloat(project.revenue || '0') - parseFloat(project.paidAmount || '0')} ${curr.code}`,
       credentials,
     });

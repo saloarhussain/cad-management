@@ -4,6 +4,12 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { CountrySearch } from '@/components/CountrySearch';
 import { getTaxIdLabel } from '@/lib/tax';
+import {
+  BankAccountInfo,
+  extractReceivingAccounts,
+  normalizeSellerOrgSettings,
+  renderInvoiceHtml,
+} from '@/lib/invoiceTemplate';
 
 interface NoirCheckboxProps {
   checked: boolean;
@@ -59,138 +65,6 @@ function NoirCheckbox({ checked, indeterminate = false, onChange, ariaLabel }: N
   );
 }
 
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function buildCombinedInvoiceHtml(client: any, selectedProjects: any[]): string {
-  const invoiceDate = new Date().toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const invoiceNo = `INV-${Date.now().toString().slice(-6)}`;
-  const totalAmount = selectedProjects.reduce((sum, p) => {
-    const budget = parseFloat(p.revenue || '0') || 0;
-    const normStatus = (p.paymentStatus || 'Unpaid').toLowerCase();
-    const isFullyPaid =
-      normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
-    const paid =
-      isFullyPaid && (parseFloat(p.paidAmount || '0') || 0) === 0
-        ? budget
-        : parseFloat(p.paidAmount || '0') || 0;
-    const balance = Math.max(0, budget - paid);
-    return sum + (balance > 0 ? balance : budget);
-  }, 0);
-
-  const taxIdLabel = getTaxIdLabel(client?.country || '');
-  const clientAddressLines = [
-    client?.name ? `<div><strong>Name</strong> - ${escapeHtml(client.name)}</div>` : '',
-    client?.companyName ? `<div><strong>Company</strong> - ${escapeHtml(client.companyName)}</div>` : '',
-    client?.taxId ? `<div><strong>${escapeHtml(taxIdLabel)}</strong> - ${escapeHtml(client.taxId)}</div>` : '',
-    client?.email ? `<div><strong>Email</strong> - ${escapeHtml(client.email)}</div>` : '',
-    client?.mobile ? `<div><strong>Ph No</strong> - ${escapeHtml(client.mobile)}</div>` : '',
-    client?.address ? `<div><strong>Address</strong> - ${escapeHtml(client.address)}</div>` : '',
-    client?.city ? `<div><strong>City</strong> - ${escapeHtml(client.city)}</div>` : '',
-    client?.state ? `<div><strong>State</strong> - ${escapeHtml(client.state)}</div>` : '',
-    client?.pincode ? `<div><strong>Zip code</strong> - ${escapeHtml(client.pincode)}</div>` : '',
-    client?.country ? `<div><strong>Country</strong> - ${escapeHtml(client.country)}</div>` : '',
-  ]
-    .filter(Boolean)
-    .join('');
-
-  const rowsHtml = selectedProjects
-    .map((p) => {
-      const budget = parseFloat(p.revenue || '0') || 0;
-      const normStatus = (p.paymentStatus || 'Unpaid').toLowerCase();
-      const isFullyPaid =
-        normStatus === 'paid' || normStatus === 'funds released' || normStatus === 'escrow released';
-      const paid =
-        isFullyPaid && (parseFloat(p.paidAmount || '0') || 0) === 0
-          ? budget
-          : parseFloat(p.paidAmount || '0') || 0;
-      const balance = Math.max(0, budget - paid);
-      const amountDue = balance > 0 ? balance : budget;
-
-      return `
-        <tr>
-          <td>3D Jewellery CAD Design Work - ${escapeHtml(p.title)}</td>
-          <td>998391</td>
-          <td>1</td>
-          <td>$${amountDue.toFixed(2)}</td>
-          <td>$${amountDue.toFixed(2)}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <style>
-    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
-    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 0; }
-    .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 40px; }
-    .header-title { font-size: 36px; font-weight: bold; margin: 0 0 36px 0; text-align: center; }
-    .header-container { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
-    .invoice-meta { font-size: 15px; font-weight: bold; line-height: 1.6; }
-    .logo { display: inline-flex; align-items: center; font-size: 24px; font-weight: 900; color: #f29c1f; letter-spacing: 1px; }
-    .logo-icon { display: inline-flex; justify-content: center; align-items: center; width: 34px; height: 34px; background: #f29c1f; color: #fff; border-radius: 50%; font-size: 20px; margin-right: 10px; }
-    .address-box { border: 1px solid #e0e0e0; margin-bottom: 28px; }
-    .col-header { background: #fcae3f; color: #fff; padding: 10px 18px; font-weight: bold; font-size: 16px; }
-    .col-body { padding: 16px 18px; font-size: 13px; line-height: 1.75; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-    th { background: #fcae3f; color: #fff; text-align: left; padding: 10px 14px; font-weight: bold; font-size: 14px; border-right: 1px solid #fff; }
-    th:last-child { border-right: none; }
-    td { padding: 11px 14px; border: 1px solid #e0e0e0; font-size: 13px; }
-    .bold-td { font-weight: bold; }
-    .bg-orange { background: #fcae3f; color: #fff; font-weight: bold; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <h1 class="header-title">Invoice</h1>
-    <div class="header-container">
-      <div>
-        <div class="invoice-meta">INVOICE NO - ${escapeHtml(invoiceNo)}</div>
-        <div class="invoice-meta">INVOICE DATE - ${escapeHtml(invoiceDate)}</div>
-      </div>
-      <div class="logo"><span class="logo-icon">C</span> CADONCE</div>
-    </div>
-    <div class="address-box">
-      <div class="col-header">Bill To</div>
-      <div class="col-body">${clientAddressLines || '<div>Client details unavailable</div>'}</div>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th style="width: 44%">Description</th>
-          <th>SAC Code</th>
-          <th>Qty</th>
-          <th>Rate (USD)</th>
-          <th>Total (USD)</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-        <tr>
-          <td class="bold-td">Total Amount (${selectedProjects.length} Projects)</td>
-          <td colspan="3"></td>
-          <td class="bg-orange">$${totalAmount.toFixed(2)} USD</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</body>
-</html>`;
-}
-
 export default function ClientDossierPage() {
   const params = useParams();
   const router = useRouter();
@@ -204,7 +78,17 @@ export default function ClientDossierPage() {
   const [activeTab, setActiveTab] = useState<'profile' | 'projects'>('profile');
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [combinedInvoiceNo, setCombinedInvoiceNo] = useState('');
   const [isSendingInvoice, setIsSendingInvoice] = useState(false);
+  const [sellerOrgSettings, setSellerOrgSettings] = useState<Record<string, any>>({});
+  const [receivingAccounts, setReceivingAccounts] = useState<BankAccountInfo[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState<string>('custom');
+  const [customBank, setCustomBank] = useState({
+    bankName: '',
+    holder: '',
+    value: '',
+    routing: '',
+  });
   const combinedInvoiceIframeRef = useRef<HTMLIFrameElement>(null);
 
   const [formData, setFormData] = useState({
@@ -224,7 +108,20 @@ export default function ClientDossierPage() {
 
   useEffect(() => {
     const fetchClient = async () => {
-      const db = await import('@/app/actions').then((mod) => mod.getDb());
+      const { getDb, getMySettings } = await import('@/app/actions');
+      const [db, settingsRes] = await Promise.all([getDb(), getMySettings()]);
+
+      if (settingsRes?.success && settingsRes.settings) {
+        setSellerOrgSettings(normalizeSellerOrgSettings(settingsRes.settings));
+        const accounts = extractReceivingAccounts(settingsRes.settings);
+        setReceivingAccounts(accounts);
+        if (accounts.length > 0) {
+          setSelectedBankId(String(accounts[0].id || ''));
+        } else {
+          setSelectedBankId('custom');
+        }
+      }
+
       const clients = db.clients || [];
       const found = clients.find((c: any) => c.id === params.id);
 
@@ -463,12 +360,43 @@ export default function ClientDossierPage() {
     }
   };
 
+  const activeBankAccount: BankAccountInfo | null = useMemo(() => {
+    if (selectedBankId === 'custom') {
+      const hasAny =
+        customBank.bankName.trim() ||
+        customBank.holder.trim() ||
+        customBank.value.trim() ||
+        customBank.routing.trim();
+      return hasAny ? { type: 'Bank Account', ...customBank } : null;
+    }
+    return receivingAccounts.find((a) => String(a.id) === selectedBankId) || null;
+  }, [selectedBankId, customBank, receivingAccounts]);
+
+  const buildSingleInvoiceUrl = (projectId: string, print: boolean = false) => {
+    const search = new URLSearchParams();
+    if (print) search.set('print', 'true');
+    if (selectedBankId === 'custom') {
+      if (customBank.bankName.trim()) search.set('bankName', customBank.bankName.trim());
+      if (customBank.holder.trim()) search.set('bankHolder', customBank.holder.trim());
+      if (customBank.value.trim()) search.set('bankAccount', customBank.value.trim());
+      if (customBank.routing.trim()) search.set('bankRouting', customBank.routing.trim());
+    } else if (selectedBankId) {
+      search.set('bankId', selectedBankId);
+    }
+    const qs = search.toString();
+    return `/api/projects/${projectId}/invoice${qs ? `?${qs}` : ''}`;
+  };
+
   const handleSendSingleInvoice = async () => {
     if (selectedProjects.length !== 1 || isSendingInvoice) return;
     setIsSendingInvoice(true);
     try {
       const { sendInvoice } = await import('@/app/actions');
-      const result = await sendInvoice(selectedProjects[0].id);
+      const bankArg =
+        selectedBankId === 'custom'
+          ? customBank
+          : selectedBankId || undefined;
+      const result = await sendInvoice(selectedProjects[0].id, bankArg);
       if (result.success) {
         setShowInvoiceModal(false);
       } else {
@@ -1492,7 +1420,10 @@ export default function ClientDossierPage() {
                     <button
                       type="button"
                       disabled={selectedProjects.length === 0}
-                      onClick={() => setShowInvoiceModal(true)}
+                      onClick={() => {
+                        setCombinedInvoiceNo(`INV-${Date.now().toString().slice(-6)}`);
+                        setShowInvoiceModal(true);
+                      }}
                       className={`flex-1 sm:flex-initial justify-center px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs flex items-center gap-2 transition shadow-sm whitespace-nowrap ${
                         selectedProjects.length === 0
                           ? 'opacity-40 cursor-not-allowed'
@@ -1546,10 +1477,7 @@ export default function ClientDossierPage() {
                   type="button"
                   onClick={() => {
                     if (selectedProjects.length === 1) {
-                      window.open(
-                        `/api/projects/${selectedProjects[0].id}/invoice?print=true`,
-                        '_blank'
-                      );
+                      window.open(buildSingleInvoiceUrl(selectedProjects[0].id, true), '_blank');
                     } else {
                       combinedInvoiceIframeRef.current?.contentWindow?.print();
                     }
@@ -1587,17 +1515,83 @@ export default function ClientDossierPage() {
               </div>
             </div>
 
+            {/* Receiving Bank Account Selector */}
+            <div className="px-4 sm:px-5 py-3 border-b border-white/10 bg-[#14161b] flex flex-col gap-2.5 shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label
+                  htmlFor="invoice-bank-select"
+                  className="text-[11px] font-medium text-gray-400 whitespace-nowrap"
+                >
+                  Seller Funds Receiving Bank Account
+                </label>
+                <select
+                  id="invoice-bank-select"
+                  value={selectedBankId}
+                  onChange={(e) => setSelectedBankId(e.target.value)}
+                  className="sm:max-w-xs w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#facc15]/50"
+                >
+                  {receivingAccounts.map((acc) => (
+                    <option key={String(acc.id)} value={String(acc.id)}>
+                      {[acc.bankName || acc.type, acc.value || acc.holder]
+                        .filter(Boolean)
+                        .join(' — ')}
+                    </option>
+                  ))}
+                  <option value="custom">Custom / Enter Bank Details</option>
+                </select>
+              </div>
+
+              {selectedBankId === 'custom' && (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={customBank.bankName}
+                    onChange={(e) => setCustomBank({ ...customBank, bankName: e.target.value })}
+                    placeholder="Bank Name"
+                    className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
+                  />
+                  <input
+                    type="text"
+                    value={customBank.holder}
+                    onChange={(e) => setCustomBank({ ...customBank, holder: e.target.value })}
+                    placeholder="Account Holder"
+                    className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
+                  />
+                  <input
+                    type="text"
+                    value={customBank.value}
+                    onChange={(e) => setCustomBank({ ...customBank, value: e.target.value })}
+                    placeholder="Account Number"
+                    className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
+                  />
+                  <input
+                    type="text"
+                    value={customBank.routing}
+                    onChange={(e) => setCustomBank({ ...customBank, routing: e.target.value })}
+                    placeholder="IFSC / SWIFT / Routing"
+                    className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
+                  />
+                </div>
+              )}
+            </div>
+
             <div className="flex-1 overflow-hidden bg-white relative">
               {selectedProjects.length === 1 ? (
                 <iframe
-                  src={`/api/projects/${selectedProjects[0].id}/invoice`}
+                  src={buildSingleInvoiceUrl(selectedProjects[0].id, false)}
                   className="w-full h-full border-none absolute inset-0"
                   title="Invoice Preview"
                 />
               ) : (
                 <iframe
                   ref={combinedInvoiceIframeRef}
-                  srcDoc={buildCombinedInvoiceHtml(client, selectedProjects)}
+                  srcDoc={renderInvoiceHtml({
+                    projects: selectedProjects,
+                    client,
+                    orgSettings: sellerOrgSettings,
+                    bankAccount: activeBankAccount,
+                    invoiceNo: combinedInvoiceNo,
+                  })}
                   className="w-full h-full border-none absolute inset-0"
                   title="Combined Invoice Preview"
                 />
