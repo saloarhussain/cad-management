@@ -249,11 +249,13 @@ export default function SettingsPage() {
     const newMethod = {
       id: Date.now().toString(),
       type,
+      label: '',
       value: '',
       note: type === 'PayPal' ? 'Extra 6% fees included' : ''
     };
     setPaymentMethods([...paymentMethods, newMethod]);
     setSearchQuery('');
+    setShowGatewayDropdown(false);
     setShowSearchDropdown(false);
   };
 
@@ -1331,8 +1333,7 @@ export default function SettingsPage() {
                                   { type: 'Bank Account', icon: 'account_balance', recommended: true }
                                 ]
                                   .filter(g =>
-                                    g.type.toLowerCase().includes(searchQuery.toLowerCase()) &&
-                                    !paymentMethods.some(pm => pm.type === g.type)
+                                    g.type.toLowerCase().includes(searchQuery.toLowerCase())
                                   )
                                   .map((g: any) => (
                                     <button
@@ -1349,18 +1350,17 @@ export default function SettingsPage() {
                                     </button>
                                   ))
                               ) : (
-                                // Organization Standard Methods
+                                // Organization Standard Methods (Multiple accounts allowed)
                                 [
+                                  { type: 'Bank Account', icon: 'account_balance', recommended: true },
                                   { type: 'Binance', icon: 'currency_bitcoin', recommended: true },
                                   { type: 'Payoneer', icon: 'language', recommended: true },
                                   { type: 'PayPal', icon: 'payments', recommended: true },
                                   { type: 'Airtm', icon: 'cloud', recommended: true },
-                                  { type: 'Bank Account', icon: 'account_balance', recommended: false },
                                   ...masterGateways.filter(g => !['Binance', 'Payoneer', 'PayPal', 'Airtm', 'Bank Account'].includes(g.type))
                                 ]
                                   .filter(g =>
-                                    g.type.toLowerCase().includes(searchQuery.toLowerCase()) &&
-                                    !paymentMethods.some(pm => pm.type === g.type)
+                                    g.type.toLowerCase().includes(searchQuery.toLowerCase())
                                   )
                                   .map((g: any) => {
                                     const isRec = g.recommended === true || (g.recommended && (g.recommended.includes(countryCode) || g.recommended.includes('GLOBAL')));
@@ -1423,12 +1423,22 @@ export default function SettingsPage() {
                               </span>
                             </div>
                             <div className="flex-1 space-y-6">
-                              <div>
-                                <label className="text-xs font-black text-white tracking-wider uppercase block mb-1">{method.type}</label>
-                                <div className="flex gap-2">
-                                  {method.type === 'PayPal' && <span className="text-[8px] font-black bg-red-500/10 text-red-400 px-2 py-0.5 rounded-md uppercase">Protocol Fee: +6%</span>}
-                                  {method.type === 'Binance' && <span className="text-[8px] font-black bg-green-500/10 text-green-400 px-2 py-0.5 rounded-md uppercase">Protocol Fee: 0%</span>}
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                  <label className="text-xs font-black text-white tracking-wider uppercase block mb-1">
+                                    {method.type}{method.label ? ` — ${method.label}` : ''}
+                                  </label>
+                                  <div className="flex gap-2">
+                                    {method.type === 'PayPal' && <span className="text-[8px] font-black bg-red-500/10 text-red-400 px-2 py-0.5 rounded-md uppercase">Protocol Fee: +6%</span>}
+                                    {method.type === 'Binance' && <span className="text-[8px] font-black bg-green-500/10 text-green-400 px-2 py-0.5 rounded-md uppercase">Protocol Fee: 0%</span>}
+                                  </div>
                                 </div>
+                                <input
+                                  value={method.label || ''}
+                                  onChange={(e) => setPaymentMethods(paymentMethods.map(m => m.id === method.id ? { ...m, label: e.target.value } : m))}
+                                  className="sm:w-64 w-full bg-black/40 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-yellow-400 outline-none transition-all"
+                                  placeholder="Account Nickname (e.g. HDFC Business)"
+                                />
                               </div>
 
                               {isBank ? (

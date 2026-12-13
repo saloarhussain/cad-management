@@ -83,6 +83,8 @@ export default function ClientDossierPage() {
   const [sellerOrgSettings, setSellerOrgSettings] = useState<Record<string, any>>({});
   const [receivingAccounts, setReceivingAccounts] = useState<BankAccountInfo[]>([]);
   const [selectedBankId, setSelectedBankId] = useState<string>('custom');
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<string>('Direct Bank Transfer');
+  const [savingBankToSettings, setSavingBankToSettings] = useState(false);
   const [customBank, setCustomBank] = useState({
     bankName: '',
     holder: '',
@@ -115,8 +117,11 @@ export default function ClientDossierPage() {
         setSellerOrgSettings(normalizeSellerOrgSettings(settingsRes.settings));
         const accounts = extractReceivingAccounts(settingsRes.settings);
         setReceivingAccounts(accounts);
-        if (accounts.length > 0) {
-          setSelectedBankId(String(accounts[0].id || ''));
+        const firstBank = accounts.find((a) =>
+          String(a.type || '').toLowerCase().includes('bank')
+        );
+        if (firstBank) {
+          setSelectedBankId(String(firstBank.id || ''));
         } else {
           setSelectedBankId('custom');
         }
@@ -127,6 +132,9 @@ export default function ClientDossierPage() {
 
       if (found) {
         setClient(found);
+        if (found.platform) {
+          setSelectedPaymentMode(found.platform);
+        }
         setFormData({
           name: found.name || '',
           companyName: found.companyName || '',
@@ -360,21 +368,81 @@ export default function ClientDossierPage() {
     }
   };
 
+  const savedBankAccounts = useMemo(
+    () =>
+      receivingAccounts.filter((a) =>
+        String(a.type || '').toLowerCase().includes('bank')
+      ),
+    [receivingAccounts]
+  );
+
+  const savedGateways = useMemo(
+    () =>
+      receivingAccounts.filter(
+        (a) => !String(a.type || '').toLowerCase().includes('bank')
+      ),
+    [receivingAccounts]
+  );
+
   const activeBankAccount: BankAccountInfo | null = useMemo(() => {
+    const modeLabel = selectedPaymentMode.trim() || undefined;
     if (selectedBankId === 'custom') {
       const hasAny =
         customBank.bankName.trim() ||
         customBank.holder.trim() ||
         customBank.value.trim() ||
         customBank.routing.trim();
-      return hasAny ? { type: 'Bank Account', ...customBank } : null;
+      if (!hasAny && !modeLabel) return null;
+      return {
+        type: 'Bank Account',
+        paymentMode: modeLabel,
+        ...customBank,
+      };
     }
-    return receivingAccounts.find((a) => String(a.id) === selectedBankId) || null;
-  }, [selectedBankId, customBank, receivingAccounts]);
+    const found = savedBankAccounts.find((a) => String(a.id) === selectedBankId);
+    if (!found) {
+      return modeLabel ? { type: modeLabel, paymentMode: modeLabel } : null;
+    }
+    return {
+      ...found,
+      ...(modeLabel ? { paymentMode: modeLabel } : {}),
+    };
+  }, [selectedBankId, selectedPaymentMode, customBank, savedBankAccounts]);
+
+  const handleSaveCustomBank = async () => {
+    if (
+      !customBank.bankName.trim() &&
+      !customBank.value.trim() &&
+      !customBank.holder.trim()
+    ) {
+      alert('Please enter at least a Bank Name or Account Number before saving.');
+      return;
+    }
+    setSavingBankToSettings(true);
+    try {
+      const { saveReceivingBankAccount } = await import('@/app/actions');
+      const res = await saveReceivingBankAccount({
+        label: customBank.bankName.trim() || 'Bank Account',
+        ...customBank,
+      });
+      if (res.success && res.account) {
+        setReceivingAccounts((prev) => [res.account as BankAccountInfo, ...prev]);
+        setSelectedBankId(String(res.account.id));
+        setCustomBank({ bankName: '', holder: '', value: '', routing: '' });
+      } else {
+        alert(res.error || 'Failed to save bank account.');
+      }
+    } finally {
+      setSavingBankToSettings(false);
+    }
+  };
 
   const buildSingleInvoiceUrl = (projectId: string, print: boolean = false) => {
     const search = new URLSearchParams();
     if (print) search.set('print', 'true');
+    if (selectedPaymentMode.trim()) {
+      search.set('paymentMode', selectedPaymentMode.trim());
+    }
     if (selectedBankId === 'custom') {
       if (customBank.bankName.trim()) search.set('bankName', customBank.bankName.trim());
       if (customBank.holder.trim()) search.set('bankHolder', customBank.holder.trim());
@@ -394,8 +462,14 @@ export default function ClientDossierPage() {
       const { sendInvoice } = await import('@/app/actions');
       const bankArg =
         selectedBankId === 'custom'
-          ? customBank
-          : selectedBankId || undefined;
+          ? { ...customBank, paymentMode: selectedPaymentMode.trim() || undefined }
+          : {
+              bankName: activeBankAccount?.bankName,
+              holder: activeBankAccount?.holder,
+              value: activeBankAccount?.value,
+              routing: activeBankAccount?.routing,
+              paymentMode: selectedPaymentMode.trim() || activeBankAccount?.type,
+            };
       const result = await sendInvoice(selectedProjects[0].id, bankArg);
       if (result.success) {
         setShowInvoiceModal(false);
@@ -1515,39 +1589,82 @@ export default function ClientDossierPage() {
               </div>
             </div>
 
-            {/* Receiving Bank Account Selector */}
+            {/* Payment Mode & Receiving Bank Account Selector */}
             <div className="px-4 sm:px-5 py-3 border-b border-white/10 bg-[#14161b] flex flex-col gap-2.5 shrink-0">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label
-                  htmlFor="invoice-bank-select"
-                  className="text-[11px] font-medium text-gray-400 whitespace-nowrap"
-                >
-                  Seller Funds Receiving Bank Account
-                </label>
-                <select
-                  id="invoice-bank-select"
-                  value={selectedBankId}
-                  onChange={(e) => setSelectedBankId(e.target.value)}
-                  className="sm:max-w-xs w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#facc15]/50"
-                >
-                  {receivingAccounts.map((acc) => (
-                    <option key={String(acc.id)} value={String(acc.id)}>
-                      {[acc.bankName || acc.type, acc.value || acc.holder]
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="invoice-payment-mode-select"
+                    className="block text-[11px] font-medium text-gray-400"
+                  >
+                    Payment Mode Received Through
+                  </label>
+                  <select
+                    id="invoice-payment-mode-select"
+                    value={selectedPaymentMode}
+                    onChange={(e) => setSelectedPaymentMode(e.target.value)}
+                    className="w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#facc15]/50"
+                  >
+                    <option value="Direct Bank Transfer">Direct Bank Transfer</option>
+                    <option value="Fiverr">Fiverr</option>
+                    <option value="Upwork">Upwork</option>
+                    <option value="Direct Referral">Direct Referral</option>
+                    {savedGateways.map((gw) => {
+                      const gwText = [
+                        gw.label || gw.type,
+                        gw.value ? `(${gw.value})` : '',
+                      ]
                         .filter(Boolean)
-                        .join(' — ')}
-                    </option>
-                  ))}
-                  <option value="custom">Custom / Enter Bank Details</option>
-                </select>
+                        .join(' ');
+                      return (
+                        <option key={String(gw.id)} value={gwText}>
+                          {gwText}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="invoice-bank-select"
+                      className="block text-[11px] font-medium text-gray-400"
+                    >
+                      Bank Account Where Funds Received
+                    </label>
+                    <Link
+                      href="/settings"
+                      className="text-[10px] text-[#facc15] hover:underline"
+                    >
+                      Manage in Settings
+                    </Link>
+                  </div>
+                  <select
+                    id="invoice-bank-select"
+                    value={selectedBankId}
+                    onChange={(e) => setSelectedBankId(e.target.value)}
+                    className="w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#facc15]/50"
+                  >
+                    {savedBankAccounts.map((acc) => (
+                      <option key={String(acc.id)} value={String(acc.id)}>
+                        {[acc.label || acc.bankName || acc.type, acc.value || acc.holder]
+                          .filter(Boolean)
+                          .join(' — ')}
+                      </option>
+                    ))}
+                    <option value="custom">+ Enter / Add Bank Account</option>
+                  </select>
+                </div>
               </div>
 
               {selectedBankId === 'custom' && (
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
                   <input
                     type="text"
                     value={customBank.bankName}
                     onChange={(e) => setCustomBank({ ...customBank, bankName: e.target.value })}
-                    placeholder="Bank Name"
+                    placeholder="Bank Name (e.g. HDFC)"
                     className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
                   />
                   <input
@@ -1571,6 +1688,14 @@ export default function ClientDossierPage() {
                     placeholder="IFSC / SWIFT / Routing"
                     className="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:border-[#facc15]/50"
                   />
+                  <button
+                    type="button"
+                    disabled={savingBankToSettings}
+                    onClick={handleSaveCustomBank}
+                    className="px-3 py-1.5 rounded-lg bg-[#facc15]/15 hover:bg-[#facc15]/25 border border-[#facc15]/30 text-[#facc15] font-semibold text-xs transition whitespace-nowrap disabled:opacity-50"
+                  >
+                    {savingBankToSettings ? 'Saving...' : 'Save Bank'}
+                  </button>
                 </div>
               )}
             </div>

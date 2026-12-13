@@ -1592,7 +1592,15 @@ function getMailCredentials(settings: any, forceFounder: boolean = false) {
 
 export async function sendInvoice(
   projectId: string,
-  bankOption?: string | { bankName?: string; holder?: string; value?: string; routing?: string }
+  bankOption?:
+    | string
+    | {
+        bankName?: string;
+        holder?: string;
+        value?: string;
+        routing?: string;
+        paymentMode?: string;
+      }
 ) {
   try {
     const { user } = await getAuthenticatedUser();
@@ -1616,10 +1624,13 @@ export async function sendInvoice(
 
     const { normalizeSellerOrgSettings, resolveReceivingAccount } = await import('@/lib/invoiceTemplate');
     const orgSettings = normalizeSellerOrgSettings(settings);
-    const bankAccount =
+    let bankAccount =
       bankOption && typeof bankOption === 'object'
         ? { type: 'Bank Account', ...bankOption }
         : resolveReceivingAccount(settings, typeof bankOption === 'string' ? bankOption : undefined);
+    if (bankAccount && bankOption && typeof bankOption === 'object' && bankOption.paymentMode) {
+      bankAccount = { ...bankAccount, paymentMode: bankOption.paymentMode };
+    }
 
     const { sendEmail, invoiceTemplate } = await import('@/lib/mailer');
     const { getInvoiceCurrencyDetails } = await import('@/lib/config');
@@ -4105,6 +4116,67 @@ export async function uploadInvoiceLogo(formData: FormData) {
     return { success: true, url: freshUrl };
   } catch (err: any) {
     console.error('[uploadInvoiceLogo] Error:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function saveReceivingBankAccount(account: {
+  label?: string;
+  bankName?: string;
+  holder?: string;
+  value?: string;
+  routing?: string;
+}) {
+  try {
+    const { user } = await getAuthenticatedUser();
+    const { createAdminClient } = await import('@/lib/supabaseServer');
+    const adminSupabase = await createAdminClient();
+
+    const newAccount = {
+      id: Date.now().toString(),
+      type: 'Bank Account',
+      label: (account.label || account.bankName || 'Bank Account').trim(),
+      bankName: (account.bankName || '').trim(),
+      holder: (account.holder || '').trim(),
+      value: (account.value || '').trim(),
+      routing: (account.routing || '').trim(),
+    };
+
+    const { data: existing } = await adminSupabase
+      .from('settings')
+      .select('id, payment_methods')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (existing) {
+      const methods = Array.isArray(existing.payment_methods) ? [...existing.payment_methods] : [];
+      methods.push(newAccount);
+      const { error } = await adminSupabase
+        .from('settings')
+        .update({ payment_methods: methods })
+        .eq('id', existing.id);
+      if (error) throw error;
+    } else {
+      const { data: maxRow } = await adminSupabase
+        .from('settings')
+        .select('id')
+        .order('id', { ascending: false })
+        .limit(1);
+      const nextId = (maxRow?.[0]?.id || 0) + 1;
+      const { error } = await adminSupabase
+        .from('settings')
+        .insert({
+          id: nextId,
+          user_id: user.id,
+          payment_methods: [newAccount],
+        });
+      if (error) throw error;
+    }
+
+    revalidatePath('/settings');
+    return { success: true, account: newAccount };
+  } catch (err: any) {
+    console.error('[saveReceivingBankAccount] Error:', err.message);
     return { success: false, error: err.message };
   }
 }

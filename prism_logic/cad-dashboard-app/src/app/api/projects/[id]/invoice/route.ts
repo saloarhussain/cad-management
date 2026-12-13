@@ -53,18 +53,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const customHolder = searchParams.get('bankHolder');
     const customAccount = searchParams.get('bankAccount');
     const customRouting = searchParams.get('bankRouting');
+    const paymentMode = searchParams.get('paymentMode');
 
     let bankAccount: BankAccountInfo | null = null;
     if (customBankName || customHolder || customAccount || customRouting) {
       bankAccount = {
         type: 'Bank Account',
+        paymentMode: paymentMode || undefined,
         bankName: customBankName || undefined,
         holder: customHolder || undefined,
         value: customAccount || undefined,
         routing: customRouting || undefined,
       };
     } else {
-      bankAccount = resolveReceivingAccount(settings, searchParams.get('bankId'));
+      const resolved = resolveReceivingAccount(settings, searchParams.get('bankId'));
+      bankAccount = resolved
+        ? { ...resolved, ...(paymentMode ? { paymentMode } : {}) }
+        : paymentMode
+        ? { type: paymentMode, paymentMode }
+        : null;
     }
 
     // Generate the HTML

@@ -4,6 +4,8 @@ import { getInvoiceCurrencyDetails } from './config';
 export interface BankAccountInfo {
   id?: string;
   type?: string;
+  label?: string;
+  paymentMode?: string;
   bankName?: string;
   holder?: string;
   value?: string; // Account Number / ID
@@ -288,15 +290,18 @@ export function renderInvoiceHtml({
       isValidValue(bankAccount.holder) ||
       isValidValue(bankAccount.value) ||
       isValidValue(bankAccount.routing) ||
+      isValidValue(bankAccount.paymentMode) ||
       isValidValue(bankAccount.type));
 
   const isBankType =
     !bankAccount?.type || bankAccount.type.toLowerCase().includes('bank');
   const routingLabel = getRoutingCodeLabel(bankAccount?.type);
+  const channelDisplay =
+    bankAccount?.paymentMode || bankAccount?.type || 'Bank Transfer';
 
   const bankFieldsHtml = hasBankInfo
     ? [
-        renderField('Payment Channel', bankAccount?.type || 'Bank Transfer'),
+        renderField('Payment Mode', channelDisplay),
         renderField('Bank Name', bankAccount?.bankName),
         renderField('Account Holder', bankAccount?.holder),
         renderField(isBankType ? 'Account Number' : 'Account / Wallet ID', bankAccount?.value),
@@ -307,7 +312,7 @@ export function renderInvoiceHtml({
       ]
         .filter(Boolean)
         .join('')
-    : `<div class="bank-empty">No receiving bank account configured. Add your bank details in Settings &rarr; Payment Methods.</div>`;
+    : `<div class="bank-empty">No receiving bank account configured. Add your bank accounts in Settings &rarr; Payment Methods or enter one above.</div>`;
 
   const brandName = String(orgCompany || 'MINECOM').trim();
   const brandInitial = brandName.charAt(0).toUpperCase() || 'M';
