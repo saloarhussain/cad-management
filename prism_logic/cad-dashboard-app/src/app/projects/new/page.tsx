@@ -493,7 +493,6 @@ export default function NewProjectPage() {
   const [source, setSource] = useState<'Direct' | 'Fiverr' | 'Upwork' | 'Other'>('Direct');
   const [sourceRef, setSourceRef] = useState('');
   const [receivingAccounts, setReceivingAccounts] = useState<BankAccountInfo[]>([]);
-  const [paymentMode, setPaymentMode] = useState<string>('Direct Bank Transfer');
   const [receivingBankId, setReceivingBankId] = useState<string>('');
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -506,11 +505,8 @@ export default function NewProjectPage() {
         if (settingsRes?.success && settingsRes.settings) {
           const accounts = extractReceivingAccounts(settingsRes.settings);
           setReceivingAccounts(accounts);
-          const firstBank = accounts.find((a) =>
-            String(a.type || '').toLowerCase().includes('bank')
-          );
-          if (firstBank?.id) {
-            setReceivingBankId(String(firstBank.id));
+          if (accounts[0]?.id) {
+            setReceivingBankId(String(accounts[0].id));
           }
         }
         const dbClients: any[] = [...(db.clients || [])];
@@ -565,16 +561,6 @@ export default function NewProjectPage() {
     return designers.find(d => d.fullName === selectedDesignerName);
   }, [designers, selectedDesignerName]);
 
-  const savedBankAccounts = useMemo(
-    () => receivingAccounts.filter((a) => String(a.type || '').toLowerCase().includes('bank')),
-    [receivingAccounts]
-  );
-
-  const savedGateways = useMemo(
-    () => receivingAccounts.filter((a) => !String(a.type || '').toLowerCase().includes('bank')),
-    [receivingAccounts]
-  );
-
   const handleQuickAddSkill = (skill: string) => {
     if (!skills.includes(skill)) {
       setSkills(prev => [...prev, skill]);
@@ -604,7 +590,13 @@ export default function NewProjectPage() {
     formData.set('designer', designerVal);
     formData.set('source', source);
     formData.set('source_ref', sourceRef.trim());
-    formData.set('paymentMode', paymentMode);
+    const chosenAccount = receivingAccounts.find((a) => String(a.id) === receivingBankId);
+    const derivedMode = chosenAccount
+      ? [chosenAccount.label || chosenAccount.type, chosenAccount.value && !String(chosenAccount.type || '').toLowerCase().includes('bank') ? `(${chosenAccount.value})` : '']
+          .filter(Boolean)
+          .join(' ')
+      : source;
+    formData.set('paymentMode', derivedMode);
     formData.set('receivingBankId', receivingBankId);
     formData.append('tags', JSON.stringify(skills));
 
@@ -1217,40 +1209,14 @@ export default function NewProjectPage() {
                       />
                     </div>
 
-                    {/* Payment Mode & Receiving Bank Account */}
-                    <div className="space-y-2">
-                      <label className="font-label text-[10px] font-black uppercase tracking-wider text-stone-300 ml-1">
-                        Payment Mode (How Client Pays)
-                      </label>
-                      <select
-                        name="paymentMode"
-                        value={paymentMode}
-                        onChange={(e) => setPaymentMode(e.target.value)}
-                        className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white font-semibold text-xs focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all cursor-pointer shadow-inner"
-                      >
-                        <option value="Direct Bank Transfer" className="bg-[#14120c]">Direct Bank Transfer</option>
-                        <option value="Fiverr" className="bg-[#14120c]">Fiverr</option>
-                        <option value="Upwork" className="bg-[#14120c]">Upwork</option>
-                        {savedGateways.map((gw) => {
-                          const gwText = [gw.label || gw.type, gw.value ? `(${gw.value})` : '']
-                            .filter(Boolean)
-                            .join(' ');
-                          return (
-                            <option key={String(gw.id)} value={gwText} className="bg-[#14120c]">
-                              {gwText}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-
+                    {/* Receiving Bank / Payment Account */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="font-label text-[10px] font-black uppercase tracking-wider text-stone-300 ml-1">
-                          Receiving Bank Account
+                          Receiving Bank / Account
                         </label>
                         <Link href="/settings" className="text-[10px] font-bold text-amber-400 hover:underline">
-                          + Manage Banks
+                          + Manage in Settings
                         </Link>
                       </div>
                       <select
@@ -1259,7 +1225,7 @@ export default function NewProjectPage() {
                         onChange={(e) => setReceivingBankId(e.target.value)}
                         className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white font-semibold text-xs focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all cursor-pointer shadow-inner"
                       >
-                        {savedBankAccounts.map((acc) => (
+                        {receivingAccounts.map((acc) => (
                           <option key={String(acc.id)} value={String(acc.id)} className="bg-[#14120c]">
                             {[acc.label || acc.bankName || acc.type, acc.value || acc.holder]
                               .filter(Boolean)
@@ -1267,7 +1233,7 @@ export default function NewProjectPage() {
                           </option>
                         ))}
                         <option value="" className="bg-[#14120c]">
-                          {savedBankAccounts.length > 0 ? 'Select later on Invoice' : 'No bank saved — Add in Settings'}
+                          {receivingAccounts.length > 0 ? 'Select later on Invoice' : 'No accounts saved — Add in Settings'}
                         </option>
                       </select>
                     </div>
