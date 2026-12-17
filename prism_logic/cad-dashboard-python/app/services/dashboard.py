@@ -125,9 +125,11 @@ def get_project_source_ref(p: Dict[str, Any]) -> Optional[str]:
 
 def format_chart_tick(val: int) -> str:
     if val >= 1_000_000:
-        return f"{val / 1_000_000:.1f}M"
+        m = val / 1_000_000.0
+        return f"{int(round(m))}M" if abs(m - round(m)) < 0.05 else f"{m:.1f}M"
     if val >= 1_000:
-        return f"{round(val / 1_000)}k"
+        k = val / 1_000.0
+        return f"{int(round(k))}k" if abs(k - round(k)) < 0.05 else f"{k:.1f}k"
     return str(val)
 
 
@@ -307,13 +309,15 @@ def compute_dashboard_context(
         avg_period = round(earnings_total / len(raw_series)) if raw_series else 0
         projected_val = round(avg_period * 1.15)
 
-    # Dynamic Y ceiling (matching DashboardContent.tsx)
+    # Dynamic Y ceiling with clean step increments
     raw_max = max([pt["value"] for pt in raw_series] or [0])
     if raw_max <= 0:
         y_ceiling = 30000
     else:
         mag = math.pow(10, math.floor(math.log10(raw_max)))
-        y_ceiling = max(int(math.ceil(raw_max / mag) * mag), 1000)
+        ratio_to_mag = raw_max / mag
+        nice_step = next((s for s in (1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.5, 8.0, 10.0) if s >= ratio_to_mag), 10.0)
+        y_ceiling = max(int(round(nice_step * mag)), 1000)
 
     y_ticks = [
         format_chart_tick(y_ceiling),

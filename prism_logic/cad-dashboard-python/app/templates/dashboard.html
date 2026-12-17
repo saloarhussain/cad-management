@@ -284,7 +284,7 @@
             </div>
           </div>
 
-          <div class="relative w-full h-44 my-2 select-none">
+          <div id="earnings-chart-box" class="relative w-full h-44 sm:h-52 lg:h-60 my-2 select-none">
             <!-- Y-axis Ticks -->
             <div class="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] font-mono text-on-surface-variant/50 leading-none py-0.5">
               {% for tick in y_ticks %}
@@ -312,7 +312,7 @@
             {% endif %}
 
             <!-- Interactive Hover / Tap Strips -->
-            <div class="absolute left-9 right-0 top-0 bottom-6 flex z-30 select-none">
+            <div id="chart-hover-strips" class="absolute left-9 right-0 top-0 bottom-6 flex gap-1.5 sm:gap-3 lg:gap-4 px-1 z-30 select-none">
               {% for pt in chart_points %}
               <div
                 class="flex-1 h-full cursor-pointer"
@@ -323,15 +323,15 @@
             </div>
 
             <!-- Bar Chart Layer -->
-            <div id="earnings-bar-layer" class="hidden absolute left-9 right-0 top-2 bottom-6 flex items-end justify-between gap-1.5 sm:gap-2.5 px-1 z-20 pointer-events-none">
+            <div id="earnings-bar-layer" class="hidden absolute left-9 right-0 top-2 bottom-6 flex items-end gap-1.5 sm:gap-3 lg:gap-4 px-1 z-20 pointer-events-none">
               {% for pt in chart_points %}
               {% set bar_h = ([6, pt.pct]|max) if pt.value > 0 else 3 %}
               {% set is_sel = (loop.index0 == highlight_idx) %}
-              <div class="flex-1 h-full flex flex-col justify-end items-center">
+              <div class="flex-1 h-full flex flex-col justify-end items-center min-w-0">
                 <div
                   data-bar-col="{{ loop.index0 }}"
                   data-future="{{ '1' if pt.is_future and pt.value == 0 else '0' }}"
-                  class="w-full max-w-[26px] rounded-t-md transition-all duration-300 {{ 'bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]' if is_sel else ('bg-white/10 opacity-40' if pt.is_future and pt.value == 0 else 'bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80') }}"
+                  class="w-full max-w-[26px] sm:max-w-[44px] md:max-w-[56px] lg:max-w-[68px] xl:max-w-[80px] rounded-t-md sm:rounded-t-lg transition-all duration-300 {{ 'bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]' if is_sel else ('bg-white/10 opacity-40' if pt.is_future and pt.value == 0 else 'bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80') }}"
                   style="height: {{ bar_h }}%;"
                 ></div>
               </div>
@@ -339,7 +339,7 @@
             </div>
 
             <!-- SVG Curve & Gradients -->
-            <svg id="earnings-line-svg" class="absolute left-9 right-0 top-1 h-[120px] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
+            <svg id="earnings-line-svg" class="absolute left-9 right-0 top-1 h-[calc(100%-28px)] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
               <defs>
                 <linearGradient id="earningsGrad" x1="0%" x2="0%" y1="0%" y2="100%">
                   <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
@@ -371,7 +371,7 @@
             <div
               id="chart-active-dot"
               class="absolute pointer-events-none z-20 flex items-center justify-center -translate-x-1/2 -translate-y-1/2 transition-all duration-150"
-              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px))); top: calc(4px + {{ (highlight_point.y / 90) * 120 }}px);"
+              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px))); top: calc(4px + ({{ highlight_point.y / 90 }} * (100% - 28px)));"
             >
               <div class="w-3.5 h-3.5 rounded-full bg-[#F59E0B] border-2 border-[#131315] shadow-[0_0_10px_rgba(245,158,11,0.9)] flex items-center justify-center">
                 <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
@@ -392,16 +392,16 @@
             {% endif %}
 
             <!-- X-axis Labels -->
-            <div class="absolute left-9 right-0 bottom-0 flex justify-between text-[10px] font-bold text-on-surface-variant/70 pt-1">
+            <div id="chart-x-labels" class="absolute left-9 right-0 bottom-0 flex justify-between text-[10px] font-bold text-on-surface-variant/70 pt-1">
               {% for pt in chart_points %}
               <span
+                data-x-label="{{ loop.index0 }}"
+                data-future="{{ '1' if pt.is_future else '0' }}"
                 onclick="highlightChartPoint({{ loop.index0 }})"
                 class="cursor-pointer transition-all flex flex-col items-center {{ 'text-[#F59E0B] font-black' if loop.index0 == highlight_idx else 'opacity-40' if pt.is_future else 'hover:text-white' }}"
               >
                 <span class="tracking-wider">{{ pt.label }}</span>
-                {% if loop.index0 == highlight_idx %}
-                <span class="w-1 h-1 rounded-full bg-[#F59E0B] mt-0.5"></span>
-                {% endif %}
+                <span data-x-dot class="w-1 h-1 rounded-full bg-[#F59E0B] mt-0.5 {{ '' if loop.index0 == highlight_idx else 'hidden' }}"></span>
               </span>
               {% endfor %}
             </div>
@@ -514,6 +514,9 @@ const METRIC_LISTS = {{ metric_lists | tojson }};
 const CHART_POINTS = {{ chart_points | tojson }};
 const CURRENCY_SYM = {{ stats.currency | tojson }};
 let currentMetricName = null;
+let currentEarningsChartMode = "graph";
+let activeChartIdx = {{ highlight_idx | default(0) }};
+const BAR_BASE_CLS = "w-full max-w-[26px] sm:max-w-[44px] md:max-w-[56px] lg:max-w-[68px] xl:max-w-[80px] rounded-t-md sm:rounded-t-lg transition-all duration-300 ";
 
 function toggleDetailsPanel(panelId, btn) {
   const panel = document.getElementById(panelId);
@@ -525,12 +528,31 @@ function toggleDetailsPanel(panelId, btn) {
   if (icon) icon.style.transform = isHidden ? "rotate(0deg)" : "rotate(180deg)";
 }
 
+function positionChartPill(idx) {
+  const pill = document.getElementById("chart-active-pill");
+  const chartBox = document.getElementById("earnings-chart-box");
+  const pt = CHART_POINTS[idx];
+  if (!pill || !pt) return;
+
+  const isBar = currentEarningsChartMode === "bar";
+  const n = Math.max(1, CHART_POINTS.length);
+  const rawPct = isBar ? (((idx + 0.5) / n) * 100) : ((pt.x / 500) * 100);
+  const plotW = Math.max(200, (chartBox ? chartBox.clientWidth - 36 : 500));
+  const pillW = pill.offsetWidth || 120;
+  const minPct = Math.min(26, ((pillW / 2 + 6) / plotW) * 100);
+  const clampedPct = Math.min(100 - minPct, Math.max(minPct, rawPct));
+  pill.style.left = `calc(36px + (${clampedPct / 100} * (100% - 36px)))`;
+}
+
 function setEarningsChartMode(mode) {
-  const isBar = mode === "bar";
+  currentEarningsChartMode = mode === "bar" ? "bar" : "graph";
+  const isBar = currentEarningsChartMode === "bar";
   const lineSvg = document.getElementById("earnings-line-svg");
   const dot = document.getElementById("chart-active-dot");
   const guide = document.getElementById("chart-guideline");
   const barLayer = document.getElementById("earnings-bar-layer");
+  const xLabels = document.getElementById("chart-x-labels");
+  const hoverStrips = document.getElementById("chart-hover-strips");
   const btnGraph = document.getElementById("chart-mode-graph");
   const btnBar = document.getElementById("chart-mode-bar");
 
@@ -539,48 +561,77 @@ function setEarningsChartMode(mode) {
   if (guide) guide.classList.toggle("hidden", isBar);
   if (barLayer) barLayer.classList.toggle("hidden", !isBar);
 
+  if (hoverStrips) {
+    hoverStrips.className = "absolute left-9 right-0 top-0 bottom-6 flex z-30 select-none " + (
+      isBar ? "gap-1.5 sm:gap-3 lg:gap-4 px-1" : ""
+    );
+  }
+  if (xLabels) {
+    xLabels.className = "absolute left-9 right-0 bottom-0 flex text-[10px] font-bold text-on-surface-variant/70 pt-1 " + (
+      isBar ? "gap-1.5 sm:gap-3 lg:gap-4 px-1" : "justify-between"
+    );
+    xLabels.querySelectorAll("[data-x-label]").forEach((el) => {
+      el.classList.toggle("flex-1", isBar);
+      el.classList.toggle("min-w-0", isBar);
+    });
+  }
+
   if (btnGraph && btnBar) {
     btnGraph.className = "flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors cursor-pointer " + (!isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
     btnBar.className = "flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors cursor-pointer " + (isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
   }
-  try { localStorage.setItem("cadonce_earnings_chart_mode", mode); } catch (e) {}
+  positionChartPill(activeChartIdx);
+  try { localStorage.setItem("cadonce_earnings_chart_mode", currentEarningsChartMode); } catch (e) {}
 }
 
 setEarningsChartMode((() => {
   try { return localStorage.getItem("cadonce_earnings_chart_mode") || "graph"; } catch (e) { return "graph"; }
 })());
 
+if (window.__cadonceChartResizeHandler) {
+  window.removeEventListener("resize", window.__cadonceChartResizeHandler);
+}
+window.__cadonceChartResizeHandler = () => positionChartPill(activeChartIdx);
+window.addEventListener("resize", window.__cadonceChartResizeHandler);
+
 function highlightChartPoint(idx) {
   const pt = CHART_POINTS[idx];
   if (!pt) return;
+  activeChartIdx = idx;
   const dot = document.getElementById("chart-active-dot");
   const guide = document.getElementById("chart-guideline");
-  const pill = document.getElementById("chart-active-pill");
   const text = document.getElementById("chart-pill-text");
   const xRatio = pt.x / 500;
-  const pct = Math.min(88, Math.max(12, xRatio * 100));
   if (dot) {
     dot.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
-    dot.style.top = `calc(4px + ${(pt.y / 90) * 120}px)`;
+    dot.style.top = `calc(4px + (${pt.y / 90} * (100% - 28px)))`;
   }
   if (guide) {
     guide.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
-  }
-  if (pill) {
-    pill.style.left = `calc(36px + (${pct / 100} * (100% - 36px)))`;
   }
   if (text) {
     const cnt = pt.count > 0 ? ` (${pt.count} ${pt.count === 1 ? "proj" : "projs"})` : "";
     text.textContent = `${pt.label}: ${CURRENCY_SYM}${Number(pt.value || 0).toLocaleString()}${cnt}`;
   }
+  positionChartPill(idx);
   document.querySelectorAll("[data-bar-col]").forEach((barEl) => {
     const isSel = Number(barEl.getAttribute("data-bar-col")) === idx;
     const isFuture = barEl.getAttribute("data-future") === "1";
-    barEl.className = "w-full max-w-[26px] rounded-t-md transition-all duration-300 " + (
+    barEl.className = BAR_BASE_CLS + (
       isSel
         ? "bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]"
         : (isFuture ? "bg-white/10 opacity-40" : "bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80")
     );
+  });
+  const isBar = currentEarningsChartMode === "bar";
+  document.querySelectorAll("[data-x-label]").forEach((lblEl) => {
+    const isSel = Number(lblEl.getAttribute("data-x-label")) === idx;
+    const isFuture = lblEl.getAttribute("data-future") === "1";
+    lblEl.className = "cursor-pointer transition-all flex flex-col items-center " +
+      (isBar ? "flex-1 min-w-0 " : "") +
+      (isSel ? "text-[#F59E0B] font-black" : (isFuture ? "opacity-40" : "hover:text-white"));
+    const dotEl = lblEl.querySelector("[data-x-dot]");
+    if (dotEl) dotEl.classList.toggle("hidden", !isSel);
   });
 }
 
