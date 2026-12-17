@@ -328,7 +328,7 @@ def compute_dashboard_context(
         x = (idx / max(1, n_pts - 1)) * 500.0 if n_pts > 1 else 250.0
         ratio = min(1.0, max(0.0, pt["value"] / y_ceiling))
         y = 78.0 - (ratio * 66.0)
-        chart_points.append({**pt, "x": round(x, 1), "y": round(y, 1)})
+        chart_points.append({**pt, "x": round(x, 1), "y": round(y, 1), "pct": round(ratio * 100.0, 1)})
 
     if earnings_view == "MONTHLY":
         if target_year == now.year:

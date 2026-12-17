@@ -284,32 +284,56 @@
             <h3 class="font-headline font-bold text-lg tracking-tight text-white">Earnings Overview</h3>
             <span class="material-symbols-outlined text-[#F59E0B] text-[18px]">trending_up</span>
           </div>
-          <div class="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit"
-               data-instant-group="earnings"
-               data-preserve-scroll="1"
-               data-active-cls="bg-[#F59E0B] text-zinc-950"
-               data-inactive-cls="text-on-surface-variant hover:text-white">
-            <a
-              href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year={{ earnings_year }}"
-              data-instant-pill
-              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'MONTHLY' else 'text-on-surface-variant hover:text-white' }}"
-            >MONTHLY</a>
-            <a
-              href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=YEARLY&earnings_year={{ earnings_year }}"
-              data-instant-pill
-              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'YEARLY' else 'text-on-surface-variant hover:text-white' }}"
-            >YEARLY</a>
-            {% if earnings_view == 'MONTHLY' %}
-            <div class="h-3 w-px bg-white/10 mx-1"></div>
-            <select
-              onchange="window.location.href='/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year=' + this.value"
-              class="bg-transparent text-[10px] font-bold text-[#F59E0B] outline-none px-1 cursor-pointer"
-            >
-              {% for yr in available_years %}
-              <option value="{{ yr }}" class="bg-zinc-950 text-white" {% if yr == earnings_year %}selected{% endif %}>{{ yr }}</option>
-              {% endfor %}
-            </select>
-            {% endif %}
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit"
+                 data-instant-group="earnings"
+                 data-preserve-scroll="1"
+                 data-active-cls="bg-[#F59E0B] text-zinc-950"
+                 data-inactive-cls="text-on-surface-variant hover:text-white">
+              <a
+                href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year={{ earnings_year }}"
+                data-instant-pill
+                class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'MONTHLY' else 'text-on-surface-variant hover:text-white' }}"
+              >MONTHLY</a>
+              <a
+                href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=YEARLY&earnings_year={{ earnings_year }}"
+                data-instant-pill
+                class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'YEARLY' else 'text-on-surface-variant hover:text-white' }}"
+              >YEARLY</a>
+              {% if earnings_view == 'MONTHLY' %}
+              <div class="h-3 w-px bg-white/10 mx-1"></div>
+              <select
+                onchange="window.location.href='/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year=' + this.value"
+                class="bg-transparent text-[10px] font-bold text-[#F59E0B] outline-none px-1 cursor-pointer"
+              >
+                {% for yr in available_years %}
+                <option value="{{ yr }}" class="bg-zinc-950 text-white" {% if yr == earnings_year %}selected{% endif %}>{{ yr }}</option>
+                {% endfor %}
+              </select>
+              {% endif %}
+            </div>
+
+            <!-- Graph / Bar View Switcher -->
+            <div class="flex items-center gap-1 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit">
+              <button
+                type="button"
+                id="chart-mode-graph"
+                onclick="setEarningsChartMode('graph')"
+                class="flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors bg-[#F59E0B] text-zinc-950 cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[13px]">show_chart</span>
+                <span>GRAPH</span>
+              </button>
+              <button
+                type="button"
+                id="chart-mode-bar"
+                onclick="setEarningsChartMode('bar')"
+                class="flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors text-on-surface-variant hover:text-white cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[13px]">bar_chart</span>
+                <span>BAR</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -364,18 +388,35 @@
             </div>
             {% endif %}
 
-            <!-- Interactive Hover Strips -->
+            <!-- Interactive Hover / Tap Strips -->
             <div class="absolute left-9 right-0 top-0 bottom-6 flex z-30 select-none">
               {% for pt in chart_points %}
               <div
                 class="flex-1 h-full cursor-pointer"
+                onclick="highlightChartPoint({{ loop.index0 }})"
                 onmouseenter="highlightChartPoint({{ loop.index0 }})"
               ></div>
               {% endfor %}
             </div>
 
+            <!-- Bar Chart Layer -->
+            <div id="earnings-bar-layer" class="hidden absolute left-9 right-0 top-2 bottom-6 flex items-end justify-between gap-1.5 sm:gap-2.5 px-1 z-20 pointer-events-none">
+              {% for pt in chart_points %}
+              {% set bar_h = ([6, pt.pct]|max) if pt.value > 0 else 3 %}
+              {% set is_sel = (loop.index0 == highlight_idx) %}
+              <div class="flex-1 h-full flex flex-col justify-end items-center">
+                <div
+                  data-bar-col="{{ loop.index0 }}"
+                  data-future="{{ '1' if pt.is_future and pt.value == 0 else '0' }}"
+                  class="w-full max-w-[26px] rounded-t-md transition-all duration-300 {{ 'bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]' if is_sel else ('bg-white/10 opacity-40' if pt.is_future and pt.value == 0 else 'bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80') }}"
+                  style="height: {{ bar_h }}%;"
+                ></div>
+              </div>
+              {% endfor %}
+            </div>
+
             <!-- SVG Curve & Gradients -->
-            <svg class="absolute left-9 right-0 top-1 h-[120px] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
+            <svg id="earnings-line-svg" class="absolute left-9 right-0 top-1 h-[120px] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
               <defs>
                 <linearGradient id="earningsGrad" x1="0%" x2="0%" y1="0%" y2="100%">
                   <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
@@ -561,6 +602,31 @@ function toggleDetailsPanel(panelId, btn) {
   if (icon) icon.style.transform = isHidden ? "rotate(0deg)" : "rotate(180deg)";
 }
 
+function setEarningsChartMode(mode) {
+  const isBar = mode === "bar";
+  const lineSvg = document.getElementById("earnings-line-svg");
+  const dot = document.getElementById("chart-active-dot");
+  const guide = document.getElementById("chart-guideline");
+  const barLayer = document.getElementById("earnings-bar-layer");
+  const btnGraph = document.getElementById("chart-mode-graph");
+  const btnBar = document.getElementById("chart-mode-bar");
+
+  if (lineSvg) lineSvg.classList.toggle("hidden", isBar);
+  if (dot) dot.classList.toggle("hidden", isBar);
+  if (guide) guide.classList.toggle("hidden", isBar);
+  if (barLayer) barLayer.classList.toggle("hidden", !isBar);
+
+  if (btnGraph && btnBar) {
+    btnGraph.className = "flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors cursor-pointer " + (!isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
+    btnBar.className = "flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-bold tracking-wider transition-colors cursor-pointer " + (isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
+  }
+  try { localStorage.setItem("cadonce_earnings_chart_mode", mode); } catch (e) {}
+}
+
+setEarningsChartMode((() => {
+  try { return localStorage.getItem("cadonce_earnings_chart_mode") || "graph"; } catch (e) { return "graph"; }
+})());
+
 function highlightChartPoint(idx) {
   const pt = CHART_POINTS[idx];
   if (!pt) return;
@@ -584,6 +650,15 @@ function highlightChartPoint(idx) {
     const cnt = pt.count > 0 ? ` (${pt.count} ${pt.count === 1 ? "proj" : "projs"})` : "";
     text.textContent = `${pt.label}: ${CURRENCY_SYM}${Number(pt.value || 0).toLocaleString()}${cnt}`;
   }
+  document.querySelectorAll("[data-bar-col]").forEach((barEl) => {
+    const isSel = Number(barEl.getAttribute("data-bar-col")) === idx;
+    const isFuture = barEl.getAttribute("data-future") === "1";
+    barEl.className = "w-full max-w-[26px] rounded-t-md transition-all duration-300 " + (
+      isSel
+        ? "bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]"
+        : (isFuture ? "bg-white/10 opacity-40" : "bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80")
+    );
+  });
 }
 
 function toggleDateInputs(mode) {
