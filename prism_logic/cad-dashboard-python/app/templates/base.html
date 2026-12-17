@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}CADONCE | CAD Project Management & Organization Dashboard{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            background: '#131315',
+            'on-surface': '#e4e2e4',
+            'on-surface-variant': '#c6c6cd',
+            'surface-container': '#1f1f21',
+            'surface-container-low': '#1b1b1d',
+            'surface-container-high': '#2a2a2b',
+            'surface-container-lowest': '#0e0e10',
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/css/cadonce.css" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-background text-on-surface antialiased min-h-full">
+  {% if show_chrome is not defined or show_chrome %}
+    {% include "partials/sidebar.html" %}
+    {% include "partials/topbar.html" %}
+    {% include "partials/bottom_nav.html" %}
+  {% endif %}
+
+  <main id="{% if show_chrome is not defined or show_chrome %}cadonce-main{% else %}cadonce-auth-main{% endif %}" class="min-h-screen transition-all duration-300 ease-in-out bg-background">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,612 @@
+{% extends "base.html" %}
+{% block title %}{{ (client.companyName or client.name) if client else 'Client Not Found' }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0b0c0e] text-gray-200 antialiased selection:bg-[#facc15] selection:text-[#0b0c0e]">
+  {% if not client %}
+  <div class="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+    <h2 class="text-2xl font-bold text-white mb-4">Client Not Found</h2>
+    <a href="/clients" class="text-[#facc15] hover:underline text-sm">Return to Client Matrix</a>
+  </div>
+  {% else %}
+  <div class="w-full px-4 sm:px-6 lg:px-8 pt-24 pb-24">
+    <div class="w-full flex flex-col xl:flex-row gap-5 sm:gap-6 items-start">
+
+      <!-- LEFT COLUMN: Client Profile Summary -->
+      <section class="w-full xl:w-[320px] shrink-0 space-y-5">
+        <div class="bg-[#14161b] border border-white/[0.06] rounded-2xl p-4 sm:p-5 space-y-5">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#15171c] border border-white/10 flex items-center justify-center shrink-0 shadow-[0_0_40px_rgba(250,204,21,0.08)]">
+              <span class="material-symbols-outlined text-[#facc15] text-2xl">diamond</span>
+            </div>
+            <div class="min-w-0">
+              <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-medium text-emerald-400 mb-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Active Client
+              </div>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug break-words">
+                {{ client.companyName or client.name }}
+              </h1>
+              <p class="mt-0.5 text-xs text-gray-400 truncate">{{ client.email or 'No email on file' }}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="bg-[#191c22] border border-white/[0.06] rounded-xl p-3.5">
+              <div class="text-[11px] font-medium text-gray-400">Total Budget</div>
+              <div class="mt-1 text-lg font-bold text-white font-mono">
+                ${{ "{:,.2f}".format(total_budget) }}
+              </div>
+            </div>
+            <div class="bg-[#191c22] border border-white/[0.06] rounded-xl p-3.5">
+              <div class="text-[11px] font-medium text-gray-400">Active Projects</div>
+              <div class="mt-1 text-lg font-bold text-[#facc15] font-mono">{{ active_projects_count }}</div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-white/5 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-gray-400">Source</span>
+              <span class="px-2 py-0.5 rounded-md bg-[#1a1d24] border border-white/10 text-[11px] font-medium text-gray-200">
+                {{ client.platform or 'Direct Referral' }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-gray-400">Client Since</span>
+              <span class="font-medium text-gray-200">{{ client_since }}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="copyIntakeLink(this)"
+            class="w-full border transition rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-medium bg-[#191c22] border-white/[0.06] hover:bg-[#1a1d24] hover:border-white/15 text-gray-200"
+          >
+            <span class="material-symbols-outlined text-base text-gray-400">content_copy</span>
+            <span>Copy Intake Portal Link</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Overview & Designs/Payments -->
+      <section class="flex-1 w-full bg-[#14161b] border border-white/[0.06] rounded-2xl overflow-hidden flex flex-col">
+        <!-- Card Top Header -->
+        <div class="px-4 sm:px-6 pt-4 pb-0 border-b border-white/5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div class="flex items-center gap-5 sm:gap-7">
+            <button
+              type="button"
+              id="tab-btn-profile"
+              onclick="switchClientTab('profile')"
+              class="pb-3.5 text-xs transition whitespace-nowrap border-b-2 {{ 'font-semibold text-[#facc15] border-[#facc15]' if active_tab == 'profile' else 'font-medium text-gray-400 hover:text-gray-200 border-transparent' }}"
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              id="tab-btn-projects"
+              onclick="switchClientTab('projects')"
+              class="pb-3.5 text-xs transition whitespace-nowrap border-b-2 {{ 'font-semibold text-[#facc15] border-[#facc15]' if active_tab == 'projects' else 'font-medium text-gray-400 hover:text-gray-200 border-transparent' }}"
+            >
+              Designs &amp; Payments
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 pb-3">
+            <div id="edit-btn-idle" class="{% if active_tab != 'profile' %}hidden{% endif %}">
+              <button
+                type="button"
+                onclick="enterEditMode()"
+                class="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-200 font-medium text-xs flex items-center gap-1.5 transition"
+              >
+                <span class="material-symbols-outlined text-sm text-[#facc15]">edit_square</span>
+                <span>Edit</span>
+              </button>
+            </div>
+
+            <div id="edit-btn-active" class="hidden flex items-center gap-2">
+              <button
+                type="button"
+                onclick="cancelEditMode()"
+                class="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-300 font-medium text-xs transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onclick="document.getElementById('client-overview-form').submit()"
+                class="px-3.5 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition shadow-sm"
+              >
+                Save Changes
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onclick="copyIntakeLink(this)"
+              class="px-3 sm:px-3.5 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition shadow-sm bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e]"
+            >
+              <span class="material-symbols-outlined text-sm">share</span>
+              <span>Send Intake</span>
+            </button>
+
+            <form action="/clients/{{ client.id }}/delete" method="post" onsubmit="return confirm('Delete this client permanently?')">
+              <button
+                type="submit"
+                title="Delete Client"
+                class="w-8 h-8 rounded-lg bg-[#15171c] border border-white/10 text-gray-400 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10 flex items-center justify-center transition"
+              >
+                <span class="material-symbols-outlined text-base">delete</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TAB 1: OVERVIEW -->
+        <div id="tab-panel-profile" class="flex-1 flex flex-col {{ 'hidden' if active_tab != 'profile' else '' }}">
+          <form id="client-overview-form" action="/clients/{{ client.id }}" method="post" class="flex-1 flex flex-col">
+            <div class="p-4 sm:p-6 space-y-6">
+              {% if saved_banner %}
+              <div class="px-4 py-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-400 text-xs font-medium">
+                Client details saved to database.
+              </div>
+              {% endif %}
+              {% if error_banner %}
+              <div class="px-4 py-2.5 rounded-xl border bg-red-500/10 border-red-500/30 text-red-400 text-xs font-medium">
+                {{ error_banner }}
+              </div>
+              {% endif %}
+
+              <!-- Section 1: Contact & Brand -->
+              <div class="space-y-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Contact &amp; Brand</h2>
+                  <p class="mt-0.5 text-xs text-gray-400">Primary contact person and business channels.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Customer Name</label>
+                    <input name="name" readonly data-editable value="{{ client.name or '' }}" placeholder="Enter customer name" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Company Name</label>
+                    <input name="companyName" readonly data-editable value="{{ client.companyName or '' }}" placeholder="Enter company name" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5 sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-400">Brand Website</label>
+                    <div class="relative">
+                      <input name="website" type="url" readonly data-editable value="{{ client.website or '' }}" placeholder="https://example.com" class="client-field w-full rounded-xl pl-3.5 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                      {% if website_href %}
+                      <a href="{{ website_href }}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-lg hover:bg-white/5 text-gray-400 hover:text-[#facc15] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2">
+                        <span class="material-symbols-outlined text-base">public</span>
+                      </a>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Email Address</label>
+                    <input name="email" type="email" readonly data-editable value="{{ client.email or '' }}" placeholder="Enter email address" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Mobile Number</label>
+                    <input name="mobile" type="tel" readonly data-editable value="{{ client.mobile or '' }}" placeholder="Enter mobile number" class="client-field font-mono w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Platform / Source</label>
+                    <select name="platform" disabled data-editable-select class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white bg-[#101216]/70 border border-white/10 cursor-default outline-none transition">
+                      {% for opt in ['Direct Referral', 'Upwork', 'LinkedIn', 'Instagram', 'Fiverr'] %}
+                      <option value="{{ opt }}" {% if (client.platform or 'Direct Referral') == opt %}selected{% endif %}>{{ opt }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Country</label>
+                    <select name="country" disabled data-editable-select class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white bg-[#101216]/70 border border-white/10 cursor-default outline-none transition">
+                      <option value="">Global</option>
+                      {% for c in countries %}
+                      <option value="{{ c.name }}" {% if (client.country or '')|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="border-t border-white/5"></div>
+
+              <!-- Section 2: Billing & Address -->
+              <div class="space-y-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Billing &amp; Address</h2>
+                  <p class="mt-0.5 text-xs text-gray-400">Tax registration and invoicing address details.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">{{ tax_label }}</label>
+                    <input name="taxId" readonly data-editable value="{{ client.taxId or '' }}" placeholder="Enter {{ tax_label }}" class="client-field font-mono w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5 sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-400">Street Address</label>
+                    <input name="address" readonly data-editable value="{{ client.address or '' }}" placeholder="Enter street address" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">City</label>
+                    <input name="city" readonly data-editable value="{{ client.city or '' }}" placeholder="Enter city" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">State / Province</label>
+                    <input name="state" readonly data-editable value="{{ client.state or '' }}" placeholder="Enter state" class="client-field w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-gray-400">Zip Code</label>
+                    <input name="pincode" readonly data-editable value="{{ client.pincode or '' }}" placeholder="Enter zip code" class="client-field font-mono w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 bg-[#101216]/70 border border-white/10 cursor-default outline-none transition" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Edit Mode Bottom Action Bar -->
+            <div id="edit-bottom-bar" class="hidden mt-auto px-4 sm:px-6 py-4 bg-[#101216]/90 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p class="text-xs text-gray-400">Editing client details. Save to update records.</p>
+              <div class="flex items-center gap-2.5">
+                <button type="button" onclick="cancelEditMode()" class="px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-300 transition">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition shadow-sm">Save Changes</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: DESIGNS & PAYMENTS -->
+        <div id="tab-panel-projects" class="flex-1 flex flex-col {{ 'hidden' if active_tab != 'projects' else '' }}">
+          <div class="px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Project History</h2>
+              <p class="mt-0.5 text-xs text-gray-400">Select projects below to include them in a new invoice.</p>
+            </div>
+            <div class="bg-[#191c22] border border-white/[0.06] rounded-xl px-4 py-2 flex items-center gap-5">
+              <div>
+                <div class="text-[11px] text-gray-400">Projects</div>
+                <div class="text-sm font-bold text-white font-mono">{{ projects|length }}</div>
+              </div>
+            </div>
+          </div>
+
+          {% if not projects %}
+          <div class="px-6 py-16 text-center text-sm text-gray-400">No projects found for this client yet.</div>
+          {% else %}
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-y border-white/5 bg-[#101216]/60 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                  <th class="py-3 pl-6 pr-3 w-10">
+                    <input type="checkbox" id="select-all-projects" onchange="toggleAllProjects(this.checked)" class="accent-[#facc15]" />
+                  </th>
+                  <th class="py-3 px-3">Project</th>
+                  <th class="py-3 px-3">Order ID</th>
+                  <th class="py-3 px-3">Work Status</th>
+                  <th class="py-3 px-3">Budget</th>
+                  <th class="py-3 pl-3 pr-6 text-right">Payment</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5 text-xs">
+                {% for proj in projects %}
+                <tr class="hover:bg-white/[0.02] transition">
+                  <td class="py-3.5 pl-6 pr-3">
+                    <input
+                      type="checkbox"
+                      class="proj-checkbox accent-[#facc15]"
+                      value="{{ proj.id }}"
+                      data-amount="{{ proj.invoice_amount }}"
+                      data-paymode="{{ proj.pay_mode }}"
+                      data-bankid="{{ proj.bank_id }}"
+                      onchange="updateSelectedSummary()"
+                    />
+                  </td>
+                  <td class="py-3.5 px-3 font-semibold text-white">{{ proj.title }}</td>
+                  <td class="py-3.5 px-3 font-mono text-gray-400">{{ proj.orderId or 'Pending' }}</td>
+                  <td class="py-3.5 px-3">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] bg-white/5 border border-white/10 text-gray-200">{{ proj.status or 'Pending' }}</span>
+                  </td>
+                  <td class="py-3.5 px-3 font-mono font-semibold text-white">${{ "{:,.2f}".format(proj.budget) }}</td>
+                  <td class="py-3.5 pl-3 pr-6 text-right">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] {{ 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' if proj.is_fully_paid else 'bg-red-500/10 text-red-400 border border-red-500/25' }}">
+                      {{ proj.paymentStatus or 'Unpaid' }}
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+
+          <div class="mt-auto px-4 sm:px-6 py-4 bg-[#101216]/90 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs text-gray-300">
+              <span class="w-2 h-2 rounded-full bg-[#facc15]"></span>
+              <span class="font-semibold text-white"><span id="selected-proj-count">0</span> Projects Selected</span>
+              <span class="text-gray-600">·</span>
+              <span>Total: <strong id="selected-proj-total" class="text-[#facc15] font-mono">$0.00</strong></span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="toggleAllProjects(false)" class="px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-300">Clear Selection</button>
+              <button type="button" id="generate-invoice-btn" disabled onclick="openInvoiceModal()" class="px-4 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition disabled:opacity-40">
+                Generate Invoice (<span id="generate-invoice-count">0</span>)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Invoice Preview Modal -->
+{% if client %}
+<div id="invoice-preview-modal" class="hidden fixed inset-0 z-[600] flex items-center justify-center p-2 sm:p-4">
+  <div class="absolute inset-0 bg-black/85 backdrop-blur-sm" onclick="toggleModal('invoice-preview-modal', false)"></div>
+  <div class="relative w-full max-w-4xl h-[90vh] bg-[#14161b] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+    <div class="p-4 sm:p-5 border-b border-white/10 flex justify-between items-center bg-[#101216] shrink-0 gap-3">
+      <div>
+        <h3 class="text-sm sm:text-base font-bold text-white">Invoice Preview</h3>
+        <p class="text-xs text-gray-400">{{ client.companyName or client.name }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="printInvoiceFrame()" class="px-3.5 py-2 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-200">Print / Download</button>
+        <button type="button" onclick="toggleModal('invoice-preview-modal', false)" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="px-4 sm:px-5 py-3 border-b border-white/10 bg-[#14161b] flex flex-col gap-2.5 shrink-0">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-gray-400">Payment Mode Received Through</label>
+          <select id="invoice-payment-mode" onchange="refreshInvoiceIframe()" class="w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
+            <option value="Direct Bank Transfer">Direct Bank Transfer</option>
+            <option value="Fiverr">Fiverr</option>
+            <option value="Upwork">Upwork</option>
+            <option value="Direct Referral">Direct Referral</option>
+            {% for gw in saved_gateways %}
+            {% set gw_label = (gw.type or '') ~ (' (' ~ gw.value ~ ')' if gw.value else '') %}
+            <option value="{{ gw_label }}">{{ gw_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-gray-400">Bank Account Where Funds Received</label>
+          <select id="invoice-bank-id" onchange="onBankSelectChange()" class="w-full bg-[#101216] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
+            {% for acc in saved_banks %}
+            <option value="{{ acc.id }}" {% if acc.id|string == default_bank_id %}selected{% endif %}>{{ acc.label or acc.bankName or acc.type }} — {{ acc.value or acc.holder }}</option>
+            {% endfor %}
+            <option value="custom" {% if default_bank_id == 'custom' %}selected{% endif %}>+ Enter / Add Bank Account</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="custom-bank-fields" class="hidden grid grid-cols-1 sm:grid-cols-5 gap-2">
+        <input id="cb-name" oninput="refreshInvoiceIframe()" placeholder="Bank Name" class="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+        <input id="cb-holder" oninput="refreshInvoiceIframe()" placeholder="Account Holder" class="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+        <input id="cb-account" oninput="refreshInvoiceIframe()" placeholder="Account Number" class="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+        <input id="cb-routing" oninput="refreshInvoiceIframe()" placeholder="IFSC / SWIFT / Routing" class="bg-[#101216] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+        <button type="button" onclick="saveCustomBankAccount()" class="px-3 py-1.5 rounded-lg bg-[#facc15]/15 hover:bg-[#facc15]/25 border border-[#facc15]/30 text-[#facc15] font-semibold text-xs">Save Bank</button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-hidden bg-white relative">
+      <iframe id="invoice-preview-iframe" class="w-full h-full border-none absolute inset-0" title="Invoice Preview"></iframe>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if client %}
+<script>
+let isEditingClient = false;
+const originalValues = {};
+
+function enterEditMode() {
+  isEditingClient = true;
+  document.getElementById("edit-btn-idle").classList.add("hidden");
+  document.getElementById("edit-btn-active").classList.remove("hidden");
+  document.getElementById("edit-bottom-bar").classList.remove("hidden");
+
+  document.querySelectorAll("[data-editable]").forEach((el) => {
+    originalValues[el.name] = el.value;
+    el.readOnly = false;
+    el.classList.remove("bg-[#101216]/70", "border-white/10", "cursor-default");
+    el.classList.add("bg-[#101216]", "border-[#facc15]/40", "focus:border-[#facc15]");
+  });
+  document.querySelectorAll("[data-editable-select]").forEach((el) => {
+    originalValues[el.name] = el.value;
+    el.disabled = false;
+    el.classList.remove("bg-[#101216]/70", "border-white/10", "cursor-default");
+    el.classList.add("bg-[#101216]", "border-[#facc15]/40", "focus:border-[#facc15]");
+  });
+}
+
+function cancelEditMode() {
+  isEditingClient = false;
+  document.getElementById("edit-btn-idle").classList.remove("hidden");
+  document.getElementById("edit-btn-active").classList.add("hidden");
+  document.getElementById("edit-bottom-bar").classList.add("hidden");
+
+  document.querySelectorAll("[data-editable]").forEach((el) => {
+    if (el.name in originalValues) el.value = originalValues[el.name];
+    el.readOnly = true;
+    el.classList.add("bg-[#101216]/70", "border-white/10", "cursor-default");
+    el.classList.remove("bg-[#101216]", "border-[#facc15]/40", "focus:border-[#facc15]");
+  });
+  document.querySelectorAll("[data-editable-select]").forEach((el) => {
+    if (el.name in originalValues) el.value = originalValues[el.name];
+    el.disabled = true;
+    el.classList.add("bg-[#101216]/70", "border-white/10", "cursor-default");
+    el.classList.remove("bg-[#101216]", "border-[#facc15]/40", "focus:border-[#facc15]");
+  });
+}
+
+// Ensure disabled selects submit when saving
+document.getElementById("client-overview-form")?.addEventListener("submit", () => {
+  isEditingClient = false;
+  document.querySelectorAll("[data-editable-select]").forEach((el) => { el.disabled = false; });
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (isEditingClient) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+function switchClientTab(tab) {
+  if (isEditingClient) return;
+  const isProfile = tab === "profile";
+  document.getElementById("tab-panel-profile").classList.toggle("hidden", !isProfile);
+  document.getElementById("tab-panel-projects").classList.toggle("hidden", isProfile);
+  document.getElementById("edit-btn-idle").classList.toggle("hidden", !isProfile);
+
+  const btnP = document.getElementById("tab-btn-profile");
+  const btnJ = document.getElementById("tab-btn-projects");
+  btnP.className = `pb-3.5 text-xs transition whitespace-nowrap border-b-2 ${isProfile ? "font-semibold text-[#facc15] border-[#facc15]" : "font-medium text-gray-400 hover:text-gray-200 border-transparent"}`;
+  btnJ.className = `pb-3.5 text-xs transition whitespace-nowrap border-b-2 ${!isProfile ? "font-semibold text-[#facc15] border-[#facc15]" : "font-medium text-gray-400 hover:text-gray-200 border-transparent"}`;
+}
+
+function copyIntakeLink(btn) {
+  const url = `${window.location.origin}/projects/request?clientId={{ client.id }}&clientName=${encodeURIComponent({{ (client.companyName or client.name) | tojson }})}`;
+  navigator.clipboard?.writeText(url);
+  const span = btn.querySelector("span:last-child");
+  if (span) {
+    const old = span.textContent;
+    span.textContent = "Copied!";
+    setTimeout(() => { span.textContent = old; }, 2000);
+  }
+}
+
+function toggleAllProjects(checked) {
+  const selectAll = document.getElementById("select-all-projects");
+  if (selectAll) selectAll.checked = checked;
+  document.querySelectorAll(".proj-checkbox").forEach((cb) => { cb.checked = checked; });
+  updateSelectedSummary();
+}
+
+function getSelectedProjectCheckboxes() {
+  return Array.from(document.querySelectorAll(".proj-checkbox:checked"));
+}
+
+function updateSelectedSummary() {
+  const selected = getSelectedProjectCheckboxes();
+  const total = selected.reduce((sum, cb) => sum + (parseFloat(cb.dataset.amount) || 0), 0);
+  document.getElementById("selected-proj-count").textContent = selected.length;
+  document.getElementById("generate-invoice-count").textContent = selected.length;
+  document.getElementById("selected-proj-total").textContent = "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  document.getElementById("generate-invoice-btn").disabled = selected.length === 0;
+}
+
+function openInvoiceModal() {
+  const selected = getSelectedProjectCheckboxes();
+  if (!selected.length) return;
+  const first = selected[0];
+  if (first.dataset.paymode) {
+    const modeSel = document.getElementById("invoice-payment-mode");
+    if (Array.from(modeSel.options).some((o) => o.value === first.dataset.paymode)) {
+      modeSel.value = first.dataset.paymode;
+    }
+  }
+  if (first.dataset.bankid) {
+    const bankSel = document.getElementById("invoice-bank-id");
+    if (Array.from(bankSel.options).some((o) => o.value === first.dataset.bankid)) {
+      bankSel.value = first.dataset.bankid;
+    }
+  }
+  onBankSelectChange();
+  toggleModal("invoice-preview-modal", true);
+}
+
+function onBankSelectChange() {
+  const val = document.getElementById("invoice-bank-id").value;
+  document.getElementById("custom-bank-fields").classList.toggle("hidden", val !== "custom");
+  refreshInvoiceIframe();
+}
+
+function buildInvoiceUrl(printFlag) {
+  const selected = getSelectedProjectCheckboxes();
+  const params = new URLSearchParams();
+  if (printFlag) params.set("print", "true");
+  params.set("paymentMode", document.getElementById("invoice-payment-mode").value);
+  const bankId = document.getElementById("invoice-bank-id").value;
+  if (bankId === "custom") {
+    const bn = document.getElementById("cb-name").value.trim();
+    const bh = document.getElementById("cb-holder").value.trim();
+    const ba = document.getElementById("cb-account").value.trim();
+    const br = document.getElementById("cb-routing").value.trim();
+    if (bn) params.set("bankName", bn);
+    if (bh) params.set("bankHolder", bh);
+    if (ba) params.set("bankAccount", ba);
+    if (br) params.set("bankRouting", br);
+  } else if (bankId) {
+    params.set("bankId", bankId);
+  }
+
+  if (selected.length === 1) {
+    return `/api/projects/${selected[0].value}/invoice?${params.toString()}`;
+  }
+  params.set("projectIds", selected.map((cb) => cb.value).join(","));
+  return `/api/clients/{{ client.id }}/invoice?${params.toString()}`;
+}
+
+function refreshInvoiceIframe() {
+  const selected = getSelectedProjectCheckboxes();
+  if (!selected.length) return;
+  document.getElementById("invoice-preview-iframe").src = buildInvoiceUrl(false);
+}
+
+function printInvoiceFrame() {
+  window.open(buildInvoiceUrl(true), "_blank");
+}
+
+async function saveCustomBankAccount() {
+  const payload = {
+    bankName: document.getElementById("cb-name").value.trim(),
+    holder: document.getElementById("cb-holder").value.trim(),
+    value: document.getElementById("cb-account").value.trim(),
+    routing: document.getElementById("cb-routing").value.trim(),
+  };
+  if (!payload.bankName && !payload.value && !payload.holder) {
+    alert("Please enter at least a Bank Name or Account Number.");
+    return;
+  }
+  const resp = await fetch("/api/settings/bank", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json();
+  if (data.success && data.account) {
+    const sel = document.getElementById("invoice-bank-id");
+    const opt = document.createElement("option");
+    opt.value = data.account.id;
+    opt.textContent = `${data.account.bankName || "Bank Account"} — ${data.account.value || data.account.holder}`;
+    sel.insertBefore(opt, sel.firstChild);
+    sel.value = data.account.id;
+    onBankSelectChange();
+  } else {
+    alert(data.error || "Failed to save bank account.");
+  }
+}
+</script>
+{% endif %}
+{% endblock %}

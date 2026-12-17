@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ module_title }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-6 pb-20 min-h-screen flex items-center justify-center">
+  <div class="max-w-md w-full bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+    <div class="w-16 h-16 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 flex items-center justify-center mx-auto text-[#F59E0B]">
+      <span class="material-symbols-outlined text-3xl">{{ module_icon }}</span>
+    </div>
+    <div>
+      <h1 class="font-headline text-2xl font-black text-white tracking-tight">{{ module_title }}</h1>
+      <p class="text-xs text-neutral-400 mt-2 leading-relaxed">{{ module_desc }}</p>
+    </div>
+    <div class="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold text-[#F59E0B] uppercase tracking-widest">
+      Scheduled for Phase 2 Migration
+    </div>
+    <div class="pt-2 flex items-center justify-center gap-3">
+      <a href="/" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition">Dashboard</a>
+      <a href="/clients" class="px-4 py-2.5 rounded-xl electric-gradient text-black font-black text-xs uppercase tracking-wider transition">Clients</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

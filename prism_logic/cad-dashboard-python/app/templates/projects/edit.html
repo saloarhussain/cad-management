@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Modify Project | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-background text-white pt-24 pb-32 px-4 sm:px-8 xl:px-12">
+  {% if not project %}
+  <div class="min-h-[60vh] flex flex-col items-center justify-center text-center">
+    <h2 class="text-2xl font-bold mb-4">Project Not Found</h2>
+    <a href="/projects" class="text-[#fce003] hover:underline">Return to Project Studio</a>
+  </div>
+  {% else %}
+  <div class="max-w-6xl mx-auto">
+    <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-[#fce003] mb-1 block">Project Workspace</span>
+        <h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-white uppercase italic">Modify Project</h2>
+      </div>
+      <a href="/projects/{{ project.id }}" class="px-4 py-2 text-sm font-bold text-stone-400 hover:bg-white/5 rounded uppercase tracking-widest">Discard</a>
+    </div>
+
+    {% if error_banner %}
+    <div class="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">{{ error_banner }}</div>
+    {% endif %}
+
+    <form action="/projects/{{ project.id }}/edit" method="post" class="grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div class="md:col-span-8 space-y-6">
+        <div class="bg-surface-container p-6 rounded-2xl border border-white/5 space-y-5">
+          <h3 class="font-headline text-lg font-bold text-white flex items-center gap-2 uppercase tracking-tight">
+            <span class="material-symbols-outlined text-sm text-[#fce003]">info</span> Core Details
+          </h3>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Project Title *</label>
+            <input name="title" required value="{{ project.title or '' }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white focus:border-[#fce003] outline-none" />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Assigned Client</label>
+              <select name="client" required class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
+                <option value="">Select Client...</option>
+                {% for c in clients %}
+                {% set cname = c.companyName or c.name %}
+                <option value="{{ cname }}" {% if project.client == cname or project.client == c.name %}selected{% endif %}>{{ cname }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Assigned Designer</label>
+              <select name="designer" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
+                <option value="">Unassigned</option>
+                {% for d in designers %}
+                {% set dname = d.fullName or d.name %}
+                <option value="{{ dname }}" {% if project.designer == dname %}selected{% endif %}>{{ dname }} ({{ d.specialty or 'CAD Designer' }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">GST Invoice Number</label>
+            <div class="w-full bg-surface-container-lowest/60 border border-white/5 rounded-xl p-3 text-stone-300 font-mono text-sm flex items-center justify-between">
+              <span>{{ project.orderId or 'Auto-assigned' }}</span>
+              <span class="text-[10px] font-bold text-amber-500 uppercase tracking-widest">Statutory Continuous Series</span>
+            </div>
+            <input type="hidden" name="orderId" value="{{ project.orderId or '' }}" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Queue Status</label>
+              <select name="status" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
+                {% for st in ['In Progress', 'Pending', 'Pending Review', 'Revised Delivery', 'Completed', 'Approved', 'Cancelled'] %}
+                <option value="{{ st }}" {% if (project.status or 'In Progress') == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Source</label>
+              <select name="source" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
+                {% for src in ['Direct', 'Fiverr', 'Upwork', 'Other'] %}
+                <option value="{{ src }}" {% if source_val == src %}selected{% endif %}>{{ src }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Source Ref ID</label>
+              <input name="source_ref" value="{{ source_ref_val }}" placeholder="e.g. FO8234038CF82" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Skills / Tags (comma-separated)</label>
+            <input name="tags_csv" value="{{ tags_csv }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white outline-none" />
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Design Brief</label>
+            <textarea name="brief" rows="5" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">{{ brief_val }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 4 Cols -->
+      <div class="md:col-span-4 space-y-6">
+        <div class="bg-surface-container p-6 rounded-2xl border border-white/5 space-y-4">
+          <h3 class="font-headline text-base font-bold text-white uppercase">Timeline &amp; Financials</h3>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Order Date</label>
+            <input type="date" name="orderDate" value="{{ order_date }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white" />
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-[#fce003] block mb-1.5">Target Deadline</label>
+            <input type="date" name="deadlineDate" value="{{ deadline_date }}" class="w-full bg-surface-container-lowest border border-[#fce003]/30 rounded-xl p-3 text-xs text-white" />
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Revenue</label>
+            <div class="flex bg-surface-container-lowest border border-white/10 rounded-xl overflow-hidden">
+              <select name="revenueCurrency" class="bg-white/5 px-2.5 text-amber-400 font-bold text-xs">
+                {% for c in currencies %}
+                <option value="{{ c.code }}" class="bg-[#14120c]" {% if rev_curr == c.code %}selected{% endif %}>{{ c.symbol }} {{ c.code }}</option>
+                {% endfor %}
+              </select>
+              <input name="revenue" type="number" step="any" value="{{ project.revenue or 0 }}" class="w-full bg-transparent p-3 text-xs font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Expense</label>
+            <div class="flex bg-surface-container-lowest border border-white/10 rounded-xl overflow-hidden">
+              <select name="expenseCurrency" class="bg-white/5 px-2.5 text-red-400 font-bold text-xs">
+                {% for c in currencies %}
+                <option value="{{ c.code }}" class="bg-[#14120c]" {% if exp_curr == c.code %}selected{% endif %}>{{ c.symbol }} {{ c.code }}</option>
+                {% endfor %}
+              </select>
+              <input name="expense" type="number" step="any" value="{{ project.expense or 0 }}" class="w-full bg-transparent p-3 text-xs font-mono text-white outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Client Payment</label>
+              <select name="paymentStatus" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-2.5 text-xs text-white">
+                {% for ps in ['Unpaid', '50% Advance', 'Partial Payment', 'Paid', 'Escrow Secured'] %}
+                <option value="{{ ps }}" {% if (project.paymentStatus or 'Unpaid') == ps %}selected{% endif %}>{{ ps }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Designer Payout</label>
+              <select name="payoutStatus" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-2.5 text-xs text-white">
+                {% for po in ['PENDING', 'PAID'] %}
+                <option value="{{ po }}" {% if (project.payoutStatus or 'PENDING')|upper == po %}selected{% endif %}>{{ po }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Paid Amount</label>
+            <input name="paidAmount" type="number" step="any" value="{{ project.paidAmount or 0 }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs font-mono text-white" />
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Receiving Bank Account</label>
+            <select name="receivingBankId" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white">
+              {% for acc in receiving_accounts %}
+              <option value="{{ acc.id }}" {% if receiving_bank_id == acc.id|string %}selected{% endif %}>{{ acc.label or acc.bankName or acc.type }} — {{ acc.value or acc.holder }}</option>
+              {% endfor %}
+              <option value="" {% if not receiving_bank_id %}selected{% endif %}>Select later on Invoice</option>
+            </select>
+          </div>
+
+          <button type="submit" class="w-full py-4 rounded-xl electric-gradient text-black font-black uppercase tracking-widest text-xs shadow-lg cursor-pointer">
+            Save Project Changes
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

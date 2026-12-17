@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Onboard Designer | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pb-32 px-4 sm:px-8 max-w-2xl mx-auto pt-20">
+  <div class="flex items-center gap-4 mb-8">
+    <a href="/team" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60 hover:text-white">
+      <span class="material-symbols-outlined">arrow_back</span>
+    </a>
+    <div>
+      <h2 class="font-headline text-2xl font-black uppercase italic text-white">Onboard <span class="text-[#F59E0B]">Designer</span></h2>
+      <p class="text-[10px] font-bold uppercase tracking-widest text-white/40">Register new CAD talent in organization roster</p>
+    </div>
+  </div>
+
+  <!-- Mode Selector -->
+  <div class="grid grid-cols-2 gap-3 mb-6 p-1.5 bg-[#1b1b1d] border border-white/10 rounded-2xl">
+    <a href="/team/new?mode=new" class="py-3 rounded-xl text-center text-[10px] font-black uppercase tracking-widest transition-all {{ 'bg-[#F59E0B] text-black' if mode == 'new' else 'text-white/50 hover:text-white' }}">
+      New Designer Profile
+    </a>
+    <a href="/team/new?mode=registered" class="py-3 rounded-xl text-center text-[10px] font-black uppercase tracking-widest transition-all {{ 'bg-[#F59E0B] text-black' if mode == 'registered' else 'text-white/50 hover:text-white' }}">
+      Quick Email Invite
+    </a>
+  </div>
+
+  {% if error %}
+  <div class="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/team/new" class="glass-panel border border-white/10 rounded-3xl p-6 sm:p-8 space-y-5">
+    <input type="hidden" name="onboardingMode" value="{{ mode }}" />
+
+    {% if mode == 'new' %}
+    <div>
+      <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Full Name</label>
+      <input name="fullName" required class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="e.g. Aarav Mehta" />
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Specialty / Role</label>
+        <input name="specialty" required class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="Senior MatrixGold Sculptor" value="CAD Modeler" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Experience</label>
+        <input name="experience" required class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="5+ Years" value="3+ Years" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Software &amp; Skills (comma-separated)</label>
+      <input name="skills" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="Rhino 8, MatrixGold, ZBrush, Stone Setting" />
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Mobile / WhatsApp</label>
+        <input name="mobile" type="tel" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="+91 98765 43210" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Country</label>
+        <select name="country" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]">
+          {% for c in countries %}
+          <option value="{{ c }}" {% if c == 'India' %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Email Address</label>
+        <input name="email" type="email" required class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]" placeholder="designer@cadonce.com" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Employment Mode</label>
+        <select name="employmentType" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]">
+          <option value="Freelancer">Freelancer</option>
+          <option value="In-House">In-House</option>
+        </select>
+      </div>
+    </div>
+
+    {% if mode == 'new' %}
+    <div>
+      <div class="flex justify-between items-center mb-2">
+        <label class="text-[10px] font-black uppercase tracking-widest text-neutral-400">Initial Performance</label>
+        <span id="perf-val" class="text-xs font-black font-mono text-[#F59E0B]">90%</span>
+      </div>
+      <input name="performance" type="range" min="0" max="100" value="90" oninput="document.getElementById('perf-val').textContent=this.value+'%'" class="w-full accent-[#F59E0B]" />
+    </div>
+    {% endif %}
+
+    <label class="flex items-center justify-between p-4 rounded-xl bg-[#F59E0B]/5 border border-[#F59E0B]/20 cursor-pointer">
+      <div>
+        <p class="text-[10px] font-black text-[#F59E0B] uppercase tracking-widest">Portal Access</p>
+        <p class="text-[10px] text-white/40">Enable workstation credentials for this designer</p>
+      </div>
+      <input type="checkbox" name="hasPortalAccess" value="1" checked class="w-5 h-5 accent-[#F59E0B]" />
+    </label>
+
+    <button type="submit" class="w-full py-4 rounded-xl electric-gradient text-black font-black text-xs uppercase tracking-widest shadow-[0_0_25px_rgba(245,158,11,0.3)] hover:brightness-110 transition-all">
+      {{ 'Save Designer' if mode == 'new' else 'Add Registered Designer' }}
+    </button>
+  </form>
+</div>
+{% endblock %}

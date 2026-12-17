@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Authenticate | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] flex items-center justify-center px-6 py-12 relative overflow-hidden">
+  <div class="absolute -top-32 -left-32 w-96 h-96 bg-[#F59E0B]/10 blur-[120px] rounded-full pointer-events-none"></div>
+  <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-400/10 blur-[120px] rounded-full pointer-events-none"></div>
+
+  <div class="w-full max-w-md bg-surface-container-low border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl relative z-10">
+    <div class="flex items-center gap-3 mb-8">
+      <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)]">
+        <span class="material-symbols-outlined text-black font-black text-xl">architecture</span>
+      </div>
+      <div>
+        <h1 class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </h1>
+        <p class="text-[#F59E0B] text-[9px] font-bold mt-0.5 uppercase tracking-widest">Python FastAPI Edition</p>
+      </div>
+    </div>
+
+    <div class="mb-8">
+      <h2 class="text-3xl font-headline font-black text-white tracking-[0.1em] uppercase italic">Authenticate</h2>
+      <p class="text-white/40 text-[10px] mt-1 font-bold uppercase tracking-[0.2em]">Enter credentials</p>
+    </div>
+
+    {% if error %}
+    <div class="p-4 bg-red-400/10 border border-red-400/20 rounded-xl text-red-400 text-xs font-bold flex items-center gap-3 mb-6">
+      <span class="material-symbols-outlined text-lg">error</span>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form action="/auth/login" method="post" class="space-y-5">
+      <input type="hidden" name="redirect_to" value="{{ redirect_to }}" />
+
+      <div>
+        <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-2">Email Address</label>
+        <input
+          type="email"
+          name="email"
+          required
+          value="{{ email }}"
+          placeholder="you@organization.com"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3.5 px-4 text-sm text-white placeholder:text-neutral-500 outline-none transition"
+        />
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-2">Password</label>
+        <input
+          type="password"
+          name="password"
+          required
+          placeholder="••••••••••••"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3.5 px-4 text-sm text-white placeholder:text-neutral-500 outline-none transition"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl shadow-yellow-400/20 active:scale-[0.99] transition-all cursor-pointer"
+      >
+        Sign In to Workstation
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

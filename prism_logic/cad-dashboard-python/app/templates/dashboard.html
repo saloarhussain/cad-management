@@ -1,0 +1,696 @@
+{% extends "base.html" %}
+{% block title %}Data Overview | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-20 px-6 space-y-6 pb-20 relative">
+  {% if stats.payouts_due > 0 %}
+  <div class="mt-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-red-500/20 shrink-0 flex items-center justify-center text-red-500 shadow-lg shadow-red-500/10">
+        <span class="material-symbols-outlined text-xl">account_balance_wallet</span>
+      </div>
+      <div>
+        <h4 class="text-[11px] font-bold text-white tracking-wider">Payouts Outstanding</h4>
+        <p class="text-[11px] font-bold text-red-400/80 tracking-wider">You have {{ stats.payouts_due_count }} completed projects pending designer payment</p>
+      </div>
+    </div>
+    <a href="/projects" class="w-full sm:w-auto text-center px-4 py-2.5 bg-red-500 text-white text-[11px] font-bold tracking-wider rounded-lg hover:bg-red-600 transition-all shadow-lg shadow-red-500/20">
+      Pay Now
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Welcome Section -->
+  <section class="mt-6 space-y-4">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="font-headline text-[20px] sm:text-[24px] font-extrabold tracking-tight text-on-surface leading-none">Data Overview</h1>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mt-1.5">Strategic Dashboard</p>
+      </div>
+
+      <div class="flex items-center gap-3 flex-wrap">
+        <a href="/clients" class="bg-surface-container rounded-full px-4 py-2 flex items-center gap-1.5 border border-white/5 hover:border-[#F59E0B]/30 transition">
+          <span class="material-symbols-outlined text-[#F59E0B] text-[16px]">person</span>
+          <span class="text-[11px] font-bold text-on-surface tracking-wide">
+            {{ stats.total_clients }} Clients <span class="text-[#F59E0B]">({{ stats.active_clients }} Active)</span>
+          </span>
+        </a>
+        <a href="/team" class="bg-surface-container rounded-full px-4 py-2 flex items-center gap-1.5 border border-white/5 hover:border-[#2DD4BF]/30 transition">
+          <span class="material-symbols-outlined text-[#2DD4BF] text-[16px]">groups</span>
+          <span class="text-[11px] font-bold text-on-surface tracking-wide">
+            {{ stats.total_designers }} Team <span class="text-[#2DD4BF]">({{ stats.active_designers }} Active)</span>
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Actions & Filters -->
+    <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+      <div class="flex items-center gap-2">
+        <div class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></div>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider">
+          Viewing: <span class="text-on-surface">{{ viewing_label }}</span>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-surface-container rounded-lg border border-white/5 p-0.5 text-[10px] font-bold">
+          {% for sym in ['₹', '$', '€', '£'] %}
+          <a
+            href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&start_date={{ start_date_iso }}&end_date={{ end_date_iso }}&currency={{ sym | urlencode }}&earnings_view={{ earnings_view }}&earnings_year={{ earnings_year }}"
+            class="px-2 py-1 rounded {{ 'bg-[#F59E0B] text-black' if stats.currency == sym else 'text-on-surface-variant hover:text-white' }}"
+          >{{ sym }}</a>
+          {% endfor %}
+        </div>
+
+        <button
+          type="button"
+          onclick="toggleModal('date-filter-modal', true)"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-on-surface transition-colors text-[10px] font-bold tracking-wider"
+        >
+          <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+          <span class="uppercase">{{ 'DAILY' if filter_mode == 'day' else 'MONTHLY' if filter_mode == 'month' else 'YEARLY' if filter_mode == 'year' else 'CUSTOM' }}</span>
+          <span class="material-symbols-outlined text-[14px]">expand_more</span>
+        </button>
+
+        <a
+          href="/api/dashboard/export?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&start_date={{ start_date_iso }}&end_date={{ end_date_iso }}"
+          class="w-8 h-8 flex items-center justify-center bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-[#F59E0B] transition-colors"
+          title="Export to CSV"
+        >
+          <span class="material-symbols-outlined text-[18px]">download</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bento Grid: Key Metrics -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
+    <!-- Total Revenue -->
+    <div onclick="openMetricModal('Total Revenue')" class="col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-[#F59E0B]/20 to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
+      <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 lg:p-6 border border-white/5 relative">
+        <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
+          <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
+          <div class="absolute right-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-zinc-950/95 border border-white/10 shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all pointer-events-none z-40">
+            <p class="text-[10px] leading-relaxed text-zinc-300 font-medium">Total revenue earned from projects created in this period (both paid and unpaid by clients).</p>
+          </div>
+        </div>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mb-2">Total Revenue</p>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-2xl sm:text-3xl lg:text-2xl font-headline font-black text-white tracking-tighter leading-none truncate">
+            {{ stats.currency }}{{ "{:,}".format(stats.total_revenue) }}
+          </h3>
+          <div class="px-2 py-1 bg-[#F59E0B]/10 rounded-full border border-[#F59E0B]/20 shrink-0">
+            <span class="text-[11px] font-bold text-[#F59E0B]">+{{ stats.margin }}%</span>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+          <p class="text-[11px] font-bold text-on-surface-variant tracking-wider opacity-60">Performance: {{ filter_mode|capitalize }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pending -->
+    <div onclick="openMetricModal('Pending')" class="col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-orange-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
+      <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
+        <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
+          <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
+          <div class="absolute right-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-zinc-950/95 border border-white/10 shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all pointer-events-none z-40">
+            <p class="text-[10px] leading-relaxed text-zinc-300 font-medium">Total revenue from active, in-progress projects (representing your upcoming pipeline).</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 mb-1">
+          <p class="text-[11px] font-bold text-on-surface-variant tracking-wider">Pending</p>
+          <div class="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse shadow-[0_0_10px_rgba(249,115,22,0.5)]"></div>
+        </div>
+        <h3 class="text-lg sm:text-xl font-headline font-black text-[#F59E0B] tracking-tight truncate">
+          {{ stats.currency }}{{ "{:,}".format(stats.pending_revenue) }}
+        </h3>
+        <p class="text-[11px] font-bold text-orange-500 tracking-wider mt-2">Pipeline</p>
+      </div>
+    </div>
+
+    <!-- Expenses -->
+    <div onclick="openMetricModal('Expenses')" class="col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-zinc-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
+      <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
+        <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
+          <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
+          <div class="absolute right-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-zinc-950/95 border border-white/10 shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all pointer-events-none z-40">
+            <p class="text-[10px] leading-relaxed text-zinc-300 font-medium">Total designer payouts for projects in this period (both paid and pending/unpaid).</p>
+          </div>
+        </div>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mb-1">Expenses</p>
+        <h3 class="text-lg sm:text-xl font-headline font-black text-white tracking-tight truncate">
+          {{ stats.currency }}{{ "{:,}".format(stats.total_expense) }}
+        </h3>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mt-2 opacity-60">Designer Payouts</p>
+      </div>
+    </div>
+
+    <!-- Payouts Due -->
+    <div onclick="openMetricModal('Payouts Due')" class="col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br {{ 'from-red-500/30' if stats.payouts_due > 0 else 'from-zinc-700/20' }} to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
+      <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
+        <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
+          <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
+          <div class="absolute right-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-zinc-950/95 border border-white/10 shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all pointer-events-none z-40">
+            <p class="text-[10px] leading-relaxed text-zinc-300 font-medium">Total outstanding payouts due to designers for all completed/delivered projects.</p>
+          </div>
+        </div>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mb-1">Payouts Due</p>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-lg sm:text-xl font-headline font-black tracking-tight {{ 'text-red-500' if stats.payouts_due > 0 else 'text-white' }} truncate">
+            {{ stats.currency }}{{ "{:,}".format(stats.payouts_due) }}
+          </h3>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border {{ 'bg-red-500/10 border-red-500/20 text-red-500' if stats.payouts_due > 0 else 'bg-white/5 border-white/10 text-on-surface-variant' }}">
+            <span class="text-[11px] font-bold tracking-wider">{{ stats.payouts_due_count }} Pending</span>
+            {% if stats.payouts_due > 0 %}
+            <span class="flex h-1.5 w-1.5 rounded-full bg-red-500 animate-ping"></span>
+            {% endif %}
+          </div>
+        </div>
+        <p class="text-[11px] font-bold text-on-surface-variant tracking-wider mt-2 opacity-60">Outstanding Payouts</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main 3-Column Layout: Left (2 Cols) + Right (1 Col Earn Points) -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start" id="pending-jobs">
+    <div class="lg:col-span-2 flex flex-col gap-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
+        <!-- Pending Jobs -->
+        <section class="space-y-4">
+          <div class="flex justify-between items-center px-2">
+            <h3 class="font-headline font-bold text-lg tracking-tight">Pending Jobs</h3>
+          </div>
+          <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 overflow-hidden">
+            <div class="p-6 flex items-center justify-between w-full">
+              <h3 class="text-xl font-headline font-black text-[#F59E0B] tracking-tight leading-none">
+                {{ stats.active_projects }} {{ 'Job' if stats.active_projects == 1 else 'Jobs' }}
+              </h3>
+              <button
+                type="button"
+                onclick="toggleDetailsPanel('pending-jobs-panel', this)"
+                class="flex items-center gap-1.5 px-4 py-2 border border-[#F59E0B]/30 rounded-lg text-[11px] font-bold text-[#F59E0B] tracking-wider hover:bg-[#F59E0B]/10 transition"
+              >
+                <span class="btn-label">Show Details</span>
+                <span class="material-symbols-outlined text-sm transition-transform duration-300">expand_more</span>
+              </button>
+            </div>
+            <div id="pending-jobs-panel" class="hidden border-t border-white/5 bg-black/15 px-6 py-4 space-y-3">
+              {% if active_projects %}
+              <div class="divide-y divide-white/5 max-h-[300px] overflow-y-auto no-scrollbar">
+                {% for p in active_projects %}
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/5 overflow-hidden shrink-0 flex items-center justify-center">
+                      {% if p.thumb %}
+                      <img src="{{ p.thumb }}" class="w-full h-full object-cover" alt="" />
+                      {% else %}
+                      <span class="material-symbols-outlined text-[#F59E0B] text-xl">precision_manufacturing</span>
+                      {% endif %}
+                    </div>
+                    <div class="min-w-0">
+                      <h4 class="text-xs font-black text-white uppercase truncate">{{ p.title }}</h4>
+                      <div class="flex items-center gap-2 mt-0.5">
+                        <span class="text-[8px] font-mono font-bold text-white/50">INV: {{ p.invoice_no }}</span>
+                        <span class="w-1 h-1 rounded-full bg-white/10"></span>
+                        <span class="text-[8px] font-black text-[#00fbfe] uppercase">{{ p.status or 'Pending' }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <a href="/projects/{{ p.id }}" class="px-3 py-1.5 bg-white/5 border border-white/10 hover:border-[#F59E0B]/40 hover:text-[#F59E0B] rounded-lg text-[9px] font-black text-white uppercase tracking-widest transition">
+                    Workspace
+                  </a>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="text-center py-4 text-[10px] font-black text-[#cec7ab] uppercase tracking-widest">No pending jobs found</div>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+
+        <!-- Deadlines -->
+        <section class="space-y-4">
+          <h3 class="font-headline font-bold text-lg tracking-tight px-2">Deadlines</h3>
+          <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 overflow-hidden">
+            <div class="p-6 flex items-center justify-between w-full">
+              <h3 class="text-xl font-headline font-black text-[#F59E0B] tracking-tight leading-none">
+                {{ upcoming_deadlines|length }} {{ 'Deadline' if upcoming_deadlines|length == 1 else 'Deadlines' }}
+              </h3>
+              <button
+                type="button"
+                onclick="toggleDetailsPanel('deadlines-panel', this)"
+                class="flex items-center gap-1.5 px-4 py-2 border border-[#F59E0B]/30 rounded-lg text-[11px] font-bold text-[#F59E0B] tracking-wider hover:bg-[#F59E0B]/10 transition"
+              >
+                <span class="btn-label">Show Details</span>
+                <span class="material-symbols-outlined text-sm transition-transform duration-300">expand_more</span>
+              </button>
+            </div>
+            <div id="deadlines-panel" class="hidden border-t border-white/5 bg-black/15 px-6 py-4 space-y-3">
+              {% if upcoming_deadlines %}
+              <div class="divide-y divide-white/5 max-h-[300px] overflow-y-auto no-scrollbar">
+                {% for p in upcoming_deadlines %}
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <div class="min-w-0">
+                    <h4 class="text-xs font-black uppercase text-white truncate">{{ p.title }}</h4>
+                    <p class="text-[8px] font-bold text-white/40 uppercase tracking-widest mt-0.5">{{ p.deadlineDate }}</p>
+                  </div>
+                  <a href="/projects/{{ p.id }}" class="px-3 py-1.5 bg-white/5 border border-white/10 hover:border-[#F59E0B]/40 hover:text-[#F59E0B] rounded-lg text-[9px] font-black text-white uppercase tracking-widest transition">
+                    Workspace
+                  </a>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="text-center py-4 text-[11px] font-bold text-white/20 tracking-wider">No immediate deadlines</div>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Earnings Overview Section -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="font-headline font-bold text-lg tracking-tight text-white">Earnings Overview</h3>
+            <span class="material-symbols-outlined text-[#F59E0B] text-[18px]">trending_up</span>
+          </div>
+          <div class="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit">
+            <a
+              href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year={{ earnings_year }}"
+              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'MONTHLY' else 'text-on-surface-variant hover:text-white' }}"
+            >MONTHLY</a>
+            <a
+              href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=YEARLY&earnings_year={{ earnings_year }}"
+              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'YEARLY' else 'text-on-surface-variant hover:text-white' }}"
+            >YEARLY</a>
+            {% if earnings_view == 'MONTHLY' %}
+            <div class="h-3 w-px bg-white/10 mx-1"></div>
+            <select
+              onchange="window.location.href='/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year=' + this.value"
+              class="bg-transparent text-[10px] font-bold text-[#F59E0B] outline-none px-1 cursor-pointer"
+            >
+              {% for yr in available_years %}
+              <option value="{{ yr }}" class="bg-zinc-950 text-white" {% if yr == earnings_year %}selected{% endif %}>{{ yr }}</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 p-6 relative overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
+            <div>
+              <div class="flex items-baseline gap-3 flex-wrap">
+                <span class="text-3xl sm:text-4xl font-headline font-black text-white tracking-tight">
+                  {{ stats.currency }}{{ "{:,}".format(earnings_total) }}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-0.5 {{ 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400' if earnings_growth_pct >= 0 else 'bg-red-500/10 border border-red-500/30 text-red-400' }}">
+                  <span class="material-symbols-outlined text-[12px]">{{ 'arrow_upward' if earnings_growth_pct >= 0 else 'arrow_downward' }}</span>
+                  {{ '+' if earnings_growth_pct >= 0 else '' }}{{ "%.1f"|format(earnings_growth_pct) }}%
+                </span>
+              </div>
+              <p class="text-[10px] font-bold text-on-surface-variant/70 uppercase tracking-wider mt-1">
+                {{ earnings_subtitle }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/5 w-fit">
+              <div class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></div>
+              <span class="text-[10px] text-[#F59E0B] uppercase tracking-wider font-bold">
+                {{ 'Active Cycle' if earnings_total > 0 else 'Live Tracking' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="relative w-full h-44 my-2 select-none">
+            <!-- Y-axis Ticks -->
+            <div class="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] font-mono text-on-surface-variant/50 leading-none py-0.5">
+              {% for tick in y_ticks %}
+              <span>{{ tick }}</span>
+              {% endfor %}
+            </div>
+
+            <!-- Background Grid Lines -->
+            <div class="absolute left-9 right-0 top-1 bottom-6 flex flex-col justify-between pointer-events-none">
+              <div class="w-full border-b border-dashed border-white/5"></div>
+              <div class="w-full border-b border-dashed border-white/5"></div>
+              <div class="w-full border-b border-dashed border-white/5"></div>
+              <div class="w-full border-b border-white/10"></div>
+            </div>
+
+            <!-- Dynamic Vertical Guideline -->
+            {% if highlight_point %}
+            <div
+              id="chart-guideline"
+              class="absolute top-0 bottom-6 w-px pointer-events-none z-10 -translate-x-1/2 transition-all duration-150"
+              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px)));"
+            >
+              <div class="w-full h-full bg-gradient-to-b from-[#F59E0B]/60 via-[#F59E0B]/20 to-transparent"></div>
+            </div>
+            {% endif %}
+
+            <!-- Interactive Hover Strips -->
+            <div class="absolute left-9 right-0 top-0 bottom-6 flex z-30 select-none">
+              {% for pt in chart_points %}
+              <div
+                class="flex-1 h-full cursor-pointer"
+                onmouseenter="highlightChartPoint({{ loop.index0 }})"
+              ></div>
+              {% endfor %}
+            </div>
+
+            <!-- SVG Curve & Gradients -->
+            <svg class="absolute left-9 right-0 top-1 h-[120px] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
+              <defs>
+                <linearGradient id="earningsGrad" x1="0%" x2="0%" y1="0%" y2="100%">
+                  <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
+                  <stop offset="70%" stop-color="#F59E0B" stop-opacity="0.05" />
+                  <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.0" />
+                </linearGradient>
+                <linearGradient id="lineGrad" x1="0%" x2="100%" y1="0%" y2="0%">
+                  <stop offset="0%" stop-color="#2DD4BF" />
+                  <stop offset="50%" stop-color="#F59E0B" />
+                  <stop offset="100%" stop-color="#10B981" />
+                </linearGradient>
+                <filter height="140%" id="glow" width="140%" x="-20%" y="-20%">
+                  <feDropShadow dx="0" dy="2" flood-color="#F59E0B" flood-opacity="0.4" stdDeviation="3" />
+                </filter>
+              </defs>
+              {% if svg_paths.area_path %}
+              <path d="{{ svg_paths.area_path }}" fill="url(#earningsGrad)" />
+              {% endif %}
+              {% if svg_paths.line_path %}
+              <path d="{{ svg_paths.line_path }}" fill="none" filter="url(#glow)" stroke="url(#lineGrad)" stroke-linecap="round" stroke-width="2.5" />
+              {% endif %}
+              {% if svg_paths.projected_path %}
+              <path d="{{ svg_paths.projected_path }}" fill="none" opacity="0.5" stroke="#909097" stroke-dasharray="3,3" stroke-linecap="round" stroke-width="1.5" />
+              {% endif %}
+            </svg>
+
+            <!-- Active Dot -->
+            {% if highlight_point %}
+            <div
+              id="chart-active-dot"
+              class="absolute pointer-events-none z-20 flex items-center justify-center -translate-x-1/2 -translate-y-1/2 transition-all duration-150"
+              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px))); top: calc(4px + {{ (highlight_point.y / 90) * 120 }}px);"
+            >
+              <div class="w-3.5 h-3.5 rounded-full bg-[#F59E0B] border-2 border-[#131315] shadow-[0_0_10px_rgba(245,158,11,0.9)] flex items-center justify-center">
+                <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+              </div>
+            </div>
+
+            <!-- Floating Tooltip Pill -->
+            <div
+              id="chart-active-pill"
+              class="absolute top-0 -translate-y-2 bg-zinc-900/95 backdrop-blur-md px-2.5 py-1 rounded-md border border-[#F59E0B]/40 shadow-lg shadow-black/40 flex items-center gap-1.5 z-20 pointer-events-none transition-all duration-150"
+              style="left: calc(36px + ({{ [88, [12, (highlight_point.x / 500) * 100]|max]|min / 100 }} * (100% - 36px))); transform: translateX(-50%);"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0"></span>
+              <span id="chart-pill-text" class="text-[10px] text-[#F59E0B] font-bold tracking-tight whitespace-nowrap">
+                {{ highlight_point.label }}: {{ stats.currency }}{{ "{:,}".format(highlight_point.value) }}{% if highlight_point.count > 0 %} ({{ highlight_point.count }} {{ 'proj' if highlight_point.count == 1 else 'projs' }}){% endif %}
+              </span>
+            </div>
+            {% endif %}
+
+            <!-- X-axis Labels -->
+            <div class="absolute left-9 right-0 bottom-0 flex justify-between text-[10px] font-bold text-on-surface-variant/70 pt-1">
+              {% for pt in chart_points %}
+              <span
+                onclick="highlightChartPoint({{ loop.index0 }})"
+                class="cursor-pointer transition-all flex flex-col items-center {{ 'text-[#F59E0B] font-black' if loop.index0 == highlight_idx else 'opacity-40' if pt.is_future else 'hover:text-white' }}"
+              >
+                <span class="tracking-wider">{{ pt.label }}</span>
+                {% if loop.index0 == highlight_idx %}
+                <span class="w-1 h-1 rounded-full bg-[#F59E0B] mt-0.5"></span>
+                {% endif %}
+              </span>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Bottom 3 Summary Stats Cards -->
+          <div class="mt-4 pt-4 border-t border-white/5 grid grid-cols-3 gap-4">
+            <div class="flex flex-col">
+              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">
+                {{ 'Monthly Avg' if earnings_view == 'MONTHLY' else 'Annual Avg' }}
+              </span>
+              <span class="text-sm font-bold text-white mt-1">{{ stats.currency }}{{ "{:,}".format(avg_period_value) }}</span>
+            </div>
+            <div class="flex flex-col border-x border-white/5 px-4">
+              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">
+                {{ 'Best Month' if earnings_view == 'MONTHLY' else 'Best Year' }}
+              </span>
+              <span class="text-sm font-bold text-[#F59E0B] mt-1">
+                {{ stats.currency }}{{ "{:,}".format(best_period.value) }}
+                <span class="text-[10px] font-normal text-on-surface-variant">({{ best_period.label }})</span>
+              </span>
+            </div>
+            <div class="flex flex-col items-end">
+              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">Projected</span>
+              <span class="text-sm font-bold text-emerald-400 mt-1">{{ stats.currency }}{{ "{:,}".format(projected_value) }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Earn Points (matching original Next.js Dashboard) -->
+    <div class="lg:col-span-1">
+      <section class="space-y-4">
+        <div class="flex justify-between items-center px-2">
+          <h3 class="font-headline font-bold text-lg tracking-tight">Earn Points</h3>
+        </div>
+
+        <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 p-5 space-y-4 overflow-hidden">
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2 min-h-[160px] w-full">
+            {% if not products %}
+            <div class="flex flex-col items-center justify-center w-full py-10 rounded-xl text-center">
+              <span class="material-symbols-outlined text-[#F59E0B] text-2xl mb-2 opacity-50">shopping_basket</span>
+              <span class="text-[11px] font-bold text-white/40 tracking-wider">No Products Curated</span>
+            </div>
+            {% else %}
+              {% for product in products %}
+              <a
+                href="{{ product.url or '#' }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex flex-col shrink-0 w-32 rounded-xl bg-surface-container border border-white/10 shadow-lg overflow-hidden hover:border-[#F59E0B]/30 transition"
+              >
+                <div class="w-full aspect-square overflow-hidden bg-zinc-900">
+                  <img alt="{{ product.title }}" class="w-full h-full object-cover" src="{{ product.imageUrl or product.image_url }}" />
+                </div>
+                <div class="p-2 space-y-1">
+                  <h4 class="text-[9px] font-bold text-on-surface truncate">{{ product.title }}</h4>
+                  <p class="text-xs font-headline font-extrabold text-[#F59E0B]">{{ product.currency or '₹' }}{{ product.price }}</p>
+                  <span class="inline-block px-1.5 py-0.5 rounded bg-zinc-950 border border-[#F59E0B]/30 text-[7px] font-black text-[#F59E0B] uppercase">+{{ product.points or 0 }} Pts</span>
+                </div>
+              </a>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Date Filter Modal -->
+<div id="date-filter-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center p-6">
+  <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" onclick="toggleModal('date-filter-modal', false)"></div>
+  <form method="get" action="/" class="relative w-full max-w-sm bg-surface-container border border-outline-variant/30 rounded-2xl shadow-2xl p-6 space-y-5">
+    <input type="hidden" name="currency" value="{{ stats.currency }}" />
+    <input type="hidden" name="earnings_view" value="{{ earnings_view }}" />
+    <input type="hidden" name="earnings_year" value="{{ earnings_year }}" />
+    <div class="flex justify-between items-center">
+      <h3 class="font-headline font-black text-lg text-on-surface">Select Range</h3>
+      <button type="button" onclick="toggleModal('date-filter-modal', false)" class="text-on-surface-variant hover:text-on-surface">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div>
+      <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">Filter Mode</label>
+      <select name="filter_mode" id="filter-mode-select" onchange="toggleDateInputs(this.value)" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white">
+        <option value="day" {% if filter_mode == 'day' %}selected{% endif %}>Daily</option>
+        <option value="month" {% if filter_mode == 'month' %}selected{% endif %}>Monthly</option>
+        <option value="year" {% if filter_mode == 'year' %}selected{% endif %}>Yearly</option>
+        <option value="custom" {% if filter_mode == 'custom' %}selected{% endif %}>Custom Range</option>
+      </select>
+    </div>
+
+    <div id="single-date-group" class="{% if filter_mode == 'custom' %}hidden{% endif %}">
+      <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">Reference Date</label>
+      <input type="date" name="selected_date" value="{{ selected_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white" />
+    </div>
+
+    <div id="custom-date-group" class="grid grid-cols-2 gap-3 {% if filter_mode != 'custom' %}hidden{% endif %}">
+      <div>
+        <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">From</label>
+        <input type="date" name="start_date" value="{{ start_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-3 text-xs text-white" />
+      </div>
+      <div>
+        <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">To</label>
+        <input type="date" name="end_date" value="{{ end_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-3 text-xs text-white" />
+      </div>
+    </div>
+
+    <button type="submit" class="w-full py-3.5 rounded-xl electric-gradient text-zinc-950 font-black uppercase tracking-widest text-[11px]">
+      Apply Filter
+    </button>
+  </form>
+</div>
+
+<!-- Metric Projects Modal -->
+<div id="metric-projects-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6">
+  <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" onclick="toggleModal('metric-projects-modal', false)"></div>
+  <div class="relative w-full max-w-2xl bg-surface-container border border-outline-variant/30 rounded-2xl shadow-2xl p-5 max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="flex justify-between items-center mb-4">
+      <div>
+        <h3 id="metric-modal-title" class="font-headline font-black text-lg text-white">Projects</h3>
+        <p id="metric-modal-count" class="text-[10px] text-on-surface-variant font-bold uppercase tracking-widest mt-0.5"></p>
+      </div>
+      <button type="button" onclick="toggleModal('metric-projects-modal', false)" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <input
+      id="metric-modal-search"
+      type="text"
+      oninput="renderMetricProjects()"
+      placeholder="Search by MC invoice #, Ref, client, project..."
+      class="mb-3 w-full bg-zinc-900/90 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-neutral-500 outline-none focus:border-[#F59E0B]/50"
+    />
+
+    <div id="metric-modal-list" class="space-y-3 overflow-y-auto no-scrollbar flex-1"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const METRIC_LISTS = {{ metric_lists | tojson }};
+const CHART_POINTS = {{ chart_points | tojson }};
+const CURRENCY_SYM = {{ stats.currency | tojson }};
+let currentMetricName = null;
+
+function toggleDetailsPanel(panelId, btn) {
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+  const isHidden = panel.classList.toggle("hidden");
+  const lbl = btn.querySelector(".btn-label");
+  const icon = btn.querySelector(".material-symbols-outlined");
+  if (lbl) lbl.textContent = isHidden ? "Show Details" : "Hide Details";
+  if (icon) icon.style.transform = isHidden ? "rotate(0deg)" : "rotate(180deg)";
+}
+
+function highlightChartPoint(idx) {
+  const pt = CHART_POINTS[idx];
+  if (!pt) return;
+  const dot = document.getElementById("chart-active-dot");
+  const guide = document.getElementById("chart-guideline");
+  const pill = document.getElementById("chart-active-pill");
+  const text = document.getElementById("chart-pill-text");
+  const xRatio = pt.x / 500;
+  const pct = Math.min(88, Math.max(12, xRatio * 100));
+  if (dot) {
+    dot.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
+    dot.style.top = `calc(4px + ${(pt.y / 90) * 120}px)`;
+  }
+  if (guide) {
+    guide.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
+  }
+  if (pill) {
+    pill.style.left = `calc(36px + (${pct / 100} * (100% - 36px)))`;
+  }
+  if (text) {
+    const cnt = pt.count > 0 ? ` (${pt.count} ${pt.count === 1 ? "proj" : "projs"})` : "";
+    text.textContent = `${pt.label}: ${CURRENCY_SYM}${Number(pt.value || 0).toLocaleString()}${cnt}`;
+  }
+}
+
+function toggleDateInputs(mode) {
+  document.getElementById("single-date-group").classList.toggle("hidden", mode === "custom");
+  document.getElementById("custom-date-group").classList.toggle("hidden", mode !== "custom");
+}
+
+function openMetricModal(metric) {
+  currentMetricName = metric;
+  document.getElementById("metric-modal-title").textContent = metric + " Projects";
+  document.getElementById("metric-modal-search").value = "";
+  renderMetricProjects();
+  toggleModal("metric-projects-modal", true);
+}
+
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function renderMetricProjects() {
+  const list = METRIC_LISTS[currentMetricName] || [];
+  const q = (document.getElementById("metric-modal-search").value || "").trim().toLowerCase();
+  const filtered = q
+    ? list.filter((p) =>
+        (p.invoice_no || "").toLowerCase().includes(q) ||
+        (p.title || "").toLowerCase().includes(q) ||
+        (p.client || "").toLowerCase().includes(q) ||
+        (p.designer || "").toLowerCase().includes(q) ||
+        (p.source_ref_label || "").toLowerCase().includes(q)
+      )
+    : list;
+
+  document.getElementById("metric-modal-count").textContent = `${filtered.length} Projects`;
+  const container = document.getElementById("metric-modal-list");
+  if (!filtered.length) {
+    container.innerHTML = `<div class="text-center py-10 text-xs text-neutral-500 font-bold uppercase tracking-widest">No matching projects found</div>`;
+    return;
+  }
+
+  const isExp = currentMetricName === "Expenses" || currentMetricName === "Payouts Due";
+  container.innerHTML = filtered.map((p) => {
+    const amt = isExp ? `${p.exp_symbol}${Number(p.exp_num || 0).toLocaleString()}` : `${p.rev_symbol}${Number(p.rev_num || 0).toLocaleString()}`;
+    return `
+      <div class="p-4 bg-zinc-900/90 border border-white/5 hover:border-[#F59E0B]/40 rounded-2xl space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[11px] font-black">${escHtml(p.invoice_no)}</span>
+            <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-stone-300 uppercase">${escHtml(p.source_label)}</span>
+            ${p.source_ref_label ? `<span class="text-[10px] font-mono text-zinc-400 bg-white/5 px-2 py-0.5 rounded">Ref: ${escHtml(p.source_ref_label)}</span>` : ""}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="navigator.clipboard?.writeText('${escHtml(p.invoice_no)}')" class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] font-bold text-neutral-300">Copy INV</button>
+            <a href="/api/projects/${escHtml(p.id)}/invoice?print=true" target="_blank" class="px-2 py-1 rounded bg-white/5 hover:bg-[#F59E0B]/20 text-[10px] font-bold text-[#F59E0B]">Invoice</a>
+            ${!p.is_cancelled ? `<button type="button" onclick="cancelProjectInvoice('${escHtml(p.id)}','${escHtml(p.invoice_no)}')" class="px-2 py-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[10px] font-bold text-red-400">Cancel</button>` : ""}
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <a href="/projects/${escHtml(p.id)}" class="font-bold text-white hover:text-[#F59E0B] text-sm truncate block">${escHtml(p.title)}</a>
+            <p class="text-[11px] text-neutral-400 mt-0.5">${isExp ? "Designer" : "Client"}: <strong class="text-neutral-200">${escHtml(isExp ? (p.designer || "Unassigned") : (p.client || "Direct Client"))}</strong></p>
+          </div>
+          <div class="px-3 py-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] font-mono font-bold text-xs shrink-0">${escHtml(amt)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function cancelProjectInvoice(projectId, invoiceNo) {
+  const reason = prompt(`Enter cancellation reason for Invoice ${invoiceNo}:`, "Cancelled by client request");
+  if (!reason || !reason.trim()) return;
+  const body = new FormData();
+  body.append("reason", reason.trim());
+  const resp = await fetch(`/api/projects/${projectId}/cancel-invoice`, { method: "POST", body });
+  const data = await resp.json();
+  if (data.success) {
+    window.location.reload();
+  } else {
+    alert(data.error || "Failed to cancel invoice.");
+  }
+}
+</script>
+{% endblock %}

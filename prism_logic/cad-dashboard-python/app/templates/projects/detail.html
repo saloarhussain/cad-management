@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title if project else 'Project Not Found' }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-background text-on-surface pb-28 pt-20 px-4 sm:px-8 xl:px-12">
+  {% if not project %}
+  <div class="min-h-[60vh] flex flex-col items-center justify-center text-center">
+    <h2 class="text-2xl font-bold text-white mb-4">Project Not Found</h2>
+    <a href="/projects" class="text-[#F59E0B] hover:underline text-sm">Return to Project Studio</a>
+  </div>
+  {% else %}
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Header Actions Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-xs font-black">{{ invoice_no }}</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold uppercase text-stone-300">{{ source_label }}</span>
+          {% if source_ref %}
+          <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-neutral-400">Ref: {{ source_ref }}</span>
+          {% endif %}
+        </div>
+        <h1 class="font-headline text-2xl sm:text-3xl font-black text-white mt-2">{{ project.title }}</h1>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <a href="/projects/{{ project.id }}/edit" class="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-[#F59E0B]/40 text-xs font-bold text-white flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm text-[#F59E0B]">edit</span>
+          <span>Modify</span>
+        </a>
+        <a href="/api/projects/{{ project.id }}/invoice" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">receipt_long</span>
+          <span>View Invoice</span>
+        </a>
+        <a href="/api/projects/{{ project.id }}/invoice?print=true" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#facc15] text-black text-xs font-black flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">print</span>
+          <span>Print PDF</span>
+        </a>
+        {% if not is_cancelled %}
+        <button type="button" onclick="cancelThisInvoice()" class="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">block</span>
+          <span>Cancel Invoice</span>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if saved_banner %}
+    <div class="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+      Project updated successfully.
+    </div>
+    {% endif %}
+    {% if error_banner %}
+    <div class="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">
+      {{ error_banner }}
+    </div>
+    {% endif %}
+
+    <!-- Tabs -->
+    <div class="flex p-1 bg-[#0c0a04] rounded-xl border border-white/5 w-fit gap-1">
+      <button type="button" onclick="switchProjTab('overview')" id="ptab-btn-overview" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'overview' else 'text-neutral-400 hover:text-white' }}">Overview</button>
+      <button type="button" onclick="switchProjTab('financials')" id="ptab-btn-financials" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'financials' else 'text-neutral-400 hover:text-white' }}">Financials</button>
+      <button type="button" onclick="switchProjTab('gallery')" id="ptab-btn-gallery" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'gallery' else 'text-neutral-400 hover:text-white' }}">Gallery ({{ assets|length }})</button>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- Main 8 Cols -->
+      <div class="lg:col-span-8 space-y-6">
+        <!-- OVERVIEW TAB -->
+        <div id="ptab-panel-overview" class="space-y-6 {{ 'hidden' if active_tab != 'overview' else '' }}">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
+              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Invoice &amp; Status</span>
+              <p class="text-xs font-mono font-bold text-white mt-2 truncate">{{ invoice_no }}</p>
+              <span class="inline-block mt-1 text-[10px] font-black uppercase {{ 'text-red-400' if is_cancelled else 'text-emerald-400' if is_completed else 'text-[#fce003]' }}">{{ project.status or 'Active' }}</span>
+            </div>
+            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
+              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Deadline</span>
+              <p class="text-xs font-bold text-white mt-2">{{ project.deadlineDate or 'Not set' }}</p>
+              <span class="text-[10px] text-neutral-400">Ordered: {{ project.orderDate or '--' }}</span>
+            </div>
+            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
+              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Settlement</span>
+              <p class="text-sm font-black text-white mt-2">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
+              <span class="text-[10px] font-bold {{ 'text-emerald-400' if (project.paymentStatus or '')|lower == 'paid' else 'text-amber-400' }}">{{ project.paymentStatus or 'Unpaid' }} ({{ pay_pct }}%)</span>
+            </div>
+            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
+              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Designer</span>
+              <p class="text-xs font-bold text-white mt-2 truncate">{{ project.designer or 'Unassigned' }}</p>
+              <span class="text-[10px] font-bold {{ 'text-emerald-400' if is_paid_out else 'text-neutral-400' }}">Payout: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</span>
+            </div>
+          </div>
+
+          <!-- Technical Brief -->
+          <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black uppercase tracking-wider text-white">Design Brief &amp; Specifications</h3>
+              <div class="flex flex-wrap gap-1.5">
+                {% for tag in display_tags %}
+                <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-amber-400 uppercase">{{ tag }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="text-sm text-neutral-200 whitespace-pre-line leading-relaxed">{{ clean_desc or 'No description provided.' }}</div>
+          </div>
+        </div>
+
+        <!-- FINANCIALS TAB -->
+        <div id="ptab-panel-financials" class="space-y-6 {{ 'hidden' if active_tab != 'financials' else '' }}">
+          <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-5">
+            <h3 class="text-sm font-black uppercase tracking-wider text-white">Client Billing &amp; Designer Payout</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
+                <p class="text-[10px] text-neutral-400 uppercase font-bold">Total Revenue</p>
+                <p class="text-xl font-black text-white font-mono mt-1">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
+                <p class="text-[10px] text-neutral-400 uppercase font-bold">Paid / Balance</p>
+                <p class="text-xl font-black text-emerald-400 font-mono mt-1">{{ rev_sym }}{{ "{:,.2f}".format(paid_num) }}</p>
+                <p class="text-[10px] text-neutral-400 mt-0.5">Balance: {{ rev_sym }}{{ "{:,.2f}".format(balance_due) }}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
+                <p class="text-[10px] text-neutral-400 uppercase font-bold">Designer Expense</p>
+                <p class="text-xl font-black text-[#F59E0B] font-mono mt-1">{{ exp_sym }}{{ "{:,.2f}".format(exp_num) }}</p>
+                <p class="text-[10px] text-neutral-400 mt-0.5">Status: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GALLERY TAB -->
+        <div id="ptab-panel-gallery" class="space-y-6 {{ 'hidden' if active_tab != 'gallery' else '' }}">
+          <div class="bg-surface-container rounded-2xl p-6 border border-white/5">
+            {% if not assets %}
+            <p class="text-sm text-neutral-400 text-center py-10">No media assets attached to this project.</p>
+            {% else %}
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {% for item in assets %}
+              <a href="{{ item.url }}" target="_blank" class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black block hover:border-[#F59E0B]/50 transition">
+                <img src="{{ item.url }}" alt="Project Asset" class="w-full h-full object-cover" />
+              </a>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 4 Cols: Client & Quick Completion -->
+      <div class="lg:col-span-4 space-y-6">
+        <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
+          <h3 class="text-xs font-black uppercase tracking-widest text-neutral-400">Client Partner</h3>
+          {% if client %}
+          <a href="/clients/{{ client.id }}" class="block p-4 rounded-xl bg-black/30 border border-white/10 hover:border-[#F59E0B]/40 transition">
+            <p class="font-bold text-white text-sm">{{ client.companyName or client.name }}</p>
+            <p class="text-xs text-neutral-400 mt-0.5">{{ client.email or 'No email' }}</p>
+            <p class="text-[11px] text-[#F59E0B] mt-2 font-bold">Open Client Dossier &rarr;</p>
+          </a>
+          {% else %}
+          <p class="text-sm font-bold text-white">{{ project.client or 'Direct Client' }}</p>
+          {% endif %}
+        </div>
+
+        {% if not is_completed and not is_cancelled %}
+        <form action="/projects/{{ project.id }}/complete" method="post" class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
+          <h3 class="text-xs font-black uppercase tracking-widest text-neutral-400">Complete Project</h3>
+          <div>
+            <label class="text-[10px] font-bold text-neutral-400 uppercase block mb-1">Client Payment Status</label>
+            <select name="paymentStatus" class="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white">
+              <option value="Paid">Paid</option>
+              <option value="Unpaid">Unpaid</option>
+              <option value="Partial Payment">Partial Payment</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-neutral-400 uppercase block mb-1">Designer Payout Status</label>
+            <select name="payoutStatus" class="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white">
+              <option value="PAID">PAID</option>
+              <option value="PENDING">PENDING</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest transition cursor-pointer">
+            Mark Completed
+          </button>
+        </form>
+        {% endif %}
+
+        <form action="/projects/{{ project.id }}/delete" method="post" onsubmit="return confirm('Delete this project permanently?')">
+          <button type="submit" class="w-full py-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-bold text-xs uppercase tracking-widest transition cursor-pointer">
+            Delete Project
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if project %}
+<script>
+function switchProjTab(tab) {
+  ["overview", "financials", "gallery"].forEach((t) => {
+    document.getElementById(`ptab-panel-${t}`).classList.toggle("hidden", t !== tab);
+    const btn = document.getElementById(`ptab-btn-${t}`);
+    btn.className = `px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest ${t === tab ? "electric-gradient text-black" : "text-neutral-400 hover:text-white"}`;
+  });
+}
+
+async function cancelThisInvoice() {
+  const reason = prompt("Enter cancellation reason for Invoice {{ invoice_no }}:", "Cancelled by client request");
+  if (!reason || !reason.trim()) return;
+  const body = new FormData();
+  body.append("reason", reason.trim());
+  const resp = await fetch("/api/projects/{{ project.id }}/cancel-invoice", { method: "POST", body });
+  const data = await resp.json();
+  if (data.success) window.location.reload();
+  else alert(data.error || "Failed to cancel invoice.");
+}
+</script>
+{% endif %}
+{% endblock %}

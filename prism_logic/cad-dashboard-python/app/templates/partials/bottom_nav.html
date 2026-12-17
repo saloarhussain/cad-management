@@ -1,0 +1,18 @@
+<nav class="md:hidden fixed bottom-0 left-0 right-0 z-[200] bg-[#0c0a04]/95 border-t border-white/10 backdrop-blur-xl px-4 py-2 flex items-center justify-around">
+  <a href="/" class="flex flex-col items-center gap-0.5 text-[10px] font-bold {{ 'text-[#F59E0B]' if active_nav == 'home' else 'text-neutral-400' }}">
+    <span class="material-symbols-outlined text-xl">home</span>
+    <span>Home</span>
+  </a>
+  <a href="/projects" class="flex flex-col items-center gap-0.5 text-[10px] font-bold {{ 'text-[#F59E0B]' if active_nav == 'projects' else 'text-neutral-400' }}">
+    <span class="material-symbols-outlined text-xl">precision_manufacturing</span>
+    <span>Projects</span>
+  </a>
+  <a href="/clients" class="flex flex-col items-center gap-0.5 text-[10px] font-bold {{ 'text-[#F59E0B]' if active_nav == 'clients' else 'text-neutral-400' }}">
+    <span class="material-symbols-outlined text-xl">badge</span>
+    <span>Clients</span>
+  </a>
+  <a href="/projects/new" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-[#F59E0B]">
+    <span class="material-symbols-outlined text-xl">add_circle</span>
+    <span>New</span>
+  </a>
+</nav>

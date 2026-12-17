@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Client Intelligence | CADONCE{% endblock %}
+
+{% block content %}
+<main class="pb-32 px-4 sm:px-8 xl:px-12 w-full pt-20">
+  <!-- Header Section -->
+  <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-6">
+    <div>
+      <h2 class="font-headline text-2xl font-black tracking-tight text-white uppercase italic">
+        Client <span class="text-[#F59E0B]">Intelligence</span>
+      </h2>
+      <p class="text-white/40 text-[10px] font-bold uppercase tracking-[0.3em] mt-1">High-value partner relationship management</p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 w-full md:w-auto">
+      <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
+        <p class="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Total Partners</p>
+        <p class="text-sm font-black text-white">{{ clients|length }}</p>
+      </div>
+      <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
+        <p class="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Active Value</p>
+        <p class="text-sm font-black text-[#F59E0B]">{{ total_value }}</p>
+      </div>
+      <div class="hidden sm:block px-4 py-2 bg-yellow-400/10 border border-yellow-400/20 rounded-xl">
+        <p class="text-[7px] font-black text-yellow-400 uppercase tracking-widest mb-0.5">Status</p>
+        <div class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+          <span class="text-[8px] font-black text-white uppercase">Operational</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <form method="get" action="/clients" class="flex flex-col md:flex-row gap-4 mb-6">
+    <input type="hidden" name="country" value="{{ selected_country }}" />
+    <input type="hidden" name="sort" value="{{ sort }}" />
+    <input type="hidden" name="favs" value="{{ '1' if favs else '0' }}" />
+
+    <div class="flex-1 relative group">
+      <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500">search</span>
+      <input
+        name="q"
+        value="{{ q }}"
+        class="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-4 text-xs font-bold text-white placeholder:text-neutral-600 focus:bg-white/10 focus:border-[#F59E0B]/50 outline-none transition-all"
+        placeholder="Search by company, name, email, or country..."
+        type="text"
+      />
+    </div>
+
+    <div class="grid grid-cols-3 md:flex md:flex-row gap-2">
+      <a
+        href="/clients?q={{ q | urlencode }}&country={{ selected_country | urlencode }}&sort={{ sort }}&favs={{ '0' if favs else '1' }}"
+        class="px-4 py-3 rounded-2xl border transition-all flex items-center justify-center gap-2 {{ 'bg-yellow-400/20 border-yellow-400 text-yellow-400' if favs else 'bg-white/5 border-white/10 text-white/60 hover:text-white' }}"
+      >
+        <span class="material-symbols-outlined text-sm" {% if favs %}style="font-variation-settings: 'FILL' 1;"{% endif %}>star</span>
+        <span class="text-[10px] font-black uppercase tracking-widest hidden md:inline">Favs</span>
+      </a>
+      <button
+        type="button"
+        onclick="toggleModal('client-filter-modal', true)"
+        class="px-4 py-3 rounded-2xl border transition-all flex items-center justify-center gap-2 {{ 'bg-[#F59E0B] border-[#F59E0B] text-black font-black' if (selected_country != 'All' or sort != 'none') else 'bg-white/5 border-white/10 text-white/60 hover:text-white' }}"
+      >
+        <span class="material-symbols-outlined text-sm">tune</span>
+        <span class="text-[10px] font-black uppercase tracking-widest">Filters</span>
+      </button>
+      <a
+        href="/api/clients/export"
+        class="px-4 py-3 rounded-2xl border border-white/10 bg-white/5 text-white/60 hover:text-white transition-all flex items-center justify-center gap-2"
+      >
+        <span class="material-symbols-outlined text-sm">download</span>
+        <span class="text-[10px] font-black uppercase tracking-widest">Export</span>
+      </a>
+      <a href="/clients/new" class="col-span-3 md:col-span-1 electric-gradient text-black px-5 py-3 rounded-2xl font-black text-[10px] flex items-center justify-center gap-2 uppercase tracking-widest whitespace-nowrap">
+        <span class="material-symbols-outlined text-sm">person_add</span>
+        ADD CLIENT
+      </a>
+    </div>
+  </form>
+
+  <!-- Partner Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
+    {% for client in clients %}
+    <div class="group relative bg-white/[0.02] border border-white/5 rounded-[2rem] p-6 hover:bg-white/[0.05] hover:border-[#F59E0B]/30 transition-all duration-300 overflow-hidden shadow-2xl">
+      <div class="flex justify-between items-start mb-6">
+        <a href="/clients/{{ client.id }}" class="flex gap-4 items-center min-w-0 flex-1">
+          <div class="w-14 h-14 rounded-full overflow-hidden ring-1 ring-white/10 shrink-0 bg-[#14161b] flex items-center justify-center font-black text-[#F59E0B]">
+            {{ (client.display_name or 'C')[:2].upper() }}
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-headline font-black text-white text-lg leading-tight group-hover:text-[#F59E0B] transition-colors truncate">{{ client.display_name }}</h3>
+            <div class="flex items-center gap-2 mt-1 flex-wrap">
+              <span class="text-[9px] text-white/40 font-bold uppercase tracking-widest truncate">{{ client.contact_label }}</span>
+              <div class="flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">
+                <span class="text-[10px]">{{ client.flag }}</span>
+                <span class="text-[8px] font-black text-neutral-400 uppercase tracking-widest">{{ client.location_code }}</span>
+              </div>
+            </div>
+          </div>
+        </a>
+        <div class="flex items-center gap-2 shrink-0">
+          {% set is_fav = (client.id|string) in favorites %}
+          <button
+            type="button"
+            onclick="toggleClientFav('{{ client.id }}', this)"
+            data-fav="{{ '1' if is_fav else '0' }}"
+            class="w-8 h-8 rounded-full flex items-center justify-center transition {{ 'bg-yellow-400/20 text-yellow-400' if is_fav else 'bg-white/5 text-white/30 hover:text-yellow-400' }}"
+          >
+            <span class="material-symbols-outlined text-sm" {% if is_fav %}style="font-variation-settings: 'FILL' 1;"{% endif %}>star</span>
+          </button>
+          <a href="/clients/{{ client.id }}" class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/30 hover:text-[#F59E0B] hover:bg-[#F59E0B]/10 transition">
+            <span class="material-symbols-outlined text-sm">arrow_outward</span>
+          </a>
+        </div>
+      </div>
+
+      <a href="/clients/{{ client.id }}" class="block">
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <div class="bg-white/5 rounded-2xl p-4 border border-white/5">
+            <p class="text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Total Revenue</p>
+            <p class="font-headline font-black text-white text-xl tracking-tight leading-none">{{ client.earnings_formatted }}</p>
+          </div>
+          <div class="bg-white/5 rounded-2xl p-4 border border-white/5">
+            <p class="text-[8px] font-black text-neutral-500 uppercase tracking-widest mb-1">Task</p>
+            <div class="flex items-center gap-3">
+              <div>
+                <p class="text-xs font-black text-white leading-none">{{ client.done_count }}</p>
+                <p class="text-[6px] font-bold text-neutral-500 uppercase">Done</p>
+              </div>
+              <div class="w-px h-6 bg-white/10"></div>
+              <div>
+                <p class="text-xs font-black text-[#F59E0B] leading-none">{{ client.live_count }}</p>
+                <p class="text-[6px] font-bold text-neutral-500 uppercase">Live</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-4 border-t border-white/5">
+          <div class="flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full {{ 'bg-green-400' if client.live_count > 0 else 'bg-neutral-600' }}"></div>
+            <span class="text-[10px] font-black text-neutral-500 uppercase tracking-widest">{{ 'Active Workflow' if client.live_count > 0 else 'Dormant' }}</span>
+          </div>
+          <span class="text-[10px] font-mono text-neutral-500">
+            {{ 'Address Saved' if client.address else 'No Address' }}
+          </span>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+</main>
+
+<!-- Filter Modal -->
+<div id="client-filter-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center p-6">
+  <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" onclick="toggleModal('client-filter-modal', false)"></div>
+  <form method="get" action="/clients" class="relative w-full max-w-sm bg-surface-container border border-white/10 rounded-2xl p-6 space-y-5 shadow-2xl">
+    <input type="hidden" name="q" value="{{ q }}" />
+    <input type="hidden" name="favs" value="{{ '1' if favs else '0' }}" />
+    <div class="flex justify-between items-center">
+      <h3 class="font-headline font-black text-lg text-white">Filter Partners</h3>
+      <button type="button" onclick="toggleModal('client-filter-modal', false)" class="text-neutral-400 hover:text-white">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div>
+      <label class="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">Country</label>
+      <select name="country" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+        {% for c in countries %}
+        <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">Sort By</label>
+      <select name="sort" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+        <option value="none" {% if sort == 'none' %}selected{% endif %}>Default</option>
+        <option value="revenue_desc" {% if sort == 'revenue_desc' %}selected{% endif %}>Highest Revenue</option>
+        <option value="revenue_asc" {% if sort == 'revenue_asc' %}selected{% endif %}>Lowest Revenue</option>
+        <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name (A–Z)</option>
+      </select>
+    </div>
+
+    <button type="submit" class="w-full py-3.5 rounded-xl electric-gradient text-black font-black uppercase tracking-widest text-[11px]">
+      Apply Filters
+    </button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let favSet = new Set({{ favorites | tojson }});
+async function toggleClientFav(clientId, btn) {
+  const idStr = String(clientId);
+  if (favSet.has(idStr)) favSet.delete(idStr);
+  else favSet.add(idStr);
+  const arr = Array.from(favSet);
+  const icon = btn.querySelector(".material-symbols-outlined");
+  const isFav = favSet.has(idStr);
+  btn.className = `w-8 h-8 rounded-full flex items-center justify-center transition ${isFav ? "bg-yellow-400/20 text-yellow-400" : "bg-white/5 text-white/30 hover:text-yellow-400"}`;
+  if (icon) icon.style.fontVariationSettings = isFav ? "'FILL' 1" : "";
+  await fetch("/api/clients/favorites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ favorites: arr })
+  });
+}
+</script>
+{% endblock %}

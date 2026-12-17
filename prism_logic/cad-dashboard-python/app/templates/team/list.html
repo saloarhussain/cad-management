@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Team Intelligence | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pb-32 px-4 sm:px-8 xl:px-12 w-full pt-20">
+  <!-- Header Section -->
+  <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-6">
+    <div>
+      <h2 class="font-headline text-2xl font-black tracking-tight text-white uppercase italic">
+        Team <span class="text-[#F59E0B]">Intelligence</span>
+      </h2>
+      <p class="text-white/40 text-[10px] font-bold uppercase tracking-[0.3em] mt-1">
+        CAD Designer Roster, Onboarding &amp; Payout Matrix
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 w-full md:w-auto">
+      <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
+        <p class="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Active Talent</p>
+        <p class="text-sm font-black text-white">{{ active_talent }}</p>
+      </div>
+      <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
+        <p class="text-[7px] font-black text-neutral-500 uppercase tracking-widest mb-0.5">Avg Performance</p>
+        <p class="text-sm font-black text-[#F59E0B]">{{ avg_performance }}%</p>
+      </div>
+      <div class="hidden sm:block px-4 py-2 bg-yellow-400/10 border border-yellow-400/20 rounded-xl">
+        <p class="text-[7px] font-black text-yellow-400 uppercase tracking-widest mb-0.5">Deployment</p>
+        <div class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+          <span class="text-[8px] font-black text-white uppercase">Operational</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Action Bar -->
+  <form method="get" action="/team" class="flex flex-col md:flex-row gap-4 mb-8">
+    <input type="hidden" name="country" value="{{ selected_country }}" />
+    <input type="hidden" name="skill" value="{{ selected_skill }}" />
+    <input type="hidden" name="employment" value="{{ selected_employment }}" />
+    <input type="hidden" name="sort" value="{{ sort }}" />
+
+    <div class="flex-1 relative group">
+      <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500">search</span>
+      <input
+        name="q"
+        value="{{ q }}"
+        class="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-4 text-xs font-bold text-white placeholder:text-neutral-600 focus:bg-white/10 focus:border-[#F59E0B]/50 outline-none transition-all"
+        placeholder="Search by designer name, specialty, skill, or email..."
+        type="text"
+      />
+    </div>
+
+    <div class="grid grid-cols-2 md:flex md:flex-row gap-2">
+      <button
+        type="button"
+        onclick="toggleModal('team-filter-modal', true)"
+        class="px-4 py-3 rounded-2xl border transition-all flex items-center justify-center gap-2 {{ 'bg-[#F59E0B] border-[#F59E0B] text-black font-black' if (selected_country != 'All' or selected_skill != 'All' or selected_employment != 'All' or sort != 'none') else 'bg-white/5 border-white/10 text-white/60 hover:text-white' }}"
+      >
+        <span class="material-symbols-outlined text-sm">tune</span>
+        <span class="text-[10px] font-black uppercase tracking-widest">Filters</span>
+      </button>
+      <a
+        href="/api/team/export"
+        class="px-4 py-3 rounded-2xl border border-white/10 bg-white/5 text-white/60 hover:text-white transition-all flex items-center justify-center gap-2"
+      >
+        <span class="material-symbols-outlined text-sm">download</span>
+        <span class="text-[10px] font-black uppercase tracking-widest">Export</span>
+      </a>
+      <a href="/team/new" class="col-span-2 md:col-span-1 electric-gradient text-black px-5 py-3 rounded-2xl font-black text-[10px] flex items-center justify-center gap-2 uppercase tracking-widest whitespace-nowrap">
+        <span class="material-symbols-outlined text-sm">person_add</span>
+        ADD DESIGNER
+      </a>
+    </div>
+  </form>
+
+  <!-- Strategic Team Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
+    {% for d in designers %}
+    <div class="group relative bg-white/[0.02] border border-white/5 rounded-[2rem] p-5 hover:bg-white/[0.05] hover:border-[#F59E0B]/30 transition-all duration-300 overflow-hidden shadow-2xl">
+      <div class="flex justify-between items-start mb-4">
+        <a href="/team/{{ d.id_str }}" class="flex gap-3 sm:gap-4 items-center min-w-0 flex-1">
+          <div class="w-14 h-14 shrink-0 rounded-full overflow-hidden ring-1 ring-white/10 group-hover:ring-[#F59E0B]/50 transition-all bg-[#14161b] flex items-center justify-center font-black text-[#F59E0B] text-lg">
+            {{ d.name[:2].upper() }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-headline font-black text-white text-base leading-tight group-hover:text-[#F59E0B] transition-colors truncate">{{ d.name }}</h3>
+              <div class="flex shrink-0 items-center gap-1 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">
+                <span class="text-[10px] leading-none">{{ d.flag }}</span>
+                <span class="text-[8px] font-black text-neutral-500 uppercase tracking-widest">{{ d.location }}</span>
+              </div>
+            </div>
+            <p class="text-[#F59E0B]/70 text-[9px] font-black uppercase tracking-[0.15em] mt-1 truncate">{{ d.role }}</p>
+            <div class="flex items-center gap-2 mt-1">
+              <p class="text-white/30 text-[8px] font-bold uppercase tracking-widest shrink-0">{{ d.experience }}</p>
+              <span class="w-1 h-1 bg-white/10 rounded-full shrink-0"></span>
+              <span class="text-[8px] font-black uppercase tracking-widest truncate {{ 'text-white/50' if d.employmentType == 'In-House' else 'text-[#F59E0B]' }}">
+                {{ d.employmentType }}
+              </span>
+            </div>
+          </div>
+        </a>
+        <a href="/team/{{ d.id_str }}" class="w-8 h-8 shrink-0 rounded-full bg-white/5 flex items-center justify-center text-white/30 group-hover:text-[#F59E0B] group-hover:bg-[#F59E0B]/10 transition-all ml-2">
+          <span class="material-symbols-outlined text-sm">badge</span>
+        </a>
+      </div>
+
+      <!-- Performance Indicator -->
+      <div class="mb-4">
+        <div class="flex justify-between items-end mb-2">
+          <p class="text-[8px] font-black text-neutral-500 uppercase tracking-widest">Performance Protocol</p>
+          <p class="text-xs font-black font-mono text-[#F59E0B]">{{ d.performance }}%</p>
+        </div>
+        <div class="h-2 w-full bg-white/5 rounded-full overflow-hidden border border-white/5 p-0.5">
+          <div class="h-full bg-gradient-to-r from-orange-600 to-[#F59E0B] rounded-full" style="width: {{ d.performance }}%"></div>
+        </div>
+      </div>
+
+      <!-- Specialization Tags -->
+      <div class="flex flex-wrap gap-1.5 mb-4 min-h-[24px]">
+        {% for tag in d.tags %}
+        <span class="px-2.5 py-1 bg-white/5 rounded-lg text-[8px] font-black text-white/50 uppercase tracking-widest border border-white/5">{{ tag }}</span>
+        {% endfor %}
+        {% if d.is_virtual %}
+        <span class="px-2.5 py-1 bg-amber-500/10 rounded-lg text-[8px] font-black text-amber-400 uppercase tracking-widest border border-amber-500/20">From Projects</span>
+        {% endif %}
+      </div>
+
+      <div class="flex items-center justify-between pt-4 border-t border-white/5">
+        <div class="flex items-center gap-3">
+          {% if d.mobile %}
+          <a href="https://wa.me/{{ d.mobile | replace(' ', '') | replace('-', '') | replace('(', '') | replace(')', '') }}" target="_blank" rel="noopener noreferrer" class="text-[#25D366] hover:scale-110 transition-transform text-xs font-bold" title="WhatsApp">WA</a>
+          {% endif %}
+          {% if d.email %}
+          <a href="mailto:{{ d.email }}" class="text-white/60 hover:text-white flex items-center" title="Email">
+            <span class="material-symbols-outlined text-[16px]">mail</span>
+          </a>
+          {% endif %}
+          <span class="text-[9px] font-mono text-white/40">{{ d.project_count }} proj</span>
+        </div>
+        <a href="/team/{{ d.id_str }}" class="text-[#F59E0B] text-[9px] font-black uppercase tracking-widest flex items-center gap-1 hover:underline">
+          Dossier
+          <span class="material-symbols-outlined text-[12px]">open_in_new</span>
+        </a>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if designers|length == 0 %}
+    <div class="col-span-full py-24 text-center">
+      <div class="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 opacity-30">
+        <span class="material-symbols-outlined text-3xl">person_search</span>
+      </div>
+      <p class="text-white/40 font-bold uppercase tracking-[0.25em] text-xs italic">No matching talent found</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Filter Modal -->
+<div id="team-filter-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+  <div class="w-full max-w-md bg-[#1b1b1d] border border-white/10 rounded-3xl p-6 shadow-2xl">
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="text-sm font-black uppercase tracking-widest text-white">Filter Team Roster</h3>
+      <button type="button" onclick="toggleModal('team-filter-modal', false)" class="text-white/40 hover:text-white">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form method="get" action="/team" class="space-y-4">
+      <input type="hidden" name="q" value="{{ q }}" />
+      <div>
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Country</label>
+        <select name="country" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+          {% for c in countries %}
+          <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Skill</label>
+        <select name="skill" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+          {% for s in skills %}
+          <option value="{{ s }}" {% if s == selected_skill %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Employment Type</label>
+        <select name="employment" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+          <option value="All" {% if selected_employment == 'All' %}selected{% endif %}>All</option>
+          <option value="In-House" {% if selected_employment == 'In-House' %}selected{% endif %}>In-House</option>
+          <option value="Freelancer" {% if selected_employment == 'Freelancer' %}selected{% endif %}>Freelancer</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Sort By</label>
+        <select name="sort" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs text-white">
+          <option value="none" {% if sort == 'none' %}selected{% endif %}>Default Order</option>
+          <option value="performance_desc" {% if sort == 'performance_desc' %}selected{% endif %}>Performance (High to Low)</option>
+          <option value="role_asc" {% if sort == 'role_asc' %}selected{% endif %}>Role (A to Z)</option>
+        </select>
+      </div>
+      <div class="flex gap-3 pt-3">
+        <a href="/team" class="flex-1 py-3 rounded-xl bg-white/5 text-center text-[10px] font-black uppercase tracking-widest text-white/70 hover:text-white">Reset</a>
+        <button type="submit" class="flex-1 py-3 rounded-xl bg-[#F59E0B] text-black text-[10px] font-black uppercase tracking-widest">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+<aside id="cadonce-sidebar" class="hidden md:flex bg-surface-container-low flex-col border-r border-outline-variant/20 fixed left-0 top-0 h-screen w-64 z-[210] transition-all duration-300 ease-in-out">
+  <button
+    id="sidebar-toggle-btn"
+    type="button"
+    class="absolute -right-3 top-7 size-6 rounded-full bg-surface-container-high border border-outline-variant/30 flex items-center justify-center hover:bg-white/10 hover:text-[#F59E0B] text-white/70 transition-all cursor-pointer z-50 shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+    title="Toggle Sidebar"
+  >
+    <span class="material-symbols-outlined text-[16px] font-black">chevron_left</span>
+  </button>
+
+  <div class="flex flex-col gap-8 h-full p-6">
+    <!-- Brand Logo -->
+    <a href="/" class="flex items-center gap-3">
+      <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0">
+        <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
+      </div>
+      <div class="sidebar-brand-text flex flex-col">
+        <h1 class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </h1>
+        <p class="text-[#F59E0B] text-[9px] font-bold mt-0.5 drop-shadow-[0_0_100px_rgba(252,224,3,0.5)]">For Organizations</p>
+      </div>
+    </a>
+
+    <!-- Navigation Links -->
+    {% set nav_items = [
+      ('home', 'Home', 'home', '/'),
+      ('projects', 'Projects', 'precision_manufacturing', '/projects'),
+      ('explore', 'Explore', 'explore', '/explore'),
+      ('team', 'Team', 'groups', '/team'),
+      ('clients', 'Clients', 'badge', '/clients'),
+      ('inbox', 'Inbox', 'mail', '/inbox'),
+      ('transfer', 'Transfers', 'cloud_upload', '/transfer'),
+      ('gst-table-13', 'GST Table 13', 'account_balance', '/gst-table-13'),
+      ('settings', 'Settings', 'settings', '/settings'),
+      ('render', 'Render', 'photo_camera', '/render'),
+      ('portfolio', 'Portfolio', 'folder_special', '/portfolio')
+    ] %}
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto no-scrollbar w-full">
+      {% for key, label, icon, href in nav_items %}
+      {% set is_active = (active_nav == key) %}
+      <a
+        href="{{ href }}"
+        class="flex items-center gap-3 px-4 py-3 rounded-xl w-full transition-all duration-300 group relative overflow-hidden {{ 'bg-white/5 text-[#F59E0B]' if is_active else 'text-on-surface-variant hover:bg-white/[0.02] hover:text-white' }}"
+        title="{{ label }}"
+      >
+        {% if is_active %}
+        <div class="absolute left-0 top-0 bottom-0 w-1 electric-gradient shadow-[0_0_10px_rgba(252,224,3,0.5)]"></div>
+        {% endif %}
+        <span class="material-symbols-outlined transition-transform duration-300 group-hover:scale-110" {% if is_active %}style="font-variation-settings: 'FILL' 1;"{% endif %}>
+          {{ icon }}
+        </span>
+        <span class="sidebar-label font-bold text-sm tracking-tight {{ 'opacity-100' if is_active else 'opacity-70 group-hover:opacity-100' }}">
+          {{ label }}
+        </span>
+        {% if is_active %}
+        <div class="sidebar-active-dot ml-auto w-1 h-1 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(252,224,3,0.8)]"></div>
+        {% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+
+    <div class="pt-4 border-t border-outline-variant/10 flex flex-col gap-3 w-full">
+      <a
+        href="/projects/new"
+        class="electric-gradient text-black font-black rounded-xl flex items-center justify-center py-3 px-4 gap-2 w-full shadow-[0_4px_20px_rgba(252,224,3,0.2)] active:scale-95 transition-all"
+      >
+        <span class="material-symbols-outlined text-xl">add</span>
+        <span class="sidebar-cta-text text-xs uppercase tracking-widest">New Project</span>
+      </a>
+    </div>
+  </div>
+</aside>
