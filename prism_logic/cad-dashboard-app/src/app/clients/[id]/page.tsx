@@ -74,6 +74,7 @@ export default function ClientDossierPage() {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [copiedPortal, setCopiedPortal] = useState(false);
   const [copiedIntakeBtn, setCopiedIntakeBtn] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'projects'>('profile');
@@ -183,30 +184,69 @@ export default function ClientDossierPage() {
     }
   };
 
-  const handleSave = async () => {
-    setSaving(true);
-    const { updateClient } = await import('@/app/actions');
-    const result = await updateClient(params.id as string, formData);
-    if (result.success) {
-      setIsEditing(false);
-      setClient({ ...client, ...formData });
+  useEffect(() => {
+    if (!isEditing) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isEditing]);
 
-      const db = await import('@/app/actions').then((mod) => mod.getDb());
-      const personName = formData.companyName || formData.name;
-      const clientProjects = (db.projects || []).filter(
-        (p: any) =>
-          p.client === formData.name ||
-          p.client === formData.companyName ||
-          p.client === personName
-      );
-      setProjects(clientProjects);
-    } else {
-      alert('Failed to save changes');
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      const { updateClient, getDb } = await import('@/app/actions');
+      const result = await updateClient(params.id as string, formData);
+      if (result.success) {
+        const persisted = result.client || { ...client, ...formData };
+        setIsEditing(false);
+        setClient(persisted);
+        setFormData({
+          name: persisted.name || '',
+          companyName: persisted.companyName || '',
+          email: persisted.email || '',
+          mobile: persisted.mobile || '',
+          country: persisted.country || '',
+          website: persisted.website || '',
+          platform: persisted.platform || '',
+          taxId: persisted.taxId || '',
+          address: persisted.address || '',
+          city: persisted.city || '',
+          state: persisted.state || '',
+          pincode: persisted.pincode || '',
+        });
+        setSaveMessage({ type: 'success', text: 'Client details saved to database.' });
+        setTimeout(() => setSaveMessage(null), 4000);
+
+        const db = await getDb();
+        const personName = persisted.companyName || persisted.name;
+        const clientProjects = (db.projects || []).filter(
+          (p: any) =>
+            p.client === persisted.name ||
+            p.client === persisted.companyName ||
+            p.client === personName
+        );
+        setProjects(clientProjects);
+      } else {
+        const errMsg = result.error || 'Failed to save changes. Please try again.';
+        setSaveMessage({ type: 'error', text: errMsg });
+        alert(errMsg);
+      }
+    } catch (err: any) {
+      const errMsg = err?.message || 'Unexpected error while saving client details.';
+      setSaveMessage({ type: 'error', text: errMsg });
+      alert(errMsg);
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   const handleCancelEdit = () => {
+    setSaveMessage(null);
     if (client) {
       setFormData({
         name: client.name || '',
@@ -520,13 +560,13 @@ export default function ClientDossierPage() {
   const fieldClass = `w-full rounded-xl pl-3.5 pr-9 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
     isEditing
       ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
-      : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+      : 'bg-[#101216]/70 border border-white/10 cursor-default'
   }`;
 
   const plainFieldClass = `w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
     isEditing
       ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
-      : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+      : 'bg-[#101216]/70 border border-white/10 cursor-default'
   }`;
 
   return (
@@ -692,27 +732,51 @@ export default function ClientDossierPage() {
 
               <div className="flex items-center gap-2 pb-3">
                 {activeTab === 'profile' && (
-                  <button
-                    type="button"
-                    onClick={() => (isEditing ? handleCancelEdit() : setIsEditing(true))}
-                    title="Edit client details"
-                    className="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-200 font-medium text-xs flex items-center gap-1.5 transition whitespace-nowrap"
-                  >
-                    <svg
-                      className="w-3.5 h-3.5 text-[#facc15]"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      viewBox="0 0 24 24"
+                  isEditing ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        disabled={saving}
+                        className="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-300 font-medium text-xs transition whitespace-nowrap disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="px-3.5 py-2 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] font-semibold text-xs transition shadow-sm whitespace-nowrap disabled:opacity-60"
+                      >
+                        {saving ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSaveMessage(null);
+                        setIsEditing(true);
+                      }}
+                      title="Edit client details"
+                      className="px-3 py-2 rounded-lg bg-[#15171c] hover:bg-[#1a1d24] border border-white/10 text-gray-200 font-medium text-xs flex items-center gap-1.5 transition whitespace-nowrap"
                     >
-                      <path
-                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <span>{isEditing ? 'Editing' : 'Edit'}</span>
-                  </button>
+                      <svg
+                        className="w-3.5 h-3.5 text-[#facc15]"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span>Edit</span>
+                    </button>
+                  )
                 )}
 
                 <button
@@ -779,6 +843,24 @@ export default function ClientDossierPage() {
               /* TAB 1: OVERVIEW */
               <div className="flex-1 flex flex-col">
                 <div className="p-4 sm:p-6 space-y-6">
+                  {saveMessage && (
+                    <div
+                      className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
+                        saveMessage.type === 'success'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                          : 'bg-red-500/10 border-red-500/30 text-red-400'
+                      }`}
+                    >
+                      <span>{saveMessage.text}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSaveMessage(null)}
+                        className="text-current/70 hover:text-current text-[11px]"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
                   {/* Section 1: Contact & Brand */}
                   <div className="space-y-4">
                     <div>
@@ -880,7 +962,7 @@ export default function ClientDossierPage() {
                             className={`w-full rounded-xl pl-3.5 pr-10 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition ${
                               isEditing
                                 ? 'bg-[#101216] border border-[#facc15]/40 focus:border-[#facc15]'
-                                : 'bg-[#101216]/70 border border-white/10 focus:border-[#facc15]/50'
+                                : 'bg-[#101216]/70 border border-white/10 cursor-default'
                             }`}
                           />
                           {normalizedWebsiteHref ? (
@@ -1054,7 +1136,7 @@ export default function ClientDossierPage() {
                             name="country"
                             defaultValue={formData.country}
                             required
-                            onChange={(val) => setFormData({ ...formData, country: val })}
+                            onChange={(val) => setFormData((prev) => ({ ...prev, country: val }))}
                           />
                         ) : (
                           <div className="relative">

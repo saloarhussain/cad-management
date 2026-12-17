@@ -186,7 +186,12 @@ export async function insertRecord(table: string, data: any, userId: string, cus
 export async function updateRecord(table: string, id: string, data: any, userId: string, customClient?: SupabaseClient) {
   if (!userId) throw new Error('Authentication required');
   const supabase = customClient || browserClient;
-  const { error } = await supabase.from(table).update(data).eq('id', id).eq('user_id', userId);
+  const { data: updatedRows, error } = await supabase
+    .from(table)
+    .update(data)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('id');
   if (error) {
     // Graceful fallback if database schema migration has not yet been run
     if (error.code === 'PGRST204' && table === 'projects') {
@@ -195,11 +200,22 @@ export async function updateRecord(table: string, id: string, data: any, userId:
       delete sanitized.source_ref;
       delete sanitized.cancelled_at;
       delete sanitized.cancellation_reason;
-      const retry = await supabase.from(table).update(sanitized).eq('id', id).eq('user_id', userId);
+      const retry = await supabase
+        .from(table)
+        .update(sanitized)
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('id');
       if (retry.error) throw new Error(`Update failed: ${retry.error.message}`);
+      if (!retry.data || retry.data.length === 0) {
+        throw new Error(`Update failed: no matching ${table} record found or permission denied.`);
+      }
       return;
     }
     throw new Error(`Update failed: ${error.message}`);
+  }
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error(`Update failed: no matching ${table} record found or permission denied.`);
   }
 }
 

@@ -1316,13 +1316,64 @@ export async function markAllNotificationsAsRead() {
 export async function updateClient(clientId: string, data: any) {
   try {
     const { user, supabase } = await getAuthenticatedUser();
-    await updateRecord('clients', clientId, {
-      ...data,
-      updatedAt: new Date().toISOString()
-    }, user.id, supabase);
+
+    const allowedFields = [
+      'name',
+      'companyName',
+      'email',
+      'mobile',
+      'country',
+      'website',
+      'platform',
+      'priority',
+      'taxId',
+      'address',
+      'city',
+      'state',
+      'pincode',
+    ] as const;
+
+    const payload: Record<string, any> = {
+      updatedAt: new Date().toISOString(),
+    };
+    for (const key of allowedFields) {
+      if (data && data[key] !== undefined) {
+        const val = data[key];
+        payload[key] =
+          key === 'email' && typeof val === 'string'
+            ? val.trim().toLowerCase()
+            : typeof val === 'string'
+            ? val.trim()
+            : val;
+      }
+    }
+
+    let dbClient = supabase;
+    try {
+      const { createAdminClient } = await import('@/lib/supabaseServer');
+      dbClient = await createAdminClient();
+    } catch {
+      // Fallback to authenticated SSR client if admin credentials are not configured
+    }
+
+    const { data: updatedClient, error } = await dbClient
+      .from('clients')
+      .update(payload)
+      .eq('id', clientId)
+      .eq('user_id', user.id)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    if (!updatedClient) {
+      throw new Error('Client record not found or permission denied. Changes were not saved.');
+    }
+
     revalidatePath('/clients');
     revalidatePath(`/clients/${clientId}`);
-    return { success: true };
+    return { success: true, client: updatedClient };
   } catch (err: any) {
     console.error('[updateClient] Error:', err.message);
     return { success: false, error: err.message || 'Failed to update client.' };
