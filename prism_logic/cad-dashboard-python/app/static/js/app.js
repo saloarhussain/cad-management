@@ -191,9 +191,22 @@
     }
   }
 
-  async function navigateSpa(targetHref, pushState) {
+  function applyInstantGroupActive(anchor) {
+    const group = anchor?.closest("[data-instant-group]");
+    if (!group) return;
+    const activeCls = (group.getAttribute("data-active-cls") || "").split(/\s+/).filter(Boolean);
+    const inactiveCls = (group.getAttribute("data-inactive-cls") || "").split(/\s+/).filter(Boolean);
+    group.querySelectorAll("a[data-instant-pill], a").forEach((pill) => {
+      const isTarget = pill === anchor;
+      activeCls.forEach((c) => pill.classList.toggle(c, isTarget));
+      inactiveCls.forEach((c) => pill.classList.toggle(c, !isTarget));
+    });
+  }
+
+  async function navigateSpa(targetHref, pushState, opts) {
     const urlObj = new URL(targetHref, window.location.origin);
     const fullUrl = urlObj.href;
+    const preserveScroll = Boolean(opts && opts.preserveScroll);
 
     applyActiveNavInstant(urlObj.pathname);
     toggleMobileDrawer(false);
@@ -259,7 +272,7 @@
       } finally {
         window.setInterval = nativeSetInterval;
       }
-      window.scrollTo(0, 0);
+      if (!preserveScroll) window.scrollTo(0, 0);
       window.finishCadonceProgress();
     } catch (err) {
       if (!thisAbort.signal.aborted) {
@@ -295,9 +308,9 @@
     navigateSpa(window.location.href, false);
   });
 
-  // Pre-warm fetch as soon as finger touches a nav tab
+  // Pre-warm fetch as soon as finger touches a nav tab or instant pill
   document.addEventListener("touchstart", (e) => {
-    const anchor = e.target.closest("#cadonce-bottom-nav a, #mobile-nav-drawer a, #cadonce-sidebar a");
+    const anchor = e.target.closest("#cadonce-bottom-nav a, #mobile-nav-drawer a, #cadonce-sidebar a, [data-instant-group] a");
     if (isTrackableLink(anchor)) {
       const urlObj = new URL(anchor.getAttribute("href"), window.location.origin);
       if (isSpaEligiblePath(urlObj.pathname)) {
@@ -310,10 +323,12 @@
     const anchor = e.target.closest("a");
     if (!anchor) return;
     if (isTrackableLink(anchor, e)) {
+      applyInstantGroupActive(anchor);
       const urlObj = new URL(anchor.getAttribute("href"), window.location.origin);
+      const preserveScroll = anchor.hasAttribute("data-preserve-scroll") || Boolean(anchor.closest("[data-preserve-scroll]"));
       if (isSpaEligiblePath(urlObj.pathname)) {
         e.preventDefault();
-        navigateSpa(urlObj.href, true);
+        navigateSpa(urlObj.href, true, { preserveScroll });
       } else {
         applyActiveNavInstant(urlObj.pathname);
         window.startCadonceProgress();

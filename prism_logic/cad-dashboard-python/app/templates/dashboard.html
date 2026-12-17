@@ -54,11 +54,16 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <div class="flex items-center bg-surface-container rounded-lg border border-white/5 p-0.5 text-[10px] font-bold">
+        <div class="flex items-center bg-surface-container rounded-lg border border-white/5 p-0.5 text-[10px] font-bold"
+             data-instant-group="currency"
+             data-preserve-scroll="1"
+             data-active-cls="bg-[#F59E0B] text-black"
+             data-inactive-cls="text-on-surface-variant hover:text-white">
           {% for sym in ['₹', '$', '€', '£'] %}
           <a
             href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&start_date={{ start_date_iso }}&end_date={{ end_date_iso }}&currency={{ sym | urlencode }}&earnings_view={{ earnings_view }}&earnings_year={{ earnings_year }}"
-            class="px-2 py-1 rounded {{ 'bg-[#F59E0B] text-black' if stats.currency == sym else 'text-on-surface-variant hover:text-white' }}"
+            data-instant-pill
+            class="px-2 py-1 rounded transition-colors {{ 'bg-[#F59E0B] text-black' if stats.currency == sym else 'text-on-surface-variant hover:text-white' }}"
           >{{ sym }}</a>
           {% endfor %}
         </div>
@@ -279,14 +284,20 @@
             <h3 class="font-headline font-bold text-lg tracking-tight text-white">Earnings Overview</h3>
             <span class="material-symbols-outlined text-[#F59E0B] text-[18px]">trending_up</span>
           </div>
-          <div class="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit">
+          <div class="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-white/5 w-fit"
+               data-instant-group="earnings"
+               data-preserve-scroll="1"
+               data-active-cls="bg-[#F59E0B] text-zinc-950"
+               data-inactive-cls="text-on-surface-variant hover:text-white">
             <a
               href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=MONTHLY&earnings_year={{ earnings_year }}"
-              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'MONTHLY' else 'text-on-surface-variant hover:text-white' }}"
+              data-instant-pill
+              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'MONTHLY' else 'text-on-surface-variant hover:text-white' }}"
             >MONTHLY</a>
             <a
               href="/?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&currency={{ stats.currency | urlencode }}&earnings_view=YEARLY&earnings_year={{ earnings_year }}"
-              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'YEARLY' else 'text-on-surface-variant hover:text-white' }}"
+              data-instant-pill
+              class="px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors {{ 'bg-[#F59E0B] text-zinc-950' if earnings_view == 'YEARLY' else 'text-on-surface-variant hover:text-white' }}"
             >YEARLY</a>
             {% if earnings_view == 'MONTHLY' %}
             <div class="h-3 w-px bg-white/10 mx-1"></div>
