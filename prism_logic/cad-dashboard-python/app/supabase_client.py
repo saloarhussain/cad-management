@@ -1,10 +1,29 @@
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import json
+import threading
+import time
 from typing import Any, Dict, List, Optional
 import requests
+from requests.adapters import HTTPAdapter
 from app.config import settings
 
 
 class SupabaseError(Exception):
     pass
+
+
+def _jwt_is_expired(token: str) -> bool:
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            return False
+        payload = parts[1] + "=" * (-len(parts[1]) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload).decode("utf-8"))
+        exp = claims.get("exp")
+        return bool(exp and time.time() >= float(exp) - 10)
+    except Exception:
+        return False
 
 
 class SupabaseClient:
@@ -14,6 +33,12 @@ class SupabaseClient:
         self.url = settings.SUPABASE_URL
         self.anon_key = settings.SUPABASE_ANON_KEY
         self.service_key = settings.SUPABASE_SERVICE_KEY
+        self._http = requests.Session()
+        adapter = HTTPAdapter(pool_connections=16, pool_maxsize=32)
+        self._http.mount("https://", adapter)
+        self._http.mount("http://", adapter)
+        self._user_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
+        self._cache_lock = threading.Lock()
 
     def _auth_headers(self, access_token: Optional[str] = None, use_admin: bool = False) -> Dict[str, str]:
         if use_admin:
@@ -33,7 +58,7 @@ class SupabaseClient:
     # --- Auth ---
 
     def sign_in_with_password(self, email: str, password: str) -> Dict[str, Any]:
-        resp = requests.post(
+        resp = self._http.post(
             f"{self.url}/auth/v1/token?grant_type=password",
             headers=self._auth_headers(),
             json={"email": email.strip().lower(), "password": password},
@@ -46,7 +71,7 @@ class SupabaseClient:
         return data
 
     def refresh_session(self, refresh_token: str) -> Dict[str, Any]:
-        resp = requests.post(
+        resp = self._http.post(
             f"{self.url}/auth/v1/token?grant_type=refresh_token",
             headers=self._auth_headers(),
             json={"refresh_token": refresh_token},
@@ -58,16 +83,26 @@ class SupabaseClient:
         return data
 
     def get_user(self, access_token: str) -> Optional[Dict[str, Any]]:
-        if not access_token:
+        if not access_token or _jwt_is_expired(access_token):
             return None
-        resp = requests.get(
+        now = time.time()
+        with self._cache_lock:
+            cached = self._user_cache.get(access_token)
+            if cached and cached[0] > now:
+                return cached[1]
+        resp = self._http.get(
             f"{self.url}/auth/v1/user",
             headers=self._auth_headers(access_token=access_token),
             timeout=10,
         )
         if not resp.ok:
             return None
-        return resp.json()
+        user_data = resp.json()
+        with self._cache_lock:
+            if len(self._user_cache) > 256:
+                self._user_cache.clear()
+            self._user_cache[access_token] = (now + 30.0, user_data)
+        return user_data
 
     def reset_password_for_email(self, email: str, redirect_to: str) -> None:
         resp = requests.post(
@@ -160,7 +195,7 @@ class SupabaseClient:
         if limit is not None:
             params["limit"] = str(limit)
 
-        resp = requests.get(
+        resp = self._http.get(
             f"{self.url}/rest/v1/{table}",
             headers=self._auth_headers(access_token=access_token, use_admin=use_admin),
             params=params,
@@ -180,7 +215,7 @@ class SupabaseClient:
     ) -> Dict[str, Any]:
         headers = self._auth_headers(access_token=access_token, use_admin=use_admin)
         headers["Prefer"] = "return=representation"
-        resp = requests.post(
+        resp = self._http.post(
             f"{self.url}/rest/v1/{table}",
             headers=headers,
             json=payload,
@@ -202,7 +237,7 @@ class SupabaseClient:
     ) -> List[Dict[str, Any]]:
         headers = self._auth_headers(access_token=access_token, use_admin=use_admin)
         headers["Prefer"] = "return=representation"
-        resp = requests.patch(
+        resp = self._http.patch(
             f"{self.url}/rest/v1/{table}",
             headers=headers,
             params=filters,
@@ -221,7 +256,7 @@ class SupabaseClient:
         use_admin: bool = True,
         access_token: Optional[str] = None,
     ) -> None:
-        resp = requests.delete(
+        resp = self._http.delete(
             f"{self.url}/rest/v1/{table}",
             headers=self._auth_headers(access_token=access_token, use_admin=use_admin),
             params=filters,
@@ -241,7 +276,7 @@ class SupabaseClient:
     ) -> Dict[str, Any]:
         headers = self._auth_headers(access_token=access_token, use_admin=use_admin)
         headers["Prefer"] = "resolution=merge-duplicates,return=representation"
-        resp = requests.post(
+        resp = self._http.post(
             f"{self.url}/rest/v1/{table}",
             headers=headers,
             params={"on_conflict": on_conflict},
@@ -308,23 +343,39 @@ class SupabaseClient:
     def read_db(self, user_id: str) -> Dict[str, Any]:
         if not user_id:
             return {"projects": [], "clients": [], "designers": [], "settings": {}, "products": [], "notifications": []}
-        projects = self.select("projects", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
-        designers = self.select("designers", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
-        clients = self.select("clients", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
-        settings_rows = self.select("settings", filters={"user_id": f"eq.{user_id}"}, limit=1)
-        try:
-            products = self.select("products", filters={"user_id": f"eq.{user_id}"}, order="created_at.desc")
-        except SupabaseError:
-            products = []
-        try:
-            notifications = self.select(
-                "notifications",
-                filters={"user_id": f"eq.{user_id}"},
-                order="created_at.desc",
-                limit=30,
-            )
-        except SupabaseError:
-            notifications = []
+
+        def _safe_products() -> List[Dict[str, Any]]:
+            try:
+                return self.select("products", filters={"user_id": f"eq.{user_id}"}, order="created_at.desc")
+            except SupabaseError:
+                return []
+
+        def _safe_notifications() -> List[Dict[str, Any]]:
+            try:
+                return self.select(
+                    "notifications",
+                    filters={"user_id": f"eq.{user_id}"},
+                    order="created_at.desc",
+                    limit=30,
+                )
+            except SupabaseError:
+                return []
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            f_projects = pool.submit(self.select, "projects", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
+            f_designers = pool.submit(self.select, "designers", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
+            f_clients = pool.submit(self.select, "clients", filters={"user_id": f"eq.{user_id}"}, order="createdAt.desc")
+            f_settings = pool.submit(self.select, "settings", filters={"user_id": f"eq.{user_id}"}, limit=1)
+            f_products = pool.submit(_safe_products)
+            f_notifs = pool.submit(_safe_notifications)
+
+            projects = f_projects.result()
+            designers = f_designers.result()
+            clients = f_clients.result()
+            settings_rows = f_settings.result()
+            products = f_products.result()
+            notifications = f_notifs.result()
+
         return {
             "projects": projects,
             "designers": designers,
