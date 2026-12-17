@@ -53,7 +53,7 @@
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center justify-between gap-2 w-full sm:w-auto">
         <div class="flex items-center bg-surface-container rounded-lg border border-white/5 p-0.5 text-[10px] font-bold"
              data-instant-group="currency"
              data-preserve-scroll="1"
@@ -68,23 +68,25 @@
           {% endfor %}
         </div>
 
-        <button
-          type="button"
-          onclick="toggleModal('date-filter-modal', true)"
-          class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-on-surface transition-colors text-[10px] font-bold tracking-wider"
-        >
-          <span class="material-symbols-outlined text-[16px]">calendar_month</span>
-          <span class="uppercase">{{ 'DAILY' if filter_mode == 'day' else 'MONTHLY' if filter_mode == 'month' else 'YEARLY' if filter_mode == 'year' else 'CUSTOM' }}</span>
-          <span class="material-symbols-outlined text-[14px]">expand_more</span>
-        </button>
+        <div class="ml-auto flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onclick="toggleModal('date-filter-modal', true)"
+            class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-on-surface transition-colors text-[10px] font-bold tracking-wider"
+          >
+            <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+            <span class="uppercase">{{ 'DAILY' if filter_mode == 'day' else 'MONTHLY' if filter_mode == 'month' else 'YEARLY' if filter_mode == 'year' else 'CUSTOM' }}</span>
+            <span class="material-symbols-outlined text-[14px]">expand_more</span>
+          </button>
 
-        <a
-          href="/api/dashboard/export?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&start_date={{ start_date_iso }}&end_date={{ end_date_iso }}"
-          class="w-8 h-8 flex items-center justify-center bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-[#F59E0B] transition-colors"
-          title="Export to CSV"
-        >
-          <span class="material-symbols-outlined text-[18px]">download</span>
-        </a>
+          <a
+            href="/api/dashboard/export?filter_mode={{ filter_mode }}&selected_date={{ selected_date_iso }}&start_date={{ start_date_iso }}&end_date={{ end_date_iso }}"
+            class="w-8 h-8 flex items-center justify-center bg-surface-container rounded-lg border border-white/5 text-on-surface-variant hover:text-[#F59E0B] transition-colors"
+            title="Export to CSV"
+          >
+            <span class="material-symbols-outlined text-[18px]">download</span>
+          </a>
+        </div>
       </div>
     </div>
   </section>
