@@ -39,12 +39,12 @@
   ] %}
 {% endif %}
 
-<nav class="fixed bottom-0 w-full z-[200] flex justify-around items-center px-2 bg-[#1f1f21]/95 backdrop-blur-3xl border-t border-white/5 py-2.5 md:hidden">
+<nav id="cadonce-bottom-nav" class="fixed bottom-0 w-full z-[200] flex justify-around items-center px-2 bg-[#1f1f21]/95 backdrop-blur-3xl border-t border-white/5 py-2.5 md:hidden">
   {% for key, label, icon, href in bottom_items %}
   {% set is_active = (active_nav == key) %}
-  <a href="{{ href }}" class="flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 transition-all active:scale-95 relative {{ 'text-[#F59E0B]' if is_active else 'text-neutral-500' }}">
+  <a href="{{ href }}" data-nav-key="{{ key }}" class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 transition-all active:scale-95 relative {{ 'text-[#F59E0B]' if is_active else 'text-neutral-500' }}">
     <span class="material-symbols-outlined" {% if is_active %}style="font-variation-settings: 'FILL' 1;"{% endif %}>{{ icon }}</span>
-    <span class="text-[9px] uppercase tracking-tighter {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
+    <span class="bottom-nav-label text-[9px] uppercase tracking-tighter {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
   </a>
   {% endfor %}
   <button type="button" onclick="toggleMobileDrawer(true)" class="flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 transition-all active:scale-95 relative text-neutral-500">
@@ -67,8 +67,8 @@
     <nav class="flex flex-col gap-1">
       {% for key, label, icon, href in drawer_items %}
       {% set is_active = (active_nav == key) %}
-      <a href="{{ href }}" onclick="toggleMobileDrawer(false)"
-        class="flex items-center gap-4 p-3 rounded-xl transition-all duration-300 relative {{ 'bg-[#F59E0B]/10 text-[#F59E0B]' if is_active else 'text-on-surface-variant hover:bg-white/5 hover:text-white' }}">
+      <a href="{{ href }}" data-nav-key="{{ key }}" onclick="toggleMobileDrawer(false)"
+        class="drawer-nav-item flex items-center gap-4 p-3 rounded-xl transition-all duration-300 relative {{ 'bg-[#F59E0B]/10 text-[#F59E0B]' if is_active else 'text-on-surface-variant hover:bg-white/5 hover:text-white' }}">
         <span class="material-symbols-outlined text-[20px]">{{ icon }}</span>
         <span class="text-xs font-black uppercase tracking-wider">{{ label }}</span>
       </a>

@@ -58,21 +58,18 @@
       {% set is_active = (active_nav == key) %}
       <a
         href="{{ href }}"
+        data-nav-key="{{ key }}"
         class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-xl w-full transition-all duration-300 group relative overflow-hidden {{ 'bg-white/5 text-[#F59E0B]' if is_active else 'text-on-surface-variant hover:bg-white/[0.02] hover:text-white' }}"
         title="{{ label }}"
       >
-        {% if is_active %}
-        <div class="absolute left-0 top-0 bottom-0 w-1 electric-gradient shadow-[0_0_10px_rgba(252,224,3,0.5)]"></div>
-        {% endif %}
+        <div class="sidebar-active-bar absolute left-0 top-0 bottom-0 w-1 electric-gradient shadow-[0_0_10px_rgba(252,224,3,0.5)] {{ '' if is_active else 'hidden' }}"></div>
         <span class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110" {% if is_active %}style="font-variation-settings: 'FILL' 1;"{% endif %}>
           {{ icon }}
         </span>
         <span class="sidebar-label font-bold text-sm tracking-tight {{ 'opacity-100' if is_active else 'opacity-70 group-hover:opacity-100' }}">
           {{ label }}
         </span>
-        {% if is_active %}
-        <div class="sidebar-active-dot ml-auto w-1 h-1 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(252,224,3,0.8)]"></div>
-        {% endif %}
+        <div class="sidebar-active-dot ml-auto w-1 h-1 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(252,224,3,0.8)] {{ '' if is_active else 'hidden' }}"></div>
       </a>
       {% endfor %}
     </nav>

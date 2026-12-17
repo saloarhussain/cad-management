@@ -3,6 +3,7 @@
 {% set _display_org = (_meta.get('fullName') or _meta.get('full_name') or 'Active Designer') if _is_designer else (org.organizationName or 'Organization') %}
 <header id="cadonce-topbar" class="fixed top-0 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[200] flex justify-between items-center px-6 h-16 {{ 'bg-[#0c0a04]/95' if _is_designer else 'bg-[#0c0a04]/80' }} border-b border-white/5 backdrop-blur-xl shadow-[0_4px_20px_rgba(252,224,3,0.05)] transition-all duration-300">
   <div class="flex items-center gap-1.5 sm:gap-3">
+    <div id="cadonce-topbar-left-state" class="flex items-center gap-1.5 sm:gap-3">
     {% if active_nav != 'home' %}
     <button
       type="button"
@@ -31,6 +32,7 @@
           </span>
         </div>
       </a>
+    </div>
     </div>
 
     <form action="/clients" method="get" class="hidden md:flex items-center gap-4">
