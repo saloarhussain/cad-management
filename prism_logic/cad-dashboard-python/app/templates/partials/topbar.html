@@ -148,7 +148,32 @@
       </div>
     </div>
   </div>
+  <div id="cadonce-progress-bar" class="cadonce-progress-topbar" aria-hidden="true"></div>
 </header>
+<script>
+(function () {
+  var bar = document.getElementById("cadonce-progress-bar");
+  if (!bar) return;
+  var startW = 28;
+  try {
+    var raw = sessionStorage.getItem("cadonce_nav_progress");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.t && (Date.now() - parsed.t) < 15000 && parsed.w > 10) {
+        startW = Math.min(88, Number(parsed.w) || 28);
+      }
+    }
+  } catch (e) {}
+  if (document.readyState !== "complete") {
+    bar.style.transition = "none";
+    bar.style.opacity = "1";
+    bar.style.width = startW + "%";
+    bar.offsetWidth;
+    bar.style.transition = "";
+    window.__cadonceBarInitialW = startW;
+  }
+})();
+</script>
 <script>
 document.addEventListener("click", () => {
   document.getElementById("notif-dropdown")?.classList.add("hidden");

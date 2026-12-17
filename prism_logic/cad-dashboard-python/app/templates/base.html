@@ -31,6 +31,8 @@
     {% include "partials/sidebar.html" %}
     {% include "partials/topbar.html" %}
     {% include "partials/bottom_nav.html" %}
+  {% else %}
+    <div id="cadonce-progress-bar" class="cadonce-progress-fixed" aria-hidden="true"></div>
   {% endif %}
 
   <main id="{% if show_chrome is not defined or show_chrome %}cadonce-main{% else %}cadonce-auth-main{% endif %}" class="min-h-screen transition-all duration-300 ease-in-out bg-background">

@@ -25,6 +25,30 @@ html, body {
   min-height: 100%;
 }
 
+#cadonce-progress-bar {
+  height: 3px;
+  width: 0%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #F59E0B 0%, #ffe30c 55%, #00f2ff 100%);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.85), 0 0 18px rgba(0, 242, 255, 0.45);
+  transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+}
+
+.cadonce-progress-topbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 250;
+}
+
+.cadonce-progress-fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+}
+
 .font-headline {
   font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
 }
