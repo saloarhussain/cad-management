@@ -323,8 +323,8 @@ def render_invoice_html(
     @page {{ size: A4 portrait; margin: 0; }}
     * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }}
     html, body {{ background: #fff; color: #000; margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow-x: hidden; }}
-    .invoice-viewport {{ width: 100%; display: flex; justify-content: center; overflow: hidden; background: #fff; }}
-    .container {{ width: 800px; min-width: 800px; flex-shrink: 0; background: #fff; padding: 40px; }}
+    .invoice-viewport {{ width: 100%; display: block; overflow: hidden; background: #fff; }}
+    .container {{ width: 800px; min-width: 800px; background: #fff; padding: 40px; margin: 0 auto; }}
     .header-container {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }}
     .header-left {{ flex: 1; }}
     .header-title {{ font-size: 36px; font-weight: bold; margin: 0 0 40px 0; text-align: center; }}
@@ -434,27 +434,34 @@ def render_invoice_html(
   </div>
   </div>
   <script>
-    function fitInvoiceToScreen() {{
+    var _lastAvail = -1;
+    function fitInvoiceToScreen(force) {{
       var sheet = document.getElementById('invoice-sheet');
       var wrap = document.getElementById('invoice-viewport');
       if (!sheet || !wrap) return;
       var avail = document.documentElement.clientWidth || window.innerWidth;
+      if (!force && avail === _lastAvail) return;
+      _lastAvail = avail;
+      sheet.style.transform = 'none';
+      wrap.style.height = 'auto';
       if (avail > 0 && avail < 800) {{
         var scale = avail / 800;
+        var naturalHeight = sheet.scrollHeight || sheet.offsetHeight;
+        sheet.style.margin = '0';
         sheet.style.transform = 'scale(' + scale + ')';
         sheet.style.transformOrigin = 'top left';
-        wrap.style.height = Math.ceil(sheet.offsetHeight * scale) + 'px';
-        wrap.style.justifyContent = 'flex-start';
+        wrap.style.height = Math.ceil(naturalHeight * scale) + 'px';
       }} else {{
+        sheet.style.margin = '0 auto';
         sheet.style.transform = 'none';
         wrap.style.height = 'auto';
-        wrap.style.justifyContent = 'center';
       }}
     }}
     function fitPrintToOnePage() {{
       var sheet = document.getElementById('invoice-sheet');
       var wrap = document.getElementById('invoice-viewport');
       if (!sheet || !wrap) return;
+      sheet.style.margin = '0 auto';
       sheet.style.transform = 'none';
       wrap.style.height = 'auto';
       var a4MaxHeight = 1090;
@@ -464,13 +471,16 @@ def render_invoice_html(
         sheet.style.transformOrigin = 'top center';
       }}
     }}
-    fitInvoiceToScreen();
-    window.addEventListener('resize', fitInvoiceToScreen);
-    window.addEventListener('load', fitInvoiceToScreen);
+    fitInvoiceToScreen(true);
+    window.addEventListener('resize', function() {{ fitInvoiceToScreen(true); }});
+    window.addEventListener('load', function() {{ fitInvoiceToScreen(true); }});
     window.addEventListener('beforeprint', fitPrintToOnePage);
-    window.addEventListener('afterprint', fitInvoiceToScreen);
+    window.addEventListener('afterprint', function() {{ fitInvoiceToScreen(true); }});
+    if (typeof ResizeObserver !== 'undefined') {{
+      new ResizeObserver(function() {{ fitInvoiceToScreen(false); }}).observe(document.documentElement);
+    }}
     document.querySelectorAll('img').forEach(function(img) {{
-      img.addEventListener('load', fitInvoiceToScreen);
+      img.addEventListener('load', function() {{ fitInvoiceToScreen(true); }});
     }});
   </script>
   {print_script}
