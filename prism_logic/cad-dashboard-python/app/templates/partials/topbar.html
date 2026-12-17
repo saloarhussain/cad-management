@@ -53,13 +53,6 @@
       <span class="material-symbols-outlined text-[10px] text-neutral-500 group-hover:text-yellow-400">workspace_premium</span>
     </a>
     {% endif %}
-
-    <a href="/settings?tab=wallet" class="ml-1 sm:ml-2 flex items-center gap-1.5 h-8 px-3 rounded-xl bg-yellow-400/10 border border-yellow-400/20 hover:bg-yellow-400/20 transition-all active:scale-95 group relative overflow-hidden shrink-0">
-      <span class="material-symbols-outlined text-[12px] text-yellow-400 font-black">toll</span>
-      <span class="text-[10px] font-black text-yellow-400 uppercase tracking-tighter tabular-nums">
-        {{ "{:,}".format(points or 0) }} <span class="hidden sm:inline text-[7px] opacity-70 ml-0.5">PTS</span>
-      </span>
-    </a>
   </div>
 
   <div class="flex items-center gap-2 sm:gap-4">

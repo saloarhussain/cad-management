@@ -174,9 +174,9 @@
     </div>
   </div>
 
-  <!-- Main 3-Column Layout: Left (2 Cols) + Right (1 Col Earn Points) -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start" id="pending-jobs">
-    <div class="lg:col-span-2 flex flex-col gap-6">
+  <!-- Main Content: Pending Jobs, Deadlines & Earnings Overview -->
+  <div class="flex flex-col gap-6" id="pending-jobs">
+    <div class="flex flex-col gap-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
         <!-- Pending Jobs -->
         <section class="space-y-4">
@@ -453,44 +453,6 @@
               <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">Projected</span>
               <span class="text-sm font-bold text-emerald-400 mt-1">{{ stats.currency }}{{ "{:,}".format(projected_value) }}</span>
             </div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- Right Column: Earn Points (matching original Next.js Dashboard) -->
-    <div class="lg:col-span-1">
-      <section class="space-y-4">
-        <div class="flex justify-between items-center px-2">
-          <h3 class="font-headline font-bold text-lg tracking-tight">Earn Points</h3>
-        </div>
-
-        <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 p-5 space-y-4 overflow-hidden">
-          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2 min-h-[160px] w-full">
-            {% if not products %}
-            <div class="flex flex-col items-center justify-center w-full py-10 rounded-xl text-center">
-              <span class="material-symbols-outlined text-[#F59E0B] text-2xl mb-2 opacity-50">shopping_basket</span>
-              <span class="text-[11px] font-bold text-white/40 tracking-wider">No Products Curated</span>
-            </div>
-            {% else %}
-              {% for product in products %}
-              <a
-                href="{{ product.url or '#' }}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="flex flex-col shrink-0 w-32 rounded-xl bg-surface-container border border-white/10 shadow-lg overflow-hidden hover:border-[#F59E0B]/30 transition"
-              >
-                <div class="w-full aspect-square overflow-hidden bg-zinc-900">
-                  <img alt="{{ product.title }}" class="w-full h-full object-cover" src="{{ product.imageUrl or product.image_url }}" />
-                </div>
-                <div class="p-2 space-y-1">
-                  <h4 class="text-[9px] font-bold text-on-surface truncate">{{ product.title }}</h4>
-                  <p class="text-xs font-headline font-extrabold text-[#F59E0B]">{{ product.currency or '₹' }}{{ product.price }}</p>
-                  <span class="inline-block px-1.5 py-0.5 rounded bg-zinc-950 border border-[#F59E0B]/30 text-[7px] font-black text-[#F59E0B] uppercase">+{{ product.points or 0 }} Pts</span>
-                </div>
-              </a>
-              {% endfor %}
-            {% endif %}
           </div>
         </div>
       </section>
