@@ -23,31 +23,6 @@ html, body {
   color: var(--on-surface);
   font-family: 'Inter', sans-serif;
   min-height: 100%;
-  -webkit-tap-highlight-color: transparent;
-}
-
-a, button, [role="button"], input[type="submit"] {
-  touch-action: manipulation;
-}
-
-#cadonce-progress-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 3px;
-  width: 0%;
-  opacity: 0;
-  z-index: 9999;
-  pointer-events: none;
-  background: linear-gradient(90deg, #F59E0B 0%, #ffe30c 50%, #00f2ff 100%);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.85), 0 0 24px rgba(0, 242, 255, 0.5);
-  transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 180ms ease;
-}
-
-.nav-tapping {
-  color: #F59E0B !important;
-  transform: scale(0.95);
-  opacity: 0.9;
 }
 
 .font-headline {
