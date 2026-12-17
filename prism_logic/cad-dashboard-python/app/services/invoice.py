@@ -312,7 +312,7 @@ def render_invoice_html(
         ]
     )
 
-    print_script = "<script>window.onload = function() { window.print(); };</script>" if auto_print else ""
+    print_script = "<script>window.addEventListener('load', function() { if (typeof fitInvoiceToScreen === 'function') fitInvoiceToScreen(); window.print(); });</script>" if auto_print else ""
 
     return f"""<!DOCTYPE html>
 <html>
@@ -320,9 +320,10 @@ def render_invoice_html(
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <style>
-    * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
-    body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 0; }}
-    .container {{ max-width: 800px; margin: 0 auto; background: #fff; padding: 40px; box-sizing: border-box; }}
+    * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }}
+    html, body {{ background: #fff; color: #000; margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow-x: hidden; }}
+    .invoice-viewport {{ width: 100%; display: flex; justify-content: center; overflow: hidden; background: #fff; }}
+    .container {{ width: 800px; min-width: 800px; flex-shrink: 0; background: #fff; padding: 40px; }}
     .header-container {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }}
     .header-left {{ flex: 1; }}
     .header-title {{ font-size: 36px; font-weight: bold; margin: 0 0 40px 0; text-align: center; }}
@@ -349,17 +350,15 @@ def render_invoice_html(
     td.no-border-x {{ border-left: none; border-right: none; }}
     .bg-orange {{ background-color: #fcae3f !important; color: white !important; font-weight: bold; }}
     .bold-td {{ font-weight: bold; }}
-    @media (max-width: 600px) {{
-      .container {{ padding: 15px; }}
-      .header-container, .address-container {{ flex-direction: column; }}
-      .col {{ border-right: none; border-bottom: 1px solid #e0e0e0; }}
-      .col:last-child {{ border-bottom: none; }}
-      .bank-grid {{ grid-template-columns: 1fr; }}
+    @media print {{
+      #invoice-viewport {{ height: auto !important; display: block !important; overflow: visible !important; }}
+      #invoice-sheet {{ transform: none !important; width: 100% !important; min-width: 0 !important; max-width: 800px !important; margin: 0 auto !important; }}
     }}
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="invoice-viewport" class="invoice-viewport">
+  <div id="invoice-sheet" class="container">
     <h1 class="header-title">Invoice</h1>
     <div class="header-container">
       <div class="header-left">
@@ -420,6 +419,32 @@ def render_invoice_html(
       {bank_section}
     </div>
   </div>
+  </div>
+  <script>
+    function fitInvoiceToScreen() {{
+      var sheet = document.getElementById('invoice-sheet');
+      var wrap = document.getElementById('invoice-viewport');
+      if (!sheet || !wrap) return;
+      var avail = document.documentElement.clientWidth || window.innerWidth;
+      if (avail > 0 && avail < 800) {{
+        var scale = avail / 800;
+        sheet.style.transform = 'scale(' + scale + ')';
+        sheet.style.transformOrigin = 'top left';
+        wrap.style.height = Math.ceil(sheet.offsetHeight * scale) + 'px';
+        wrap.style.justifyContent = 'flex-start';
+      }} else {{
+        sheet.style.transform = 'none';
+        wrap.style.height = 'auto';
+        wrap.style.justifyContent = 'center';
+      }}
+    }}
+    fitInvoiceToScreen();
+    window.addEventListener('resize', fitInvoiceToScreen);
+    window.addEventListener('load', fitInvoiceToScreen);
+    document.querySelectorAll('img').forEach(function(img) {{
+      img.addEventListener('load', fitInvoiceToScreen);
+    }});
+  </script>
   {print_script}
 </body>
 </html>"""
