@@ -5,3 +5,6 @@ __pycache__/
 venv/
 .env*
 !requirements.txt
+!app/static/
+!app/static/js/
+!app/static/js/*.js
