@@ -312,7 +312,7 @@ def render_invoice_html(
         ]
     )
 
-    print_script = "<script>window.addEventListener('load', function() { if (typeof fitInvoiceToScreen === 'function') fitInvoiceToScreen(); window.print(); });</script>" if auto_print else ""
+    print_script = "<script>window.addEventListener('load', function() { if (typeof fitInvoiceToScreen === 'function') fitInvoiceToScreen(); if (typeof fitPrintToOnePage === 'function') fitPrintToOnePage(); window.print(); });</script>" if auto_print else ""
 
     return f"""<!DOCTYPE html>
 <html>
@@ -320,6 +320,7 @@ def render_invoice_html(
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <style>
+    @page {{ size: A4 portrait; margin: 0; }}
     * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }}
     html, body {{ background: #fff; color: #000; margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow-x: hidden; }}
     .invoice-viewport {{ width: 100%; display: flex; justify-content: center; overflow: hidden; background: #fff; }}
@@ -351,8 +352,20 @@ def render_invoice_html(
     .bg-orange {{ background-color: #fcae3f !important; color: white !important; font-weight: bold; }}
     .bold-td {{ font-weight: bold; }}
     @media print {{
+      html, body {{ width: 210mm; height: 297mm; overflow: hidden !important; }}
       #invoice-viewport {{ height: auto !important; display: block !important; overflow: visible !important; }}
-      #invoice-sheet {{ transform: none !important; width: 100% !important; min-width: 0 !important; max-width: 800px !important; margin: 0 auto !important; }}
+      #invoice-sheet {{ width: 794px !important; min-width: 0 !important; padding: 26px 34px !important; margin: 0 auto !important; }}
+      .header-title {{ font-size: 32px !important; margin-bottom: 22px !important; }}
+      .header-container {{ margin-bottom: 20px !important; }}
+      .address-container {{ margin-bottom: 20px !important; break-inside: avoid; }}
+      .col-header {{ padding: 8px 16px !important; font-size: 15px !important; }}
+      .col-body {{ padding: 12px 16px !important; font-size: 13px !important; line-height: 1.55 !important; }}
+      .col-body div {{ margin-bottom: 2px !important; }}
+      table {{ margin-bottom: 16px !important; }}
+      th {{ padding: 8px 12px !important; font-size: 14px !important; }}
+      td {{ padding: 9px 12px !important; font-size: 13px !important; }}
+      .bank-container {{ margin-top: 14px !important; break-inside: avoid; }}
+      .bank-grid {{ padding: 12px 16px !important; font-size: 13px !important; line-height: 1.55 !important; gap: 4px 20px !important; }}
     }}
   </style>
 </head>
@@ -438,9 +451,24 @@ def render_invoice_html(
         wrap.style.justifyContent = 'center';
       }}
     }}
+    function fitPrintToOnePage() {{
+      var sheet = document.getElementById('invoice-sheet');
+      var wrap = document.getElementById('invoice-viewport');
+      if (!sheet || !wrap) return;
+      sheet.style.transform = 'none';
+      wrap.style.height = 'auto';
+      var a4MaxHeight = 1090;
+      if (sheet.scrollHeight > a4MaxHeight) {{
+        var pScale = a4MaxHeight / sheet.scrollHeight;
+        sheet.style.transform = 'scale(' + pScale + ')';
+        sheet.style.transformOrigin = 'top center';
+      }}
+    }}
     fitInvoiceToScreen();
     window.addEventListener('resize', fitInvoiceToScreen);
     window.addEventListener('load', fitInvoiceToScreen);
+    window.addEventListener('beforeprint', fitPrintToOnePage);
+    window.addEventListener('afterprint', fitInvoiceToScreen);
     document.querySelectorAll('img').forEach(function(img) {{
       img.addEventListener('load', fitInvoiceToScreen);
     }});
