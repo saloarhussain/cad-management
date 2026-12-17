@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Pricing | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-background pb-20">
+  <nav class="p-6 flex justify-between items-center max-w-7xl mx-auto">
+    <a href="/" class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg electric-gradient flex items-center justify-center">
+        <span class="material-symbols-outlined text-black text-xl font-black">architecture</span>
+      </div>
+      <span class="font-headline font-black text-white tracking-tighter">CADONCE</span>
+    </a>
+    {% if is_authenticated %}
+    <a href="/" class="text-xs font-black text-yellow-400 uppercase tracking-widest hover:underline">Go to Dashboard</a>
+    {% else %}
+    <a href="/auth/login" class="text-xs font-black text-white uppercase tracking-widest hover:underline">Log In</a>
+    {% endif %}
+  </nav>
+
+  <div class="max-w-5xl mx-auto px-6 pt-12 text-center">
+    <h1 class="text-4xl md:text-6xl font-headline font-black text-white tracking-tight mb-4">
+      Simple, Transparent <br /><span class="text-yellow-400">Precision Pricing</span>
+    </h1>
+    <p class="text-on-surface-variant text-sm md:text-lg max-w-2xl mx-auto mb-16 opacity-70">
+      Empower your CAD organization with professional task management, client CRM, and integrated communications.
+    </p>
+
+    <div class="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+      <div class="bg-surface-container-low rounded-[2.5rem] p-10 border-2 border-white/10 text-left flex flex-col shadow-2xl">
+        <h3 class="text-sm font-black text-neutral-500 uppercase tracking-[0.2em] mb-4">Monthly Plan</h3>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="text-5xl font-headline font-black text-white font-mono">₹100</span>
+          <span class="text-neutral-500 font-bold text-sm uppercase">per month</span>
+        </div>
+        <p class="text-on-surface-variant text-sm mb-8">Ideal for small studios starting their digital transition.</p>
+        <ul class="space-y-3 mb-10 flex-grow text-sm text-neutral-300">
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Complete Project Tracking</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Client Management CRM</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Team Performance Analytics</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Gmail Inbox Integration</li>
+        </ul>
+        <button type="button" onclick="subscribePlan('Monthly', 100)" {% if current_plan == 'Monthly' %}disabled{% endif %}
+          class="w-full py-5 rounded-2xl text-sm font-black uppercase tracking-widest bg-surface-container text-white border border-white/10 hover:border-white/30 cursor-pointer disabled:opacity-50">
+          {{ 'Current Plan' if current_plan == 'Monthly' else 'Choose Monthly' }}
+        </button>
+      </div>
+
+      <div class="relative bg-surface-container-low rounded-[2.5rem] p-10 border-2 border-yellow-400 text-left flex flex-col shadow-2xl">
+        <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-yellow-400 text-black px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl">Best Value</div>
+        <h3 class="text-sm font-black text-neutral-500 uppercase tracking-[0.2em] mb-4">Yearly Plan</h3>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="text-5xl font-headline font-black text-white font-mono">₹1,000</span>
+          <span class="text-neutral-500 font-bold text-sm uppercase">per year</span>
+        </div>
+        <p class="text-on-surface-variant text-sm mb-8">Best value for established agencies with high volume.</p>
+        <ul class="space-y-3 mb-10 flex-grow text-sm text-neutral-300">
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Everything in Monthly</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> 2 Months Free (Save ₹200)</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Priority Technical Support</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined text-green-400 text-lg">check_circle</span> Early Access to Features</li>
+        </ul>
+        <button type="button" onclick="subscribePlan('Yearly', 1000)" {% if current_plan == 'Yearly' %}disabled{% endif %}
+          class="w-full py-5 rounded-2xl text-sm font-black uppercase tracking-widest electric-gradient text-black cursor-pointer disabled:opacity-50">
+          {{ 'Current Plan' if current_plan == 'Yearly' else 'Choose Yearly' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+const IS_AUTH = {{ 'true' if is_authenticated else 'false' }};
+async function subscribePlan(planName, amount) {
+  if (!IS_AUTH) {
+    window.location.href = "/auth/login?redirect=/pricing";
+    return;
+  }
+  const res = await fetch("/api/subscription/create-order", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ planName, amount })
+  });
+  const data = await res.json();
+  if (!data.success) return alert(data.error || "Failed to create order");
+  const rzp = new Razorpay({
+    key: data.key_id,
+    amount: data.order.amount,
+    currency: data.order.currency,
+    name: "CADONCE",
+    description: `${planName} Subscription`,
+    order_id: data.order.id,
+    handler: async (resp) => {
+      const vr = await fetch("/api/subscription/verify", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ ...resp, planName })
+      });
+      const vd = await vr.json();
+      if (vd.success) window.location.reload();
+      else alert(vd.error || "Verification failed");
+    }
+  });
+  rzp.open();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title if project else '3D Viewport' }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] text-white flex flex-col {{ 'pt-16' if show_chrome else '' }}">
+  <header class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-surface-container-low">
+    <div class="flex items-center gap-3">
+      <a href="/projects/{{ project.id if project else '' }}" class="p-2 rounded-xl bg-white/5 text-[#F59E0B]"><span class="material-symbols-outlined">arrow_back</span></a>
+      <div>
+        <h1 class="font-headline text-sm font-black uppercase tracking-wider">{{ project.title if project else '3D CAD Viewport' }}</h1>
+        <p class="text-[10px] text-neutral-400 uppercase tracking-widest">Interactive WebGL Inspection</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      {% for name, hex in [('Gold','#eab308'),('Platinum','#e2e8f0'),('Rose','#f4a28c')] %}
+      <button type="button" onclick="window.vpSetMetal('{{ hex }}')" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold cursor-pointer">{{ name }}</button>
+      {% endfor %}
+    </div>
+  </header>
+
+  <div id="vp-canvas" class="flex-1 min-h-[540px] relative"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const el = document.getElementById("vp-canvas");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#0c0a04");
+const camera = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 0.1, 100);
+camera.position.set(0, 2, 4.5);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(el.clientWidth, el.clientHeight);
+el.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.autoRotate = true;
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 1));
+const l1 = new THREE.DirectionalLight(0xfff5d6, 2.2);
+l1.position.set(5, 7, 5);
+scene.add(l1);
+
+const mat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.92, roughness: 0.18 });
+window.vpSetMetal = (hex) => mat.color.set(hex);
+
+const cadUrl = "{{ cad_url }}";
+const group = new THREE.Group();
+if (cadUrl && cadUrl.toLowerCase().includes(".stl")) {
+  new STLLoader().load(cadUrl, (geo) => {
+    geo.center();
+    const m = new THREE.Mesh(geo, mat);
+    group.add(m);
+    scene.add(group);
+  });
+} else if (cadUrl && cadUrl.toLowerCase().includes(".obj")) {
+  new OBJLoader().load(cadUrl, (obj) => {
+    obj.traverse(c => { if (c.isMesh) c.material = mat; });
+    group.add(obj);
+    scene.add(group);
+  });
+} else {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.14, 32, 96), mat);
+  group.add(ring);
+  scene.add(group);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+{% endblock %}

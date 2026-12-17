@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Reset Password | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] flex items-center justify-center px-6 py-12 relative overflow-hidden">
+  <div class="w-full max-w-md bg-surface-container-low border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl">
+    {% if success %}
+    <div class="text-center py-4">
+      <div class="w-16 h-16 bg-yellow-400/10 text-yellow-400 rounded-full flex items-center justify-center mx-auto mb-6">
+        <span class="material-symbols-outlined text-4xl">mark_email_read</span>
+      </div>
+      <h2 class="text-xl font-headline font-bold text-white mb-2 uppercase italic tracking-wider">Check Your Inbox</h2>
+      <p class="text-on-surface-variant text-sm mb-8 leading-relaxed">
+        We've sent a password reset link to <strong class="text-white">{{ email }}</strong>.
+      </p>
+      <a href="/auth/login" class="electric-gradient text-black px-8 py-4 rounded-xl font-black text-xs uppercase tracking-widest inline-block">
+        Return to Login
+      </a>
+    </div>
+    {% else %}
+    <div class="mb-8">
+      <h2 class="text-3xl font-headline font-black text-white tracking-[0.1em] uppercase italic">Reset Password</h2>
+      <p class="text-white/40 text-[10px] mt-1 font-bold uppercase tracking-[0.2em]">Recover your access</p>
+    </div>
+
+    {% if error %}
+    <div class="p-4 bg-red-400/10 border border-red-400/20 rounded-xl text-red-400 text-xs font-bold flex items-center gap-3 mb-6">
+      <span class="material-symbols-outlined text-lg">error</span>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form action="/auth/forgot" method="post" class="space-y-5">
+      <div>
+        <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">Official Email</label>
+        <input type="email" name="email" required value="{{ email }}" placeholder="name@studio.com"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3.5 px-4 text-sm text-white outline-none transition" />
+      </div>
+      <button type="submit" class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl">
+        Send Reset Link
+      </button>
+    </form>
+
+    <div class="text-center mt-6">
+      <a href="/auth/login" class="text-[10px] text-yellow-400 font-bold hover:underline uppercase tracking-widest">← Back to Login</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

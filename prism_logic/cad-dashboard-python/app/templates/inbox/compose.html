@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Compose Message | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-6 pb-24 max-w-2xl mx-auto">
+  <div class="flex items-center justify-between mb-8">
+    <div class="flex items-center gap-3">
+      <a href="/inbox" class="p-2 rounded-xl bg-white/5 border border-white/10 text-[#F59E0B] hover:bg-white/10">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+      <h1 class="font-headline text-2xl font-black text-white uppercase tracking-tight">Compose Email</h1>
+    </div>
+  </div>
+
+  {% if status_msg %}
+  <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-6">{{ status_msg }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold mb-6">{{ error }}</div>
+  {% endif %}
+
+  <form action="/inbox/compose" method="post" class="bg-surface-container-low border border-white/10 rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl">
+    <div>
+      <label class="block text-[10px] font-black text-[#F59E0B] uppercase tracking-widest mb-2">Recipient Email</label>
+      <input type="email" name="recipient" required value="{{ to }}" placeholder="client@company.com"
+        class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl px-4 py-3 text-sm text-white outline-none" />
+    </div>
+
+    <div>
+      <label class="block text-[10px] font-black text-[#F59E0B] uppercase tracking-widest mb-2">Subject</label>
+      <input type="text" name="subject" value="{{ subject }}" placeholder="Design revisions for centerpiece..."
+        class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl px-4 py-3 text-sm text-white outline-none" />
+    </div>
+
+    <div>
+      <label class="block text-[10px] font-black text-[#F59E0B] uppercase tracking-widest mb-2">Project Reference</label>
+      <select name="project_ref" class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl px-4 py-3 text-sm text-white outline-none">
+        <option value="">General Inquiry</option>
+        {% for p in projects %}
+        <option value="{{ p.title }}" {% if project_ref == p.title %}selected{% endif %}>{{ p.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-[10px] font-black text-[#F59E0B] uppercase tracking-widest mb-2">Message Content</label>
+      <textarea name="content" rows="7" required placeholder="Describe design updates or notes..."
+        class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl px-4 py-3 text-sm text-white outline-none">{{ content }}</textarea>
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <a href="/inbox" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold uppercase text-neutral-300">Cancel</a>
+      <button type="submit" class="electric-gradient text-black px-7 py-3 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">Send Email</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}{{ project.title if project else 'Client Brief' }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] text-white px-6 py-16">
+  {% if not project %}
+  <div class="max-w-md mx-auto bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center">
+    <h1 class="text-2xl font-black mb-2">Project Not Found</h1>
+    <p class="text-xs text-neutral-400">This brief link may have expired or is invalid.</p>
+  </div>
+  {% elif submitted %}
+  <div class="max-w-md mx-auto bg-surface-container-low border border-[#F59E0B]/30 rounded-3xl p-10 text-center space-y-4">
+    <span class="material-symbols-outlined text-5xl text-[#F59E0B]">check_circle</span>
+    <h1 class="text-2xl font-black uppercase">Brief Submitted</h1>
+    <p class="text-sm text-neutral-400">Your design brief for <strong class="text-white">{{ project.title }}</strong> has been synced with the studio.</p>
+  </div>
+  {% else %}
+  <div class="max-w-2xl mx-auto space-y-8">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Client Design Brief</p>
+      <h1 class="font-headline text-3xl font-black uppercase mt-1">{{ project.title }}</h1>
+    </div>
+    <form action="/brief/{{ project.id }}" method="post" class="bg-surface-container-low border border-white/10 rounded-3xl p-8 space-y-5">
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-[#F59E0B] mb-2">Design Vision</label>
+        <textarea name="vision" rows="4" required placeholder="Describe geometry, style, proportions..."
+          class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none"></textarea>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-[#F59E0B] mb-2">Metals &amp; Colors</label>
+          <input type="text" name="colors" placeholder="18K Yellow Gold, White Platinum"
+            class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-[#F59E0B] mb-2">Gemstones / Materials</label>
+          <input type="text" name="materials" placeholder="4ct Emerald, Micro-pavé VS1"
+            class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-[#F59E0B] mb-2">Target Market / Notes</label>
+        <input type="text" name="target_audience" placeholder="Bridal, Casting Tolerances..."
+          class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+      </div>
+      <button type="submit" class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">
+        Submit Client Brief
+      </button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

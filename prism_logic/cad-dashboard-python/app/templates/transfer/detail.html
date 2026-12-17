@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ display_name if transfer else error_title }} | CADONCE Transfer{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#121414] text-white {{ 'pt-24' if show_chrome else 'pt-12' }} px-6 pb-20">
+  {% if not transfer or is_expired %}
+  <div class="max-w-md mx-auto mt-20 bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center space-y-4">
+    <span class="material-symbols-outlined text-4xl text-[#F59E0B]">link_off</span>
+    <h1 class="font-headline text-2xl font-black uppercase">{{ error_title }}</h1>
+    <p class="text-xs text-neutral-400">
+      {{ 'This file transfer has expired (valid for 7 days).' if is_expired else 'The link might be invalid or the transfer has been removed.' }}
+    </p>
+    <a href="/transfer" class="inline-block electric-gradient text-black px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest">Go to Transfers</a>
+  </div>
+  {% else %}
+  <div class="max-w-3xl mx-auto bg-surface-container-low border border-white/10 rounded-3xl p-8 shadow-2xl space-y-6">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-2xl bg-[#0c0f0f] border border-white/10 flex items-center justify-center text-cyan-400">
+        <span class="material-symbols-outlined text-3xl">deployed_code</span>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-headline text-2xl font-black italic break-all">{{ display_name }}</h1>
+        <p class="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-1">{{ file_size_mb }} MB • Encrypted Cloud Transfer</p>
+      </div>
+    </div>
+
+    {% if requires_payment %}
+    <div class="p-6 rounded-2xl bg-yellow-400/10 border border-yellow-400/30 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-black uppercase tracking-widest text-yellow-400">Payment Required to Unlock</span>
+        <span class="text-2xl font-black font-mono text-white">${{ "%.2f"|format(price) }}</span>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" onclick="payWith('razorpay')" class="electric-gradient text-black px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">Pay with Razorpay</button>
+        <button type="button" onclick="payWith('stripe')" class="px-6 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-black text-xs uppercase tracking-widest cursor-pointer">Pay with Stripe</button>
+      </div>
+    </div>
+    {% elif download_url %}
+    <div class="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p class="text-xs text-emerald-300 font-bold uppercase tracking-widest">Ready for Instant Download</p>
+      <a href="{{ download_url }}" target="_blank" onclick="fetch('/api/transfer/{{ transfer.id }}/track-download', {method:'POST'})"
+        class="electric-gradient text-black px-8 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl">
+        Download File
+      </a>
+    </div>
+    {% else %}
+    <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold">
+      Storage file URL unavailable. Please verify Supabase storage configuration.
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+async function payWith(method) {
+  const res = await fetch("/api/checkout-transfer", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ transferId: "{{ transfer.id if transfer else '' }}", method })
+  });
+  const data = await res.json();
+  if (!data.success) return alert(data.error || "Checkout initialization failed");
+  if (method === "stripe" && data.url) {
+    window.location.href = data.url;
+    return;
+  }
+  if (method === "razorpay" && data.order) {
+    const rzp = new Razorpay({
+      key: data.key_id,
+      amount: data.order.amount,
+      currency: data.order.currency,
+      name: "CADONCE",
+      description: "CAD File Transfer Unlock",
+      order_id: data.order.id,
+      handler: () => { window.location.href = "/transfer/{{ transfer.id if transfer else '' }}?success=true"; }
+    });
+    rzp.open();
+  }
+}
+</script>
+{% endblock %}

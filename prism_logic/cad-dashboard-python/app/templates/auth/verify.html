@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Verify Email | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] flex items-center justify-center px-6 py-12">
+  <div class="w-full max-w-md bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center shadow-2xl space-y-6">
+    <div class="w-16 h-16 bg-yellow-400/10 text-yellow-400 rounded-full flex items-center justify-center mx-auto">
+      <span class="material-symbols-outlined text-4xl">mark_email_unread</span>
+    </div>
+    <h1 class="font-headline text-2xl font-black text-white uppercase italic">Check Your Email</h1>
+    <p class="text-sm text-neutral-400">
+      We sent a verification link{% if email %} to <strong class="text-white">{{ email }}</strong>{% endif %}. Open it to activate your workstation.
+    </p>
+    <a href="/auth/login" class="inline-block electric-gradient text-black px-8 py-4 rounded-xl font-black text-xs uppercase tracking-widest">
+      Go to Login
+    </a>
+  </div>
+</div>
+{% endblock %}

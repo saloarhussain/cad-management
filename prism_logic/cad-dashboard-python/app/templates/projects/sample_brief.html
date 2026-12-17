@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sample CAD Brief | CADONCE{% endblock %}
+
+{% block content %}
+<div class="{{ 'pt-24' if show_chrome else 'pt-10' }} px-6 pb-24 max-w-3xl mx-auto space-y-6">
+  <h1 class="font-headline text-3xl font-black text-white uppercase">Sample Production CAD Brief</h1>
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-8 space-y-4 text-sm text-neutral-300">
+    <p><strong class="text-[#F59E0B]">Project:</strong> Emerald Halo Engagement Ring (US Size 6.5)</p>
+    <p><strong class="text-[#F59E0B]">Center Stone:</strong> 8x6mm Emerald-Cut Diamond, 4 double-claw prongs</p>
+    <p><strong class="text-[#F59E0B]">Halo &amp; Shank:</strong> 1.3mm micro-pavé melee, 1.8mm band width, 1.6mm thickness</p>
+    <p><strong class="text-[#F59E0B]">Metal &amp; Tolerance:</strong> 18K Yellow Gold, casting tolerance ±0.01mm</p>
+    <p><strong class="text-[#F59E0B]">Deliverables:</strong> Rhino .3DM, watertight .STL, and 3 photorealistic renders</p>
+  </div>
+</div>
+{% endblock %}

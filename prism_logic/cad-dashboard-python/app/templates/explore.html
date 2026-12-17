@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Explore 3D &amp; CAD | CADONCE{% endblock %}
+
+{% block content %}
+<div class="{{ 'pt-24' if show_chrome else 'pt-10' }} px-4 sm:px-8 pb-24 max-w-7xl mx-auto space-y-8">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Curated 3D &amp; CAD Marketplace</p>
+      <h1 class="font-headline text-3xl sm:text-4xl font-black text-white uppercase tracking-tight mt-1">Explore CAD Creations</h1>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% for key, label in [('all','All 3D & CAD'),('jewelry','Jewellery'),('mechanical','Industrial'),('render','Renders')] %}
+      <a href="/explore?category={{ key }}"
+        class="px-4 py-2 rounded-full text-xs font-black uppercase tracking-wider transition {{ 'electric-gradient text-black' if active_category == key else 'bg-surface-container-low border border-white/10 text-neutral-300 hover:text-white' }}">
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Featured Hero Banner -->
+  <div class="rounded-3xl overflow-hidden bg-surface-container-low border border-white/10 grid lg:grid-cols-12 shadow-2xl">
+    <div class="lg:col-span-7 h-72 lg:h-96 relative overflow-hidden">
+      <img src="/static/images/jewelry_cad_masterpiece.png" alt="Featured CAD" class="w-full h-full object-cover" />
+      <div class="absolute top-4 left-4 flex gap-2">
+        <span class="px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] font-black uppercase tracking-wider text-[#F59E0B]">Staff Pick</span>
+        <span class="px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] font-black uppercase tracking-wider text-cyan-400">±0.008mm Tolerance</span>
+      </div>
+    </div>
+    <div class="lg:col-span-5 p-8 flex flex-col justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-widest text-neutral-400">Rhino 7 • MatrixGold</p>
+        <h2 class="font-headline text-2xl font-black text-white mt-2">Chrono-Pavé Emerald Celestial Ring</h2>
+        <p class="text-sm text-neutral-400 mt-3 leading-relaxed">
+          Precision 4.2ct octagon-cut emerald centerpiece with CNC-optimized under-gallery filigree and stone-seat tolerances.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3 pt-6">
+        <a href="/render" class="electric-gradient text-black px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest">Open 3D Studio</a>
+        <a href="/portfolio" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-widest text-white hover:bg-white/10">My Portfolio</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Products & Portfolio Grid -->
+  {% if products or portfolio_items %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for prod in products %}
+    <a href="/products/{{ prod.id }}" class="group rounded-3xl overflow-hidden bg-surface-container-low border border-white/10 hover:border-[#F59E0B]/40 transition flex flex-col">
+      <div class="h-56 bg-black overflow-hidden">
+        {% if prod.image %}
+        <img src="{{ prod.image }}" alt="{{ prod.name }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+        {% else %}
+        <div class="w-full h-full flex items-center justify-center text-neutral-600"><span class="material-symbols-outlined text-4xl">deployed_code</span></div>
+        {% endif %}
+      </div>
+      <div class="p-5 flex-1 flex flex-col justify-between">
+        <div>
+          <h3 class="text-base font-black text-white group-hover:text-[#F59E0B] transition truncate">{{ prod.name }}</h3>
+          <p class="text-xs text-neutral-400 mt-1">{{ prod.product_type or prod.productType or 'CAD Blueprint' }}</p>
+        </div>
+        <p class="text-sm font-black font-mono text-[#F59E0B] mt-3">{{ prod.price or '' }}</p>
+      </div>
+    </a>
+    {% endfor %}
+
+    {% for item in portfolio_items %}
+    <a href="/portfolio/{{ item.designer_id }}" class="group rounded-3xl overflow-hidden bg-surface-container-low border border-white/10 hover:border-cyan-400/40 transition flex flex-col">
+      <div class="h-56 bg-black overflow-hidden">
+        {% if item.images and item.images[0] %}
+        <img src="{{ item.images[0] }}" alt="{{ item.title }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+        {% else %}
+        <div class="w-full h-full flex items-center justify-center text-neutral-600"><span class="material-symbols-outlined text-4xl">view_in_ar</span></div>
+        {% endif %}
+      </div>
+      <div class="p-5">
+        <span class="text-[9px] font-black uppercase tracking-widest text-cyan-400">{{ item.parsed.category }}</span>
+        <h3 class="text-base font-black text-white group-hover:text-cyan-300 transition truncate mt-1">{{ item.title }}</h3>
+        <p class="text-xs text-neutral-400 line-clamp-2 mt-1">{{ item.parsed.narrative }}</p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

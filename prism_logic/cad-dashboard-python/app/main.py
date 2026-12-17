@@ -2,9 +2,22 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from app.auth import _AuthRedirectException, auth_redirect_handler, set_session_cookie
 from app.config import BASE_DIR
-from app.routers import auth, clients, dashboard, gst, invoices, projects, settings, team
+from app.routers import (
+    auth,
+    clients,
+    dashboard,
+    gst,
+    inbox,
+    invoices,
+    portfolio,
+    projects,
+    settings,
+    studio,
+    team,
+    transfer,
+)
 
-app = FastAPI(title="CADONCE Python Dashboard", version="1.0.0")
+app = FastAPI(title="CADONCE Python Dashboard", version="2.0.0")
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.add_exception_handler(_AuthRedirectException, auth_redirect_handler)
@@ -21,9 +34,13 @@ async def refresh_cookie_middleware(request: Request, call_next):
 
 app.include_router(auth.router)
 app.include_router(clients.router)
+app.include_router(studio.router)
 app.include_router(projects.router)
 app.include_router(team.router)
 app.include_router(gst.router)
 app.include_router(settings.router)
 app.include_router(invoices.router)
+app.include_router(inbox.router)
+app.include_router(transfer.router)
+app.include_router(portfolio.router)
 app.include_router(dashboard.router)

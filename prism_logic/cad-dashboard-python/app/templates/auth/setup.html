@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Workstation Setup | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] flex items-center justify-center px-6 py-12">
+  <div class="w-full max-w-md bg-surface-container-low border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl">
+    <h1 class="font-headline text-2xl font-black text-white uppercase italic mb-2">Designer Workstation Setup</h1>
+    <p class="text-xs text-neutral-400 mb-6">
+      {% if org_name %}Invited by <strong class="text-[#F59E0B]">{{ org_name }}</strong>. {% endif %}Set a password to secure your account.
+    </p>
+    {% if error %}
+    <div class="p-4 bg-red-400/10 border border-red-400/20 rounded-xl text-red-400 text-xs font-bold mb-6">{{ error }}</div>
+    {% endif %}
+    <form action="/auth/setup" method="post" class="space-y-4">
+      <div>
+        <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">New Password</label>
+        <input type="password" name="password" required minlength="6" placeholder="••••••••"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3.5 px-4 text-sm text-white outline-none transition" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">Confirm Password</label>
+        <input type="password" name="confirm_password" required minlength="6" placeholder="••••••••"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3.5 px-4 text-sm text-white outline-none transition" />
+      </div>
+      <button type="submit" class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl">
+        Complete Setup
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp Banglish/Hinglish AI | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-4 sm:px-8 pb-24 max-w-4xl mx-auto space-y-6">
+  <div>
+    <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">AI Communication Bridge</p>
+    <h1 class="font-headline text-3xl font-black text-white uppercase mt-1">WhatsApp Banglish &amp; Hinglish Studio</h1>
+  </div>
+
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 space-y-4">
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-1.5">Target Style</label>
+        <select id="wa-lang" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none">
+          <option value="banglish">Banglish</option>
+          <option value="hinglish">Hinglish</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-1.5">Tone</label>
+        <select id="wa-tone" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none">
+          <option value="casual">Casual Studio</option>
+          <option value="professional">Professional Client</option>
+        </select>
+      </div>
+    </div>
+
+    <textarea id="wa-input" rows="5" placeholder="Paste WhatsApp message lines (one per line)..."
+      class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none">Hi, is the diamond ring CAD model ready?</textarea>
+
+    <button type="button" onclick="translateWa()" class="electric-gradient text-black px-6 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">
+      Translate Messages
+    </button>
+
+    <div id="wa-output" class="hidden p-4 rounded-2xl bg-surface-container-lowest border border-white/10 space-y-2 text-sm text-emerald-300"></div>
+  </div>
+</div>
+
+<script>
+async function translateWa() {
+  const lines = document.getElementById("wa-input").value.split("\n").filter(Boolean);
+  const messages = lines.map((text, i) => ({ id: String(i + 1), sender: "User", text }));
+  const res = await fetch("/api/ai/whatsapp-banglish", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      messages,
+      targetLang: document.getElementById("wa-lang").value,
+      tone: document.getElementById("wa-tone").value
+    })
+  });
+  const data = await res.json();
+  const out = document.getElementById("wa-output");
+  out.classList.remove("hidden");
+  out.innerHTML = (data.translations || []).map(t => `<p>${t.translatedText}</p>`).join("");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Support Center | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-4 sm:px-8 pb-24 max-w-6xl mx-auto space-y-8">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-headline text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
+        {{ 'Admin Support Queue' if admin_mode else 'Support Center' }}
+      </h1>
+      <p class="text-xs text-neutral-400 uppercase tracking-widest mt-1">Track and manage support tickets</p>
+    </div>
+    {% if not admin_mode %}
+    <a href="/support/new" class="electric-gradient text-black px-6 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest">+ New Ticket</a>
+    {% endif %}
+  </div>
+
+  {% if error %}
+  <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold">{{ error }}</div>
+  {% endif %}
+
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 space-y-4">
+    {% if tickets %}
+      {% for t in tickets %}
+      <a href="{{ '/admin/support/' + (t.id | string) if admin_mode else '/support/' + (t.id | string) }}"
+        class="block p-5 rounded-2xl bg-surface-container-lowest border border-white/5 hover:border-[#F59E0B]/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-white/5 text-[#F59E0B]">{{ t.status }}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-white/5 text-neutral-300">{{ t.priority }} priority</span>
+          </div>
+          <h2 class="text-base font-bold text-white">{{ t.subject }}</h2>
+          <p class="text-[11px] text-neutral-500">{{ t.created_at }}</p>
+        </div>
+        <span class="text-xs font-bold uppercase tracking-widest text-[#F59E0B]">View Thread →</span>
+      </a>
+      {% endfor %}
+    {% else %}
+    <div class="py-16 text-center text-neutral-500 text-sm">No support tickets found.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Inbox | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-16 h-screen flex flex-col md:flex-row overflow-hidden bg-background text-left">
+  <!-- Left Column: Conversations -->
+  <div class="w-full md:w-[400px] flex flex-col border-r border-white/5 h-full overflow-hidden bg-surface-container-low/90 shrink-0">
+    <header class="p-5 border-b border-white/5 flex items-center justify-between shrink-0">
+      <div>
+        <h1 class="text-xl font-headline font-black text-white uppercase tracking-tight flex items-center gap-2">
+          <span>Inbox</span>
+          {% if total_internal_unread > 0 %}
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-red-500 text-white font-black">{{ total_internal_unread }} new</span>
+          {% endif %}
+        </h1>
+        <p class="text-[10px] font-bold text-neutral-400 uppercase tracking-[0.2em] mt-0.5">Direct Messages &amp; Inquiries</p>
+      </div>
+      <a href="/inbox/compose" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-[#F59E0B] text-white hover:text-black border border-white/10 flex items-center justify-center transition" title="Compose Email">
+        <span class="material-symbols-outlined text-lg">edit</span>
+      </a>
+    </header>
+
+    <!-- Mode Switcher -->
+    <div class="px-4 py-3 shrink-0">
+      <div class="flex bg-surface-container-lowest rounded-xl p-1 gap-1 border border-white/5">
+        <button type="button" onclick="switchInboxMode('internal')" id="tab-internal"
+          class="flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition cursor-pointer {{ 'bg-[#F59E0B] text-black' if mode == 'internal' else 'text-neutral-400 hover:text-white' }}">
+          DIRECT CHAT
+        </button>
+        <button type="button" onclick="switchInboxMode('gmail')" id="tab-gmail"
+          class="flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition cursor-pointer {{ 'bg-[#F59E0B] text-black' if mode == 'gmail' else 'text-neutral-400 hover:text-white' }}">
+          GMAIL
+        </button>
+        <a href="/ai/whatsapp"
+          class="flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition text-center text-neutral-400 hover:text-white">
+          WHATSAPP
+        </a>
+      </div>
+    </div>
+
+    <!-- Internal Direct Chat List -->
+    <div id="pane-internal" class="flex-1 overflow-y-auto px-4 pb-20 md:pb-6 space-y-2.5 {{ '' if mode == 'internal' else 'hidden' }}">
+      {% if projects %}
+        {% for p in projects %}
+        {% set is_sel = (selected_project_id == (p.id | string)) %}
+        {% set unread = unread_counts.get(p.id | string, 0) %}
+        <button type="button" onclick="selectProjectChat('{{ p.id }}', '{{ (p.title or 'Project') | e }}')"
+          data-project-row="{{ p.id }}"
+          class="w-full text-left rounded-2xl p-4 border transition relative overflow-hidden cursor-pointer {{ 'bg-white/5 border-[#F59E0B]/50' if is_sel else 'bg-surface-container/60 border-white/5 hover:border-white/15' }}">
+          {% if unread > 0 %}
+          <span class="absolute top-0 right-0 w-7 h-7 flex items-center justify-center bg-red-500 rounded-bl-xl text-[10px] font-black text-white">{{ unread }}</span>
+          {% endif %}
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ 'bg-[#F59E0B]/20 text-[#F59E0B]' if is_sel else 'bg-white/5 text-neutral-400' }}">
+              <span class="material-symbols-outlined text-base">deployed_code</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-xs font-black uppercase truncate {{ 'text-[#F59E0B]' if is_sel else 'text-white' }}">{{ p.title }}</h3>
+              <p class="text-[11px] text-neutral-400 truncate mt-0.5">{{ p.client or 'Workspace Conversation' }}</p>
+            </div>
+            <span class="material-symbols-outlined text-sm text-neutral-500">chevron_right</span>
+          </div>
+        </button>
+        {% endfor %}
+      {% else %}
+      <div class="py-16 text-center opacity-50">
+        <span class="material-symbols-outlined text-4xl text-neutral-500 mb-2">forum</span>
+        <p class="text-xs font-black uppercase tracking-widest text-neutral-400">No active conversations</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Gmail List -->
+    <div id="pane-gmail" class="flex-1 overflow-y-auto px-4 pb-20 md:pb-6 space-y-2.5 {{ '' if mode == 'gmail' else 'hidden' }}">
+      <div id="gmail-list-container" class="py-6 text-center text-xs text-neutral-400">
+        Loading Gmail inbox...
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Active Project Chat -->
+  <div class="hidden md:flex flex-1 flex-col bg-black/30 h-full overflow-hidden">
+    {% if selected_project %}
+    <div class="px-6 py-4 border-b border-white/5 flex items-center justify-between bg-surface-container-low/60">
+      <div>
+        <h2 id="active-chat-title" class="text-sm font-black uppercase tracking-wider text-white">{{ selected_project.title }}</h2>
+        <p class="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Live Workstation Chat</p>
+      </div>
+      <a href="/projects/{{ selected_project.id }}" id="active-chat-link" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-[#F59E0B] hover:bg-white/10">
+        Open Project
+      </a>
+    </div>
+
+    <div id="chat-messages-box" class="flex-1 overflow-y-auto p-6 space-y-3"></div>
+
+    <form id="chat-send-form" class="p-4 border-t border-white/5 bg-surface-container-low/80 flex items-center gap-3">
+      <input type="text" id="chat-input" placeholder="Write a message to team or client..." required
+        class="flex-1 bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl px-4 py-3 text-sm text-white outline-none" />
+      <button type="submit" class="electric-gradient text-black px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">
+        Send
+      </button>
+    </form>
+    {% else %}
+    <div class="flex-1 flex flex-col items-center justify-center text-center p-12 opacity-40">
+      <span class="material-symbols-outlined text-5xl text-neutral-500 mb-3">forum</span>
+      <h2 class="text-lg font-black uppercase text-white">Live Workstation Chat</h2>
+      <p class="text-xs text-neutral-400 mt-1">Create or select a project to start messaging.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+const CURRENT_USER_ID = "{{ user.id }}";
+let activeProjectId = "{{ selected_project_id }}";
+
+function switchInboxMode(mode) {
+  document.getElementById("pane-internal").classList.toggle("hidden", mode !== "internal");
+  document.getElementById("pane-gmail").classList.toggle("hidden", mode !== "gmail");
+  const tInt = document.getElementById("tab-internal");
+  const tGm = document.getElementById("tab-gmail");
+  tInt.className = "flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition cursor-pointer " + (mode === "internal" ? "bg-[#F59E0B] text-black" : "text-neutral-400 hover:text-white");
+  tGm.className = "flex-1 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition cursor-pointer " + (mode === "gmail" ? "bg-[#F59E0B] text-black" : "text-neutral-400 hover:text-white");
+  if (mode === "gmail") loadGmailMessages();
+}
+
+async function loadGmailMessages() {
+  const box = document.getElementById("gmail-list-container");
+  box.innerHTML = '<p class="text-xs text-neutral-400 py-8">Syncing Gmail...</p>';
+  try {
+    const res = await fetch("/api/gmail/messages");
+    const data = await res.json();
+    if (!data.connected) {
+      box.innerHTML = `
+        <div class="py-10 space-y-4">
+          <span class="material-symbols-outlined text-4xl text-neutral-500 block">mail</span>
+          <p class="text-xs font-bold text-neutral-300">Gmail is not connected.</p>
+          <a href="/api/gmail/auth" class="inline-block electric-gradient text-black px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest">Connect Gmail</a>
+          <p class="text-[10px] text-neutral-500">Configure Gmail Client ID &amp; Secret in <a href="/settings" class="text-[#F59E0B] underline">Settings</a>.</p>
+        </div>`;
+      return;
+    }
+    if (!data.messages || data.messages.length === 0) {
+      box.innerHTML = '<p class="text-xs text-neutral-400 py-10">No client email threads found.</p>';
+      return;
+    }
+    box.innerHTML = data.messages.map(m => `
+      <a href="/inbox/${m.id}" class="block text-left p-4 rounded-2xl border border-white/5 bg-surface-container/70 hover:border-[#F59E0B]/40 transition mb-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-white truncate">${m.sender}</span>
+          <span class="text-[10px] text-neutral-500">${m.date}</span>
+        </div>
+        <p class="text-xs font-bold text-[#F59E0B] truncate mt-1">${m.subject}</p>
+        <p class="text-[11px] text-neutral-400 line-clamp-2 mt-1">${m.snippet}</p>
+      </a>
+    `).join("");
+  } catch (err) {
+    box.innerHTML = '<p class="text-xs text-red-400 py-8">Failed to load Gmail messages.</p>';
+  }
+}
+
+async function loadChatMessages() {
+  if (!activeProjectId) return;
+  const box = document.getElementById("chat-messages-box");
+  if (!box) return;
+  const res = await fetch(`/api/chat/${activeProjectId}`);
+  const data = await res.json();
+  if (!data.success) return;
+  if (!data.messages.length) {
+    box.innerHTML = '<div class="py-16 text-center text-xs text-neutral-500">No messages in this project yet.</div>';
+    return;
+  }
+  box.innerHTML = data.messages.map(m => {
+    const mine = m.sender_id === CURRENT_USER_ID;
+    return `
+      <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+        <div class="max-w-[75%] rounded-2xl px-4 py-3 border ${mine ? 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-white' : 'bg-surface-container border-white/10 text-neutral-200'}">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-[10px] font-black uppercase tracking-wider text-[#F59E0B]">${m.sender_name || 'User'}</span>
+            <span class="text-[9px] text-neutral-500 uppercase">${m.sender_role || ''}</span>
+          </div>
+          <p class="text-sm whitespace-pre-wrap">${String(m.content || '').replace(/</g,'&lt;')}</p>
+        </div>
+      </div>`;
+  }).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+function selectProjectChat(pid, title) {
+  activeProjectId = pid;
+  const t = document.getElementById("active-chat-title");
+  const l = document.getElementById("active-chat-link");
+  if (t) t.textContent = title;
+  if (l) l.href = `/projects/${pid}`;
+  document.querySelectorAll("[data-project-row]").forEach(el => {
+    const match = el.getAttribute("data-project-row") === pid;
+    el.classList.toggle("border-[#F59E0B]/50", match);
+    el.classList.toggle("bg-white/5", match);
+  });
+  loadChatMessages();
+}
+
+const form = document.getElementById("chat-send-form");
+if (form) {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("chat-input");
+    const content = input.value.trim();
+    if (!content || !activeProjectId) return;
+    input.value = "";
+    await fetch(`/api/chat/${activeProjectId}`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ content })
+    });
+    await loadChatMessages();
+  });
+}
+
+if (activeProjectId) {
+  loadChatMessages();
+  setInterval(loadChatMessages, 4000);
+}
+{% if mode == 'gmail' %}
+loadGmailMessages();
+{% endif %}
+</script>
+{% endblock %}

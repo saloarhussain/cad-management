@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Designer Workstation | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-4 sm:px-8 pb-24 max-w-6xl mx-auto space-y-8">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Designer Workstation</p>
+      <h1 class="font-headline text-3xl font-black text-white uppercase tracking-tight mt-1">
+        {{ designer.fullName if designer else (user.email or 'Designer') }}
+      </h1>
+    </div>
+    <div class="flex gap-3">
+      <a href="/designer/profile" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-widest text-white">Edit Profile</a>
+      <a href="/portfolio" class="electric-gradient text-black px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest">My Portfolio</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6">
+      <p class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Active Jobs</p>
+      <p class="text-3xl font-black font-mono text-white mt-2">{{ active_jobs_count }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6">
+      <p class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Completed</p>
+      <p class="text-3xl font-black font-mono text-emerald-400 mt-2">{{ completed_jobs_count }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6">
+      <p class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Pending Payout</p>
+      <p class="text-3xl font-black font-mono text-[#F59E0B] mt-2">₹{{ "{:,.0f}".format(pending_payout) }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6">
+      <p class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Total Earned</p>
+      <p class="text-3xl font-black font-mono text-cyan-400 mt-2">₹{{ "{:,.0f}".format(total_earned) }}</p>
+    </div>
+  </div>
+
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 space-y-4">
+    <h2 class="text-sm font-black uppercase tracking-widest text-white">Assigned Queue</h2>
+    {% if projects %}
+      {% for p in projects %}
+      <a href="/projects/{{ p.id }}" class="block p-4 rounded-2xl bg-surface-container-lowest border border-white/5 hover:border-[#F59E0B]/40 flex items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm font-black text-white">{{ p.title }}</h3>
+          <p class="text-xs text-neutral-400 mt-0.5">{{ p.client or 'Client' }} • {{ p.status or 'Pending' }}</p>
+        </div>
+        <span class="text-xs font-bold text-[#F59E0B]">Open →</span>
+      </a>
+      {% endfor %}
+    {% else %}
+    <p class="text-xs text-neutral-500 py-8 text-center">No projects assigned yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

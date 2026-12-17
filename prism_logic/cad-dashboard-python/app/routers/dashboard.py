@@ -160,43 +160,13 @@ async def cancel_invoice(
         return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
 
 
-# Phase 2 module placeholders so all sidebar links render cleanly
-_PHASE2_MODULES = {
-    "explore": ("Explore", "explore", "Marketplace & Curated Design Tools"),
-    "inbox": ("Inbox", "mail", "Gmail Sync & Client Messaging"),
-    "transfer": ("Transfers", "cloud_upload", "Encrypted Asset Transfers"),
-    "render": ("Render", "photo_camera", "Cloud CAD Render Studio"),
-    "portfolio": ("Portfolio", "folder_special", "Public Portfolio & Product Gallery"),
-    "pricing": ("Pricing", "workspace_premium", "Subscription & Organization Plan"),
-}
-
-
 @router.get("/{module_path:path}")
-async def phase2_module_placeholder(
+async def not_found_fallback(
     request: Request,
     module_path: str,
     user: dict = Depends(require_user_or_redirect),
 ):
     clean = module_path.strip("/")
-    if clean not in _PHASE2_MODULES:
-        return templates.TemplateResponse(
-            request,
-            "module_placeholder.html",
-            {
-                "user": user,
-                "org": {},
-                "active_nav": "",
-                "plan_name": "Free",
-                "points": 0,
-                "notifications": [],
-                "unread_count": 0,
-                "module_title": "Page Not Found",
-                "module_icon": "help",
-                "module_desc": f"Route /{clean} is not yet migrated in the Python edition.",
-            },
-            status_code=404,
-        )
-    title, icon, desc = _PHASE2_MODULES[clean]
     db = sb.read_db(user["id"])
     org = normalize_seller_org_settings(db.get("settings"))
     notifications = db.get("notifications") or []
@@ -208,13 +178,14 @@ async def phase2_module_placeholder(
         {
             "user": user,
             "org": org,
-            "active_nav": clean.split("/")[0],
+            "active_nav": "",
             "plan_name": sub.get("plan") or "Free",
             "points": org.get("pointsBalance") or 0,
             "notifications": notifications,
             "unread_count": unread_count,
-            "module_title": title,
-            "module_icon": icon,
-            "module_desc": desc,
+            "module_title": "Page Not Found",
+            "module_icon": "help",
+            "module_desc": f"Route /{clean} was not found.",
         },
+        status_code=404,
     )

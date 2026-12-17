@@ -44,6 +44,15 @@ class Settings:
         or "cadonce-dev-session-secret-change-in-prod"
     )
     BASE_URL: str = os.getenv("NEXT_PUBLIC_BASE_URL", "https://cadonce.com")
+    APP_URL: str = os.getenv("NEXT_PUBLIC_APP_URL", "")
+    RAZORPAY_KEY_ID: str = os.getenv("RAZORPAY_KEY_ID", "")
+    RAZORPAY_KEY_SECRET: str = os.getenv("RAZORPAY_KEY_SECRET", "")
+    RAZORPAY_WEBHOOK_SECRET: str = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    CLOUDINARY_CLOUD_NAME: str = os.getenv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "")
+    CLOUDINARY_API_KEY: str = os.getenv("CLOUDINARY_API_KEY", "")
+    CLOUDINARY_API_SECRET: str = os.getenv("CLOUDINARY_API_SECRET", "")
     PLATFORM_NAME: str = "CADONCE"
 
 

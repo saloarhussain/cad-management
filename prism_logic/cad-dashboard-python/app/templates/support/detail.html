@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ ticket.subject }} | CADONCE Support{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-4 sm:px-8 pb-24 max-w-3xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <a href="{{ '/admin/support' if is_admin_view else '/support' }}" class="text-xs font-bold uppercase tracking-widest text-[#F59E0B]">← Back to Tickets</a>
+    {% if ticket.status != 'closed' %}
+    <form action="/support/{{ ticket.id }}/close" method="post">
+      <button type="submit" class="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-neutral-300 hover:text-white cursor-pointer">Close Ticket</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 sm:p-8 space-y-4">
+    <div class="flex items-center gap-2">
+      <span class="px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] text-[10px] font-black uppercase">{{ ticket.status }}</span>
+      <span class="px-2.5 py-1 rounded-full bg-white/5 text-neutral-300 text-[10px] font-black uppercase">{{ ticket.priority }}</span>
+    </div>
+    <h1 class="font-headline text-2xl font-black text-white">{{ ticket.subject }}</h1>
+    <p class="text-sm text-neutral-300 whitespace-pre-wrap">{{ ticket.description }}</p>
+  </div>
+
+  <div class="space-y-3">
+    {% for r in replies %}
+    <div class="p-4 rounded-2xl border {{ 'bg-[#F59E0B]/10 border-[#F59E0B]/30' if r.is_admin else 'bg-surface-container-low border-white/10' }}">
+      <p class="text-[10px] font-black uppercase tracking-widest {{ 'text-[#F59E0B]' if r.is_admin else 'text-cyan-400' }}">
+        {{ 'CADONCE Support' if r.is_admin else 'User Reply' }}
+      </p>
+      <p class="text-sm text-white mt-1 whitespace-pre-wrap">{{ r.message }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if ticket.status != 'closed' %}
+  <form action="/support/{{ ticket.id }}/reply" method="post" class="bg-surface-container-low border border-white/10 rounded-3xl p-6 space-y-4">
+    <input type="hidden" name="is_admin" value="{{ '1' if is_admin_view else '0' }}" />
+    <textarea name="message" rows="4" required placeholder="Write a reply..."
+      class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none"></textarea>
+    <button type="submit" class="electric-gradient text-black px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">Send Reply</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

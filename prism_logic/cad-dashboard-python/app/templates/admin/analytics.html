@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Founder Analytics | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-24 px-4 sm:px-8 pb-24 max-w-7xl mx-auto space-y-8">
+  {% if not authorized %}
+  <div class="max-w-md mx-auto mt-16 bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center space-y-4">
+    <span class="material-symbols-outlined text-4xl text-red-400">lock</span>
+    <h1 class="text-xl font-black uppercase text-white">Founder Access Only</h1>
+    <a href="/" class="inline-block px-6 py-3 rounded-xl bg-white/10 text-xs font-bold uppercase text-white">Return Home</a>
+  </div>
+  {% else %}
+  <div class="flex items-center justify-between">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Platform Command</p>
+      <h1 class="font-headline text-3xl font-black text-white uppercase mt-1">Founder Analytics</h1>
+    </div>
+    <a href="/admin/support" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-widest text-[#F59E0B]">Support Queue</a>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="bg-surface-container-low border border-white/10 rounded-2xl p-5">
+      <p class="text-[10px] font-bold uppercase text-neutral-400">Total Users</p>
+      <p class="text-3xl font-black font-mono text-white mt-1">{{ stats.totalUsers }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-2xl p-5">
+      <p class="text-[10px] font-bold uppercase text-neutral-400">Organizations</p>
+      <p class="text-3xl font-black font-mono text-[#F59E0B] mt-1">{{ stats.organizationCount }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-2xl p-5">
+      <p class="text-[10px] font-bold uppercase text-neutral-400">Designers</p>
+      <p class="text-3xl font-black font-mono text-cyan-400 mt-1">{{ stats.designerCount }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-2xl p-5">
+      <p class="text-[10px] font-bold uppercase text-neutral-400">Projects</p>
+      <p class="text-3xl font-black font-mono text-emerald-400 mt-1">{{ stats.totalProjects }}</p>
+    </div>
+    <div class="bg-surface-container-low border border-white/10 rounded-2xl p-5">
+      <p class="text-[10px] font-bold uppercase text-neutral-400">Tickets</p>
+      <p class="text-3xl font-black font-mono text-white mt-1">{{ stats.totalSupportTickets }}</p>
+    </div>
+  </div>
+
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 overflow-x-auto">
+    <h2 class="text-sm font-black uppercase tracking-widest text-white mb-4">Recent Accounts</h2>
+    <table class="w-full text-left text-xs">
+      <thead>
+        <tr class="text-neutral-500 border-b border-white/10">
+          <th class="py-2 pr-4">Email</th>
+          <th class="py-2 pr-4">Role</th>
+          <th class="py-2 pr-4">Organization</th>
+          <th class="py-2">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr class="border-b border-white/5">
+          <td class="py-2.5 pr-4 font-bold text-white">{{ u.email }}</td>
+          <td class="py-2.5 pr-4 uppercase text-[#F59E0B]">{{ (u.user_metadata or {}).get('role', 'user') }}</td>
+          <td class="py-2.5 pr-4 text-neutral-300">{{ (u.user_metadata or {}).get('organization_name', '-') }}</td>
+          <td class="py-2.5 text-neutral-500 font-mono">{{ (u.created_at or '')[:10] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

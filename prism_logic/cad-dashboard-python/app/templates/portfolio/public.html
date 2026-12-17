@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ designer.fullName if designer else 'Designer Portfolio' }} | CADONCE{% endblock %}
+
+{% block content %}
+<div class="{{ 'pt-24' if show_chrome else 'pt-10' }} px-4 sm:px-8 pb-24 max-w-6xl mx-auto space-y-10">
+  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div class="flex items-center gap-5">
+      <img src="{{ (designer.avatarUrl if designer and designer.avatarUrl else 'https://api.dicebear.com/7.x/shapes/svg?seed=' + authUserId) }}"
+        alt="Avatar" class="w-20 h-20 rounded-2xl object-cover border border-white/10" />
+      <div>
+        <span class="text-[10px] font-black uppercase tracking-widest text-[#F59E0B]">{{ designer.specialty if designer else 'CADONCE Designer' }}</span>
+        <h1 class="font-headline text-3xl font-black text-white mt-1">{{ designer.fullName if designer else 'Portfolio Showcase' }}</h1>
+        {% if designer and designer.skills %}
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          {% for sk in designer.skills %}
+          <span class="px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-neutral-300">{{ sk }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="text-left md:text-right">
+      <p class="text-[10px] font-black uppercase tracking-widest text-neutral-500">Completed Jobs</p>
+      <p class="text-4xl font-black font-mono text-[#F59E0B]">{{ completedJobsCount }}</p>
+    </div>
+  </div>
+
+  {% if items %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for item in items %}
+    <div class="bg-surface-container-low border border-white/10 rounded-3xl overflow-hidden flex flex-col">
+      <div class="h-56 bg-black">
+        {% if item.images and item.images[0] %}
+        <img src="{{ item.images[0] }}" alt="{{ item.title }}" class="w-full h-full object-cover" />
+        {% else %}
+        <div class="w-full h-full flex items-center justify-center text-neutral-600"><span class="material-symbols-outlined text-4xl">view_in_ar</span></div>
+        {% endif %}
+      </div>
+      <div class="p-5 space-y-2">
+        <span class="text-[10px] font-black uppercase tracking-widest text-cyan-400">{{ item.parsed.category }}</span>
+        <h2 class="text-lg font-black text-white">{{ item.title }}</h2>
+        <p class="text-xs text-neutral-400 line-clamp-3">{{ item.parsed.narrative }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-surface-container-low border border-dashed border-white/10 rounded-3xl p-14 text-center text-neutral-400 text-sm">
+    No portfolio items published yet.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -69,6 +69,77 @@ class SupabaseClient:
             return None
         return resp.json()
 
+    def reset_password_for_email(self, email: str, redirect_to: str) -> None:
+        resp = requests.post(
+            f"{self.url}/auth/v1/recover",
+            headers=self._auth_headers(),
+            json={"email": email.strip().lower(), "redirect_to": redirect_to},
+            timeout=15,
+        )
+        if not resp.ok:
+            data = resp.json() if resp.content else {}
+            raise SupabaseError(data.get("msg") or data.get("message") or "Failed to send password reset email.")
+
+    def update_user_password(self, access_token: str, password: str) -> Dict[str, Any]:
+        resp = requests.put(
+            f"{self.url}/auth/v1/user",
+            headers=self._auth_headers(access_token=access_token),
+            json={"password": password},
+            timeout=15,
+        )
+        data = resp.json() if resp.content else {}
+        if not resp.ok:
+            raise SupabaseError(data.get("msg") or data.get("message") or "Failed to update password.")
+        return data
+
+    def admin_create_user(
+        self,
+        email: str,
+        password: str,
+        user_metadata: Optional[Dict[str, Any]] = None,
+        email_confirm: bool = True,
+    ) -> Dict[str, Any]:
+        resp = requests.post(
+            f"{self.url}/auth/v1/admin/users",
+            headers=self._auth_headers(use_admin=True),
+            json={
+                "email": email.strip().lower(),
+                "password": password,
+                "email_confirm": email_confirm,
+                "user_metadata": user_metadata or {},
+            },
+            timeout=15,
+        )
+        data = resp.json() if resp.content else {}
+        if not resp.ok:
+            msg = data.get("msg") or data.get("message") or data.get("error_description") or "User creation failed"
+            raise SupabaseError(msg)
+        return data
+
+    def admin_get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
+        if not user_id:
+            return None
+        resp = requests.get(
+            f"{self.url}/auth/v1/admin/users/{user_id}",
+            headers=self._auth_headers(use_admin=True),
+            timeout=10,
+        )
+        if not resp.ok:
+            return None
+        return resp.json()
+
+    def admin_list_users(self, page: int = 1, per_page: int = 200) -> List[Dict[str, Any]]:
+        resp = requests.get(
+            f"{self.url}/auth/v1/admin/users",
+            headers=self._auth_headers(use_admin=True),
+            params={"page": str(page), "per_page": str(per_page)},
+            timeout=15,
+        )
+        if not resp.ok:
+            return []
+        data = resp.json() if resp.content else {}
+        return data.get("users") or []
+
     # --- PostgREST CRUD ---
 
     def select(
@@ -158,6 +229,79 @@ class SupabaseClient:
         )
         if not resp.ok:
             raise SupabaseError(f"Delete {table} failed: {resp.text}")
+
+    def upsert(
+        self,
+        table: str,
+        payload: Dict[str, Any],
+        *,
+        on_conflict: str = "user_id",
+        use_admin: bool = True,
+        access_token: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        headers = self._auth_headers(access_token=access_token, use_admin=use_admin)
+        headers["Prefer"] = "resolution=merge-duplicates,return=representation"
+        resp = requests.post(
+            f"{self.url}/rest/v1/{table}",
+            headers=headers,
+            params={"on_conflict": on_conflict},
+            json=payload,
+            timeout=15,
+        )
+        if not resp.ok:
+            raise SupabaseError(f"Upsert {table} failed: {resp.text}")
+        rows = resp.json()
+        return rows[0] if isinstance(rows, list) and rows else payload
+
+    # --- Storage helpers ---
+
+    def upload_storage_file(
+        self,
+        bucket: str,
+        path: str,
+        content: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> str:
+        clean_path = path.lstrip("/")
+        headers = {
+            "apikey": self.service_key or self.anon_key,
+            "Authorization": f"Bearer {self.service_key or self.anon_key}",
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        resp = requests.post(
+            f"{self.url}/storage/v1/object/{bucket}/{clean_path}",
+            headers=headers,
+            data=content,
+            timeout=60,
+        )
+        if not resp.ok:
+            raise SupabaseError(f"Storage upload {bucket}/{clean_path} failed: {resp.text}")
+        return clean_path
+
+    def create_signed_url(self, bucket: str, path: str, expires_in: int = 3600) -> str:
+        if not path:
+            return ""
+        clean_path = path.lstrip("/")
+        resp = requests.post(
+            f"{self.url}/storage/v1/object/sign/{bucket}/{clean_path}",
+            headers=self._auth_headers(use_admin=True),
+            json={"expiresIn": expires_in},
+            timeout=15,
+        )
+        if not resp.ok:
+            return ""
+        data = resp.json() if resp.content else {}
+        signed = data.get("signedURL") or data.get("signedUrl") or ""
+        if signed.startswith("/"):
+            return f"{self.url}/storage/v1{signed}"
+        if signed.startswith("http"):
+            return signed
+        return ""
+
+    def get_public_url(self, bucket: str, path: str) -> str:
+        clean_path = path.lstrip("/")
+        return f"{self.url}/storage/v1/object/public/{bucket}/{clean_path}"
 
     # --- Domain helpers ---
 

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set show_chrome = False %}
+{% block title %}Create Workstation | CADONCE{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#0c0a04] flex items-center justify-center px-6 py-12 relative overflow-hidden">
+  <div class="absolute -top-32 -left-32 w-96 h-96 bg-[#F59E0B]/10 blur-[120px] rounded-full pointer-events-none"></div>
+  <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-cyan-400/10 blur-[120px] rounded-full pointer-events-none"></div>
+
+  <div class="w-full max-w-md bg-surface-container-low border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl relative z-10">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)]">
+        <span class="material-symbols-outlined text-black font-black text-xl">architecture</span>
+      </div>
+      <div>
+        <h1 class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </h1>
+        <p class="text-[#F59E0B] text-[9px] font-bold mt-0.5 uppercase tracking-widest">Workstation Registration</p>
+      </div>
+    </div>
+
+    <div class="mb-6">
+      <h2 class="text-3xl font-headline font-black text-white tracking-[0.08em] uppercase italic">Initialize</h2>
+      <p class="text-white/40 text-[10px] mt-1 font-bold uppercase tracking-[0.2em]">Create your CADONCE account</p>
+    </div>
+
+    {% if error %}
+    <div class="p-4 bg-red-400/10 border border-red-400/20 rounded-xl text-red-400 text-xs font-bold flex items-center gap-3 mb-6">
+      <span class="material-symbols-outlined text-lg">error</span>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form action="/auth/signup" method="post" class="space-y-4">
+      <input type="hidden" name="redirect_to" value="{{ redirect_to }}" />
+
+      <div>
+        <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-2">Account Type</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="role" value="organization" class="sr-only peer" {% if role != 'designer' %}checked{% endif %} onchange="document.getElementById('name-label').textContent='Organization Name'" />
+            <div class="p-3 rounded-xl border border-white/10 peer-checked:border-[#F59E0B] peer-checked:bg-[#F59E0B]/10 text-center transition">
+              <span class="material-symbols-outlined text-lg text-[#F59E0B] block">corporate_fare</span>
+              <span class="text-[10px] font-black uppercase tracking-widest text-white">Organization</span>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="role" value="designer" class="sr-only peer" {% if role == 'designer' %}checked{% endif %} onchange="document.getElementById('name-label').textContent='Designer Full Name'" />
+            <div class="p-3 rounded-xl border border-white/10 peer-checked:border-[#F59E0B] peer-checked:bg-[#F59E0B]/10 text-center transition">
+              <span class="material-symbols-outlined text-lg text-cyan-400 block">badge</span>
+              <span class="text-[10px] font-black uppercase tracking-widest text-white">Designer</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label id="name-label" class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1.5">{{ 'Designer Full Name' if role == 'designer' else 'Organization Name' }}</label>
+        <input type="text" name="name" required value="{{ name }}" placeholder="Studio / Full Name"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3 px-4 text-sm text-white placeholder:text-neutral-600 outline-none transition" />
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1.5">WhatsApp Number</label>
+        <input type="text" name="whatsapp" value="{{ whatsapp }}" placeholder="+91 98765 43210"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3 px-4 text-sm text-white placeholder:text-neutral-600 outline-none transition" />
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1.5">Work Email</label>
+        <input type="email" name="email" required value="{{ email }}" placeholder="you@studio.com"
+          class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3 px-4 text-sm text-white placeholder:text-neutral-600 outline-none transition" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1.5">Password</label>
+          <input type="password" name="password" required minlength="6" placeholder="••••••"
+            class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3 px-4 text-sm text-white placeholder:text-neutral-600 outline-none transition" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1.5">Confirm</label>
+          <input type="password" name="confirm_password" required minlength="6" placeholder="••••••"
+            class="w-full bg-surface-container-lowest border border-white/10 focus:border-[#F59E0B] rounded-xl py-3 px-4 text-sm text-white placeholder:text-neutral-600 outline-none transition" />
+        </div>
+      </div>
+
+      <button type="submit" class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl shadow-yellow-400/20 active:scale-[0.99] transition-all cursor-pointer mt-2">
+        Create Workstation
+      </button>
+    </form>
+
+    <div class="mt-6 pt-5 border-t border-white/5 text-center text-[11px] font-bold">
+      <span class="text-neutral-500">Already registered?</span>
+      <a href="/auth/login" class="text-[#F59E0B] hover:underline uppercase tracking-widest ml-1">Sign In</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
