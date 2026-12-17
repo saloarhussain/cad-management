@@ -433,6 +433,7 @@ def compute_dashboard_context(
             "Total Revenue": [enrich_project(p) for p in filtered_projects if not is_project_cancelled(p)],
             "Expenses": [enrich_project(p) for p in filtered_projects if not is_project_cancelled(p) and str(p.get("designer") or "").strip()],
             "Pending": [enrich_project(p) for p in active_projects],
+            "Deadlines": [enrich_project(p) for p in upcoming_deadlines],
             "Payouts Due": [enrich_project(p) for p in payouts_due_projects],
         },
     }

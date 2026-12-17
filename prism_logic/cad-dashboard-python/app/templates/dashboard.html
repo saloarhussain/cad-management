@@ -132,7 +132,16 @@
         <h3 class="text-lg sm:text-xl font-headline font-black text-[#F59E0B] tracking-tight truncate">
           {{ stats.currency }}{{ "{:,}".format(stats.pending_revenue) }}
         </h3>
-        <p class="text-[11px] font-bold text-orange-500 tracking-wider mt-2">Pipeline</p>
+        <div class="mt-2">
+          <button
+            type="button"
+            onclick="event.stopPropagation(); openMetricModal('Deadlines')"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-bold tracking-wider transition cursor-pointer {{ 'bg-orange-500/10 border-orange-500/30 text-orange-400 hover:bg-orange-500/20' if upcoming_deadlines|length > 0 else 'bg-white/5 border-white/10 text-on-surface-variant/70 hover:text-white' }}"
+          >
+            <span class="material-symbols-outlined text-[12px]">schedule</span>
+            <span>{{ upcoming_deadlines|length }} {{ 'Deadline' if upcoming_deadlines|length == 1 else 'Deadlines' }}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -179,10 +188,10 @@
     </div>
   </div>
 
-  <!-- Main Content: Pending Jobs, Deadlines & Earnings Overview -->
+  <!-- Main Content: Pending Jobs & Earnings Overview -->
   <div class="flex flex-col gap-6" id="pending-jobs">
     <div class="flex flex-col gap-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
+      <div class="grid grid-cols-1 gap-6 items-start">
         <!-- Pending Jobs -->
         <section class="space-y-4">
           <div class="flex justify-between items-center px-2">
@@ -232,45 +241,6 @@
               </div>
               {% else %}
               <div class="text-center py-4 text-[10px] font-black text-[#cec7ab] uppercase tracking-widest">No pending jobs found</div>
-              {% endif %}
-            </div>
-          </div>
-        </section>
-
-        <!-- Deadlines -->
-        <section class="space-y-4">
-          <h3 class="font-headline font-bold text-lg tracking-tight px-2">Deadlines</h3>
-          <div class="rounded-2xl bg-surface-container-low shadow-2xl border border-white/5 overflow-hidden">
-            <div class="p-6 flex items-center justify-between w-full">
-              <h3 class="text-xl font-headline font-black text-[#F59E0B] tracking-tight leading-none">
-                {{ upcoming_deadlines|length }} {{ 'Deadline' if upcoming_deadlines|length == 1 else 'Deadlines' }}
-              </h3>
-              <button
-                type="button"
-                onclick="toggleDetailsPanel('deadlines-panel', this)"
-                class="flex items-center gap-1.5 px-4 py-2 border border-[#F59E0B]/30 rounded-lg text-[11px] font-bold text-[#F59E0B] tracking-wider hover:bg-[#F59E0B]/10 transition"
-              >
-                <span class="btn-label">Show Details</span>
-                <span class="material-symbols-outlined text-sm transition-transform duration-300">expand_more</span>
-              </button>
-            </div>
-            <div id="deadlines-panel" class="hidden border-t border-white/5 bg-black/15 px-6 py-4 space-y-3">
-              {% if upcoming_deadlines %}
-              <div class="divide-y divide-white/5 max-h-[300px] overflow-y-auto no-scrollbar">
-                {% for p in upcoming_deadlines %}
-                <div class="py-3 flex items-center justify-between gap-4">
-                  <div class="min-w-0">
-                    <h4 class="text-xs font-black uppercase text-white truncate">{{ p.title }}</h4>
-                    <p class="text-[8px] font-bold text-white/40 uppercase tracking-widest mt-0.5">{{ p.deadlineDate }}</p>
-                  </div>
-                  <a href="/projects/{{ p.id }}" class="px-3 py-1.5 bg-white/5 border border-white/10 hover:border-[#F59E0B]/40 hover:text-[#F59E0B] rounded-lg text-[9px] font-black text-white uppercase tracking-widest transition">
-                    Workspace
-                  </a>
-                </div>
-                {% endfor %}
-              </div>
-              {% else %}
-              <div class="text-center py-4 text-[11px] font-bold text-white/20 tracking-wider">No immediate deadlines</div>
               {% endif %}
             </div>
           </div>
@@ -718,7 +688,7 @@ function renderMetricProjects() {
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
             <a href="/projects/${escHtml(p.id)}" class="font-bold text-white hover:text-[#F59E0B] text-sm truncate block">${escHtml(p.title)}</a>
-            <p class="text-[11px] text-neutral-400 mt-0.5">${isExp ? "Designer" : "Client"}: <strong class="text-neutral-200">${escHtml(isExp ? (p.designer || "Unassigned") : (p.client || "Direct Client"))}</strong></p>
+            <p class="text-[11px] text-neutral-400 mt-0.5">${isExp ? "Designer" : "Client"}: <strong class="text-neutral-200">${escHtml(isExp ? (p.designer || "Unassigned") : (p.client || "Direct Client"))}</strong>${p.deadlineDate ? ` <span class="text-orange-400 font-mono ml-2">Due: ${escHtml(p.deadlineDate)}</span>` : ""}</p>
           </div>
           <div class="px-3 py-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] font-mono font-bold text-xs shrink-0">${escHtml(amt)}</div>
         </div>
