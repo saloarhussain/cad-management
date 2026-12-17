@@ -1,26 +1,34 @@
-<header id="cadonce-topbar" class="fixed top-0 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[200] flex justify-between items-center px-6 h-16 bg-[#0c0a04]/80 border-b border-white/5 backdrop-blur-xl shadow-[0_4px_20px_rgba(252,224,3,0.05)] transition-all duration-300">
+{% set _meta = (user.get('user_metadata') or {}) if user else {} %}
+{% set _is_designer = is_designer if is_designer is defined else ((_meta.get('role', '') | string | lower) == 'designer') %}
+{% set _display_org = (_meta.get('fullName') or _meta.get('full_name') or 'Active Designer') if _is_designer else (org.organizationName or 'Organization') %}
+<header id="cadonce-topbar" class="fixed top-0 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[200] flex justify-between items-center px-6 h-16 {{ 'bg-[#0c0a04]/95' if _is_designer else 'bg-[#0c0a04]/80' }} border-b border-white/5 backdrop-blur-xl shadow-[0_4px_20px_rgba(252,224,3,0.05)] transition-all duration-300">
   <div class="flex items-center gap-1.5 sm:gap-3">
     {% if active_nav != 'home' %}
     <button
       type="button"
       onclick="history.back()"
-      class="p-2 -ml-2 text-[#F59E0B] hover:bg-white/5 rounded-full transition-all active:scale-95 flex items-center justify-center"
+      class="p-2 -ml-2 text-[#F59E0B] hover:bg-white/5 rounded-full transition-all active:scale-95 group flex items-center justify-center relative"
       title="Navigate Back"
     >
-      <span class="material-symbols-outlined text-2xl">arrow_back</span>
+      <span class="material-symbols-outlined text-2xl group-hover:-translate-x-1 transition-transform">arrow_back</span>
+      <div class="absolute -bottom-1 w-0 h-0.5 bg-[#F59E0B] group-hover:w-full transition-all duration-300"></div>
     </button>
     {% endif %}
 
-    <div class="md:hidden flex items-center gap-2">
-      <a href="/" class="flex items-center gap-2">
-        <div class="size-9 bg-[#F59E0B] rounded-[10px] flex items-center justify-center text-black shrink-0">
+    <div class="md:hidden flex items-center gap-1.5 sm:gap-3">
+      <a href="{{ '/designer' if _is_designer else '/' }}" class="flex items-center gap-2.5 active:scale-95 transition-transform">
+        {% if active_nav == 'home' %}
+        <div class="size-9 bg-[#F59E0B] rounded-[10px] flex items-center justify-center text-black shadow-[0_0_15px_rgba(252,224,3,0.3)] shrink-0">
           <span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
         </div>
+        {% endif %}
         <div class="flex flex-col">
-          <span class="font-headline font-black tracking-tighter uppercase text-white text-sm italic leading-none">
+          <span class="font-headline font-black tracking-tighter uppercase text-white text-sm sm:text-base italic leading-none">
             CAD<span class="text-[#F59E0B]">ONCE</span>
           </span>
-          <span class="text-[#F59E0B] text-[8px] font-bold mt-0.5 leading-none">For Organizations</span>
+          <span class="text-[#F59E0B] text-[8px] font-bold mt-0.5 drop-shadow-[0_0_100px_rgba(252,224,3,0.5)] leading-none">
+            {{ 'For Designers' if _is_designer else 'For Organizations' }}
+          </span>
         </div>
       </a>
     </div>
@@ -28,35 +36,37 @@
     <form action="/clients" method="get" class="hidden md:flex items-center gap-4">
       <div class="relative group">
         <span class="absolute inset-y-0 left-3.5 flex items-center text-on-surface-variant pointer-events-none">
-          <span class="material-symbols-outlined text-[18px]">search</span>
+          <span class="material-symbols-outlined text-[18px] group-focus-within:text-[#F59E0B] transition-colors">search</span>
         </span>
         <input
           name="q"
-          class="bg-white/[0.03] border border-white/5 rounded-2xl pl-11 pr-4 py-2 md:w-40 lg:w-80 text-[11px] font-bold text-white placeholder:text-neutral-500 focus:bg-white/[0.05] focus:border-[#F59E0B]/30 outline-none transition-all"
+          class="bg-white/[0.03] border border-white/5 rounded-2xl pl-11 pr-4 py-2 md:w-40 lg:w-80 text-[11px] font-bold text-white placeholder:text-neutral-500 focus:bg-white/[0.05] focus:ring-1 focus:ring-[#F59E0B]/20 focus:border-[#F59E0B]/30 outline-none transition-all duration-300"
           placeholder="Search assets, projects, or designers..."
           type="text"
         />
       </div>
     </form>
 
-    <a href="/pricing" class="hidden sm:flex ml-2 items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:border-yellow-400/30 transition">
+    {% if not _is_designer %}
+    <a href="/pricing" class="hidden sm:flex ml-2 items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:border-yellow-400/30 transition-all active:scale-95 group">
       <span class="text-[8px] font-black uppercase tracking-[0.2em] {{ 'text-neutral-500' if plan_name == 'Free' else 'text-yellow-400' }}">{{ plan_name or 'Free' }}</span>
-      <span class="material-symbols-outlined text-[10px] text-neutral-500">workspace_premium</span>
+      <span class="material-symbols-outlined text-[10px] text-neutral-500 group-hover:text-yellow-400">workspace_premium</span>
     </a>
+    {% endif %}
 
-    <div class="ml-1 sm:ml-2 flex items-center gap-1.5 h-8 px-3 rounded-xl bg-yellow-400/10 border border-yellow-400/20 shrink-0">
+    <a href="/settings?tab=wallet" class="ml-1 sm:ml-2 flex items-center gap-1.5 h-8 px-3 rounded-xl bg-yellow-400/10 border border-yellow-400/20 hover:bg-yellow-400/20 transition-all active:scale-95 group relative overflow-hidden shrink-0">
       <span class="material-symbols-outlined text-[12px] text-yellow-400 font-black">toll</span>
       <span class="text-[10px] font-black text-yellow-400 uppercase tracking-tighter tabular-nums">
         {{ "{:,}".format(points or 0) }} <span class="hidden sm:inline text-[7px] opacity-70 ml-0.5">PTS</span>
       </span>
-    </div>
+    </a>
   </div>
 
   <div class="flex items-center gap-2 sm:gap-4">
     <div class="hidden lg:flex items-center gap-3 pr-4 border-r border-white/10">
       <div class="text-right">
         <p class="text-[10px] font-black text-white uppercase tracking-tighter">
-          {{ org.organizationName or 'Organization' }}
+          {{ _display_org }}
         </p>
         <p class="text-[7px] font-bold text-green-400 uppercase tracking-widest leading-none">Online</p>
       </div>
@@ -107,12 +117,12 @@
         <button
           id="user-menu-btn"
           type="button"
-          class="size-8 rounded-xl overflow-hidden border border-white/10 hover:border-[#F59E0B] transition-all cursor-pointer active:scale-95 shrink-0"
+          class="size-8 rounded-xl overflow-hidden border border-white/10 hover:border-[#F59E0B] transition-all cursor-pointer active:scale-95 group shrink-0"
           title="User Profile Menu"
         >
           <img
             alt="User Profile Avatar"
-            class="w-full h-full object-cover"
+            class="w-full h-full object-cover group-hover:scale-110 transition-transform"
             src="{{ org.avatarUrl or ('https://api.dicebear.com/7.x/shapes/svg?seed=' + (user.email or 'CADONCE')) }}"
           />
         </button>
@@ -120,21 +130,17 @@
         <div id="user-menu-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#0c0a04]/95 border border-white/10 p-2 shadow-2xl z-50 backdrop-blur-xl flex-col gap-1">
           <div class="px-3 py-2.5 border-b border-white/5 flex flex-col gap-0.5">
             <p class="text-[10px] font-black text-white uppercase tracking-tighter truncate">
-              {{ org.organizationName or 'Organization' }}
+              {{ _display_org }}
             </p>
-            <p class="text-[10px] text-neutral-400 truncate">{{ user.email }}</p>
+            <p class="text-[8px] font-bold text-neutral-400 truncate">{{ user.email }}</p>
           </div>
-          <a href="/" class="px-3 py-2 rounded-xl text-xs font-semibold text-neutral-200 hover:bg-white/5 hover:text-[#F59E0B] flex items-center gap-2">
-            <span class="material-symbols-outlined text-base">home</span>
-            <span>Dashboard</span>
-          </a>
-          <a href="/clients" class="px-3 py-2 rounded-xl text-xs font-semibold text-neutral-200 hover:bg-white/5 hover:text-[#F59E0B] flex items-center gap-2">
-            <span class="material-symbols-outlined text-base">badge</span>
-            <span>Clients</span>
+          <a href="{{ '/designer/profile' if _is_designer else '/settings' }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-300 hover:text-[#F59E0B] hover:bg-white/5 transition-all text-xs font-bold">
+            <span class="material-symbols-outlined text-[18px]">person</span>
+            <span>{{ 'Profile Workstation' if _is_designer else 'Dashboard Settings' }}</span>
           </a>
           <form action="/auth/logout" method="post" class="mt-1 pt-1 border-t border-white/5">
-            <button type="submit" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 flex items-center gap-2">
-              <span class="material-symbols-outlined text-base">logout</span>
+            <button type="submit" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all text-xs font-bold text-left cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">logout</span>
               <span>Sign Out</span>
             </button>
           </form>

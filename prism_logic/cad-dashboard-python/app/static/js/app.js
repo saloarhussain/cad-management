@@ -1,8 +1,12 @@
 document.addEventListener("DOMContentLoaded", () => {
   const collapsed = localStorage.getItem("cadonce_sidebar_collapsed") === "1";
-  if (collapsed) document.body.classList.add("sidebar-collapsed");
-
   const toggleBtn = document.getElementById("sidebar-toggle-btn");
+  if (collapsed) {
+    document.body.classList.add("sidebar-collapsed");
+    const icon = toggleBtn?.querySelector(".material-symbols-outlined");
+    if (icon) icon.textContent = "chevron_right";
+  }
+
   if (toggleBtn) {
     toggleBtn.addEventListener("click", () => {
       document.body.classList.toggle("sidebar-collapsed");
@@ -20,6 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
     userBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       userMenu.classList.toggle("hidden");
+      document.getElementById("notif-dropdown")?.classList.add("hidden");
     });
     document.addEventListener("click", () => userMenu.classList.add("hidden"));
   }
@@ -30,4 +35,8 @@ function toggleModal(id, open) {
   if (!el) return;
   if (open) el.classList.remove("hidden");
   else el.classList.add("hidden");
+}
+
+function toggleMobileDrawer(open) {
+  toggleModal("mobile-nav-drawer", open);
 }

@@ -81,6 +81,27 @@ html, body {
 body.sidebar-collapsed #cadonce-sidebar {
   width: 5rem;
 }
+body.sidebar-collapsed #cadonce-sidebar .sidebar-inner {
+  padding: 1rem;
+  align-items: center;
+}
+body.sidebar-collapsed #cadonce-sidebar .sidebar-brand,
+body.sidebar-collapsed #cadonce-sidebar .sidebar-nav,
+body.sidebar-collapsed #cadonce-sidebar .sidebar-cta-wrap {
+  align-items: center;
+  justify-content: center;
+}
+body.sidebar-collapsed #cadonce-sidebar .sidebar-link {
+  justify-content: center;
+  padding: 0.75rem;
+  width: 3rem;
+  height: 3rem;
+}
+body.sidebar-collapsed #cadonce-sidebar .sidebar-cta {
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+}
 body.sidebar-collapsed #cadonce-sidebar .sidebar-label,
 body.sidebar-collapsed #cadonce-sidebar .sidebar-brand-text,
 body.sidebar-collapsed #cadonce-sidebar .sidebar-active-dot,
