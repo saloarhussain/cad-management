@@ -436,48 +436,117 @@
 </div>
 
 <!-- Date Filter Modal -->
+{% set _sel_yr = (selected_date_iso[:4] | int) if selected_date_iso else 2026 %}
+{% set _sel_mo = selected_date_iso[5:7] if selected_date_iso else '01' %}
+{% set _filter_years = available_years if (available_years is defined and available_years) else [_sel_yr, _sel_yr - 1] %}
+{% if _sel_yr not in _filter_years %}{% set _filter_years = ([_sel_yr] + _filter_years) | sort(reverse=true) %}{% endif %}
+{% set _month_names = [('01', 'January'), ('02', 'February'), ('03', 'March'), ('04', 'April'), ('05', 'May'), ('06', 'June'), ('07', 'July'), ('08', 'August'), ('09', 'September'), ('10', 'October'), ('11', 'November'), ('12', 'December')] %}
 <div id="date-filter-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center p-6">
   <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" onclick="toggleModal('date-filter-modal', false)"></div>
-  <form method="get" action="/" class="relative w-full max-w-sm bg-surface-container border border-outline-variant/30 rounded-2xl shadow-2xl p-6 space-y-5">
+  <form method="get" action="/" onsubmit="syncDashboardFilterBeforeSubmit()" class="relative w-full max-w-sm bg-surface-container border border-outline-variant/30 rounded-2xl shadow-2xl p-6">
     <input type="hidden" name="currency" value="{{ stats.currency }}" />
     <input type="hidden" name="earnings_view" value="{{ earnings_view }}" />
     <input type="hidden" name="earnings_year" value="{{ earnings_year }}" />
-    <div class="flex justify-between items-center">
+    <input type="hidden" name="filter_mode" id="filter-mode-hidden" value="{{ filter_mode }}" />
+    <input type="hidden" name="selected_date" id="selected-date-hidden" value="{{ selected_date_iso }}" />
+
+    <div class="flex justify-between items-center mb-6">
       <h3 class="font-headline font-black text-lg text-on-surface">Select Range</h3>
       <button type="button" onclick="toggleModal('date-filter-modal', false)" class="text-on-surface-variant hover:text-on-surface">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
 
-    <div>
-      <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">Filter Mode</label>
-      <select name="filter_mode" id="filter-mode-select" onchange="toggleDateInputs(this.value)" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white">
-        <option value="day" {% if filter_mode == 'day' %}selected{% endif %}>Daily</option>
-        <option value="month" {% if filter_mode == 'month' %}selected{% endif %}>Monthly</option>
-        <option value="year" {% if filter_mode == 'year' %}selected{% endif %}>Yearly</option>
-        <option value="custom" {% if filter_mode == 'custom' %}selected{% endif %}>Custom Range</option>
-      </select>
-    </div>
-
-    <div id="single-date-group" class="{% if filter_mode == 'custom' %}hidden{% endif %}">
-      <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">Reference Date</label>
-      <input type="date" name="selected_date" value="{{ selected_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white" />
-    </div>
-
-    <div id="custom-date-group" class="grid grid-cols-2 gap-3 {% if filter_mode != 'custom' %}hidden{% endif %}">
-      <div>
-        <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">From</label>
-        <input type="date" name="start_date" value="{{ start_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-3 text-xs text-white" />
+    <div class="space-y-6">
+      <!-- Mode Selector -->
+      <div class="flex p-1 bg-zinc-900 rounded-xl border border-white/5 overflow-x-auto no-scrollbar">
+        {% for mode in ['day', 'month', 'year', 'custom'] %}
+        <button
+          type="button"
+          data-filter-tab="{{ mode }}"
+          onclick="setDashboardFilterMode('{{ mode }}')"
+          class="flex-1 min-w-[60px] py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all cursor-pointer {{ 'bg-[#F59E0B] text-zinc-950 shadow-lg' if filter_mode == mode else 'text-on-surface-variant hover:text-on-surface' }}"
+        >
+          {{ mode }}
+        </button>
+        {% endfor %}
       </div>
-      <div>
-        <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest">To</label>
-        <input type="date" name="end_date" value="{{ end_date_iso }}" class="mt-2 w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-3 text-xs text-white" />
-      </div>
-    </div>
 
-    <button type="submit" class="w-full py-3.5 rounded-xl electric-gradient text-zinc-950 font-black uppercase tracking-widest text-[11px]">
-      Apply Filter
-    </button>
+      <!-- Date Input Area -->
+      <div class="space-y-4">
+        <div id="filter-panel-day" class="space-y-2 {% if filter_mode != 'day' %}hidden{% endif %}">
+          <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">Pick a Day</label>
+          <input
+            type="date"
+            id="filter-day-input"
+            value="{{ selected_date_iso }}"
+            class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all color-scheme-dark"
+          />
+        </div>
+
+        <div id="filter-panel-month" class="grid grid-cols-2 gap-4 {% if filter_mode != 'month' %}hidden{% endif %}">
+          <div class="space-y-2">
+            <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">Month</label>
+            <select
+              id="filter-month-select"
+              class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all"
+            >
+              {% for m_val, m_label in _month_names %}
+              <option value="{{ m_val }}" {% if m_val == _sel_mo %}selected{% endif %}>{{ m_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="space-y-2">
+            <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">Year</label>
+            <select
+              id="filter-month-year-select"
+              class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all"
+            >
+              {% for yr in _filter_years %}
+              <option value="{{ yr }}" {% if yr == _sel_yr %}selected{% endif %}>{{ yr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div id="filter-panel-year" class="space-y-2 {% if filter_mode != 'year' %}hidden{% endif %}">
+          <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">Select Year</label>
+          <select
+            id="filter-year-select"
+            class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all"
+          >
+            {% for yr in _filter_years %}
+            <option value="{{ yr }}" {% if yr == _sel_yr %}selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div id="filter-panel-custom" class="grid grid-cols-2 gap-4 {% if filter_mode != 'custom' %}hidden{% endif %}">
+          <div class="space-y-2">
+            <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">From</label>
+            <input
+              type="date"
+              name="start_date"
+              value="{{ start_date_iso }}"
+              class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all color-scheme-dark"
+            />
+          </div>
+          <div class="space-y-2">
+            <label class="text-[9px] font-black text-on-surface-variant uppercase tracking-widest ml-1">To</label>
+            <input
+              type="date"
+              name="end_date"
+              value="{{ end_date_iso }}"
+              class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-on-surface focus:outline-none focus:border-[#F59E0B]/50 transition-all color-scheme-dark"
+            />
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="w-full py-4 rounded-xl electric-gradient text-zinc-950 font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#F59E0B]/20 hover:scale-[1.02] active:scale-95 transition-all mt-4 cursor-pointer">
+        Apply Filter
+      </button>
+    </div>
   </form>
 </div>
 
@@ -635,9 +704,36 @@ function highlightChartPoint(idx) {
   });
 }
 
-function toggleDateInputs(mode) {
-  document.getElementById("single-date-group").classList.toggle("hidden", mode === "custom");
-  document.getElementById("custom-date-group").classList.toggle("hidden", mode !== "custom");
+function setDashboardFilterMode(mode) {
+  const hiddenMode = document.getElementById("filter-mode-hidden");
+  if (hiddenMode) hiddenMode.value = mode;
+  document.querySelectorAll("[data-filter-tab]").forEach((btn) => {
+    const isActive = btn.getAttribute("data-filter-tab") === mode;
+    btn.className = "flex-1 min-w-[60px] py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all cursor-pointer " + (
+      isActive ? "bg-[#F59E0B] text-zinc-950 shadow-lg" : "text-on-surface-variant hover:text-on-surface"
+    );
+  });
+  ["day", "month", "year", "custom"].forEach((m) => {
+    const panel = document.getElementById(`filter-panel-${m}`);
+    if (panel) panel.classList.toggle("hidden", m !== mode);
+  });
+}
+
+function syncDashboardFilterBeforeSubmit() {
+  const mode = (document.getElementById("filter-mode-hidden") || {}).value || "month";
+  const hiddenDate = document.getElementById("selected-date-hidden");
+  if (!hiddenDate) return;
+  if (mode === "day") {
+    const dayInput = document.getElementById("filter-day-input");
+    if (dayInput && dayInput.value) hiddenDate.value = dayInput.value;
+  } else if (mode === "month") {
+    const mo = (document.getElementById("filter-month-select") || {}).value || "01";
+    const yr = (document.getElementById("filter-month-year-select") || {}).value || new Date().getFullYear();
+    hiddenDate.value = `${yr}-${mo}-01`;
+  } else if (mode === "year") {
+    const yr = (document.getElementById("filter-year-select") || {}).value || new Date().getFullYear();
+    hiddenDate.value = `${yr}-01-01`;
+  }
 }
 
 function openMetricModal(metric) {
