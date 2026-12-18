@@ -302,8 +302,9 @@ async def gst_table_13_export(
     buf.seek(0)
     month_suffix = f"_{calendar.month_abbr[selected_month].lower()}" if selected_month else ""
     filename = f"gstr1_table13_FY_{selected_fy}_{selected_period}{month_suffix}.csv"
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
     return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+        iter([csv_bytes]),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

@@ -227,9 +227,10 @@ async def export_team_csv(user: dict = Depends(require_user_or_redirect)):
             ", ".join(c.get("skills_list") or []),
         ])
     buf.seek(0)
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
     return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+        iter([csv_bytes]),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="cadonce_team_export.csv"'},
     )
 

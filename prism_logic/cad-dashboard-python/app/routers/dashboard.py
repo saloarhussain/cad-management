@@ -121,9 +121,10 @@ async def export_dashboard_csv(
 
     buf.seek(0)
     filename = f"CADONCE_Export_{filter_mode}_{datetime.now().strftime('%Y-%m-%d')}.csv"
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
     return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+        iter([csv_bytes]),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

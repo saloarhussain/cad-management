@@ -166,9 +166,10 @@ async def export_clients_csv(user: dict = Depends(require_user_or_redirect)):
             c["live_count"],
         ])
     buf.seek(0)
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
     return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+        iter([csv_bytes]),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="CADONCE_Clients.csv"'},
     )
 
