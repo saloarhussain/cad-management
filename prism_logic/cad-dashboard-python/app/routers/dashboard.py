@@ -7,7 +7,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from app.auth import require_user_or_redirect
 from app.config import BASE_DIR
-from app.services.currency import get_currency_symbol
+from app.services.currency import (
+    convert_currency,
+    get_currency_symbol,
+    get_live_rates,
+    parse_numeric_amount,
+    resolve_currency_code,
+)
 from app.services.dashboard import (
     compute_dashboard_context,
     get_effective_expense,
@@ -88,31 +94,62 @@ async def export_dashboard_csv(
     selected_date: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    currency: str = "₹",
     user: dict = Depends(require_user_or_redirect),
 ):
     db = sb.read_db(user["id"])
+    target_code = resolve_currency_code(currency, "INR")
+    target_sym = get_currency_symbol(target_code)
+    rates = get_live_rates()
     ctx = compute_dashboard_context(
         db,
-        filter_mode=filter_mode,
+        filter_mode=filter_mode if filter_mode in {"day", "month", "year", "custom"} else "month",
         selected_date_str=selected_date,
         start_date_str=start_date,
         end_date_str=end_date,
+        display_currency=target_sym,
     )
     rows = ctx["metric_lists"].get("Total Revenue") or []
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
-        ["InvoiceNo", "Title", "Client", "Designer", "Status", "Revenue", "Expense", "PaymentStatus", "PayoutStatus", "CreatedAt", "Deadline"]
+        [
+            "InvoiceNo",
+            "Title",
+            "Client",
+            "Designer",
+            "Status",
+            f"Revenue ({target_code})",
+            f"Expense ({target_code})",
+            "PaymentStatus",
+            "PayoutStatus",
+            "CreatedAt",
+            "Deadline",
+        ]
     )
     for p in rows:
+        rev_conv = convert_currency(
+            parse_numeric_amount(p.get("revenue")),
+            p.get("revenueCurrency"),
+            target_code,
+            rates,
+            "USD",
+        )
+        exp_conv = convert_currency(
+            get_effective_expense(p),
+            p.get("expenseCurrency"),
+            target_code,
+            rates,
+            "INR",
+        )
         writer.writerow([
             get_invoice_number(p),
             p.get("title") or "",
             p.get("client") or "",
             p.get("designer") or "Unassigned",
             p.get("status") or "",
-            f"{get_currency_symbol(p.get('revenueCurrency') or 'USD')}{p.get('revenue') or 0}",
-            f"{get_currency_symbol(p.get('expenseCurrency') or 'INR')}{get_effective_expense(p)}",
+            f"{target_sym}{rev_conv}",
+            f"{target_sym}{exp_conv}",
             p.get("paymentStatus") or "Unpaid",
             "Paid" if is_project_paid_out(p) else (p.get("payoutStatus") or "Pending"),
             p.get("createdAt") or "N/A",
@@ -120,7 +157,7 @@ async def export_dashboard_csv(
         ])
 
     buf.seek(0)
-    filename = f"CADONCE_Export_{filter_mode}_{datetime.now().strftime('%Y-%m-%d')}.csv"
+    filename = f"CADONCE_Export_{filter_mode}_{target_code}_{datetime.now().strftime('%Y-%m-%d')}.csv"
     csv_bytes = buf.getvalue().encode("utf-8-sig")
     return StreamingResponse(
         iter([csv_bytes]),
