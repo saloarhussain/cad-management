@@ -19,7 +19,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-      <a href="/api/gst-table-13/export?fy={{ selected_fy | urlencode }}&period={{ selected_period | urlencode }}&start_date={{ start_date_str | urlencode }}&end_date={{ end_date_str | urlencode }}" class="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+      <a href="/api/gst-table-13/export?fy={{ selected_fy | urlencode }}&period={{ selected_period | urlencode }}{% if selected_month %}&month={{ selected_month }}{% endif %}&start_date={{ start_date_str | urlencode }}&end_date={{ end_date_str | urlencode }}" class="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
         <span class="material-symbols-outlined text-sm text-[#F59E0B]">download</span>
         Export CSV
       </a>
@@ -31,8 +31,8 @@
   </div>
 
   <!-- Filter Controls -->
-  <form method="get" action="/gst-table-13" class="glass-panel border border-white/10 rounded-3xl p-5 mb-8">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+  <form id="gst-filter-form" method="get" action="/gst-table-13" class="glass-panel border border-white/10 rounded-3xl p-5 mb-8">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
       <div>
         <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Financial Year</label>
         <select name="fy" onchange="this.form.submit()" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
@@ -43,8 +43,8 @@
       </div>
 
       <div>
-        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Period Preset</label>
-        <select name="period" onchange="this.form.submit()" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Quarter / Period Preset</label>
+        <select id="gst-period-select" name="period" onchange="window.gstOnPeriodChange(this.form)" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
           <option value="full_fy" {% if selected_period == 'full_fy' %}selected{% endif %}>Full Financial Year</option>
           <option value="this_month" {% if selected_period == 'this_month' %}selected{% endif %}>This Month</option>
           <option value="last_month" {% if selected_period == 'last_month' %}selected{% endif %}>Last Month</option>
@@ -57,13 +57,36 @@
       </div>
 
       <div>
+        <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Month (Period)</label>
+        <select id="gst-month-select" name="month" onchange="window.gstOnMonthChange(this)" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
+          {% if selected_period in quarter_months %}
+          <option value="" {% if not selected_month %}selected{% endif %}>All Months ({{ quarter_labels[selected_period].split('(')[1].rstrip(')') }})</option>
+          {% for m_num, m_name in quarter_months[selected_period] %}
+          <option value="{{ m_num }}" {% if selected_month == m_num %}selected{% endif %}>{{ m_name }}</option>
+          {% endfor %}
+          {% else %}
+          <option value="" selected>All Months</option>
+          {% for q_key, q_months in quarter_months.items() %}
+          <optgroup label="{{ quarter_labels[q_key] }}">
+            {% for m_num, m_name in q_months %}
+            <option value="{{ m_num }}" data-quarter="{{ q_key }}">{{ m_name }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+          {% endif %}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end mt-4 pt-4 border-t border-white/5">
+      <div>
         <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">From Date</label>
-        <input type="date" name="start_date" value="{{ start_date_str }}" onclick="document.querySelector('select[name=period]').value='custom'" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
+        <input type="date" name="start_date" value="{{ start_date_str }}" onclick="window.gstOnCustomDate()" oninput="window.gstOnCustomDate()" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
       </div>
 
       <div>
         <label class="block text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">To Date</label>
-        <input type="date" name="end_date" value="{{ end_date_str }}" onclick="document.querySelector('select[name=period]').value='custom'" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
+        <input type="date" name="end_date" value="{{ end_date_str }}" onclick="window.gstOnCustomDate()" oninput="window.gstOnCustomDate()" class="w-full bg-[#0e0e10] border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
       </div>
 
       <div>
@@ -191,4 +214,28 @@
     {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.gstOnPeriodChange = function (form) {
+    var monthSel = document.getElementById('gst-month-select');
+    if (monthSel) monthSel.value = '';
+    form.submit();
+  };
+  window.gstOnMonthChange = function (monthSel) {
+    var periodSel = document.getElementById('gst-period-select');
+    var selectedOpt = monthSel.options[monthSel.selectedIndex];
+    if (selectedOpt && selectedOpt.dataset && selectedOpt.dataset.quarter && periodSel) {
+      periodSel.value = selectedOpt.dataset.quarter;
+    }
+    monthSel.form.submit();
+  };
+  window.gstOnCustomDate = function () {
+    var periodSel = document.getElementById('gst-period-select');
+    var monthSel = document.getElementById('gst-month-select');
+    if (periodSel) periodSel.value = 'custom';
+    if (monthSel) monthSel.value = '';
+  };
+</script>
 {% endblock %}

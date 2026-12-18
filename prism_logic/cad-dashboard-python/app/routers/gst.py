@@ -23,8 +23,40 @@ router = APIRouter()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
+QUARTER_MONTHS: Dict[str, List[Tuple[int, str]]] = {
+    "q1": [(4, "April"), (5, "May"), (6, "June")],
+    "q2": [(7, "July"), (8, "August"), (9, "September")],
+    "q3": [(10, "October"), (11, "November"), (12, "December")],
+    "q4": [(1, "January"), (2, "February"), (3, "March")],
+}
+
+QUARTER_LABELS: Dict[str, str] = {
+    "q1": "Q1 (Apr - Jun)",
+    "q2": "Q2 (Jul - Sep)",
+    "q3": "Q3 (Oct - Dec)",
+    "q4": "Q4 (Jan - Mar)",
+}
+
+VALID_PERIODS = {"full_fy", "this_month", "last_month", "q1", "q2", "q3", "q4", "custom"}
+
+
+def _normalize_month(period: str, month: Optional[str]) -> Optional[int]:
+    if period not in QUARTER_MONTHS or not month:
+        return None
+    try:
+        m = int(str(month).strip())
+    except ValueError:
+        return None
+    valid_months = {m_num for m_num, _ in QUARTER_MONTHS[period]}
+    return m if m in valid_months else None
+
+
 def _resolve_period_dates(
-    fy: str, period: str, start_date: str = "", end_date: str = ""
+    fy: str,
+    period: str,
+    start_date: str = "",
+    end_date: str = "",
+    month: Optional[int] = None,
 ) -> Tuple[datetime, datetime, str, str]:
     parts = fy.split("-")
     try:
@@ -36,6 +68,15 @@ def _resolve_period_dates(
         end_yr = start_yr + 1
 
     now = datetime.now()
+    if period in QUARTER_MONTHS and month is not None:
+        valid_months = {m_num for m_num, _ in QUARTER_MONTHS[period]}
+        if month in valid_months:
+            y = end_yr if month <= 3 else start_yr
+            last_day = calendar.monthrange(y, month)[1]
+            s_dt = datetime(y, month, 1)
+            e_dt = datetime(y, month, last_day, 23, 59, 59)
+            return s_dt, e_dt, s_dt.strftime("%Y-%m-%d"), e_dt.strftime("%Y-%m-%d")
+
     if period == "this_month":
         last_day = calendar.monthrange(now.year, now.month)[1]
         s_dt = datetime(now.year, now.month, 1)
@@ -78,8 +119,11 @@ def _compute_table13(
     period: str,
     start_date: str = "",
     end_date: str = "",
+    month: Optional[int] = None,
 ) -> Dict[str, Any]:
-    s_dt, e_dt, s_str, e_str = _resolve_period_dates(selected_fy, period, start_date, end_date)
+    s_dt, e_dt, s_str, e_str = _resolve_period_dates(
+        selected_fy, period, start_date, end_date, month
+    )
     rates = get_live_rates()
 
     rows: List[Dict[str, Any]] = []
@@ -164,6 +208,7 @@ async def gst_table_13_page(
     request: Request,
     fy: Optional[str] = None,
     period: str = "full_fy",
+    month: Optional[str] = None,
     start_date: str = "",
     end_date: str = "",
     user: dict = Depends(require_user_or_redirect),
@@ -182,10 +227,17 @@ async def gst_table_13_page(
     fy_options = sorted(set(fy_options))
 
     selected_fy = fy if fy in fy_options else current_fy
-    valid_periods = {"full_fy", "this_month", "last_month", "q1", "q2", "q3", "q4", "custom"}
-    selected_period = period if period in valid_periods else "full_fy"
+    selected_period = period if period in VALID_PERIODS else "full_fy"
+    selected_month = _normalize_month(selected_period, month)
 
-    report = _compute_table13(db.get("projects") or [], selected_fy, selected_period, start_date, end_date)
+    report = _compute_table13(
+        db.get("projects") or [],
+        selected_fy,
+        selected_period,
+        start_date,
+        end_date,
+        selected_month,
+    )
 
     return templates.TemplateResponse(
         request,
@@ -201,6 +253,9 @@ async def gst_table_13_page(
             "fy_options": fy_options,
             "selected_fy": selected_fy,
             "selected_period": selected_period,
+            "selected_month": selected_month,
+            "quarter_months": QUARTER_MONTHS,
+            "quarter_labels": QUARTER_LABELS,
             **report,
         },
     )
@@ -210,13 +265,23 @@ async def gst_table_13_page(
 async def gst_table_13_export(
     fy: Optional[str] = None,
     period: str = "full_fy",
+    month: Optional[str] = None,
     start_date: str = "",
     end_date: str = "",
     user: dict = Depends(require_user_or_redirect),
 ):
     db = sb.read_db(user["id"])
     selected_fy = fy or get_indian_financial_year()
-    report = _compute_table13(db.get("projects") or [], selected_fy, period, start_date, end_date)
+    selected_period = period if period in VALID_PERIODS else "full_fy"
+    selected_month = _normalize_month(selected_period, month)
+    report = _compute_table13(
+        db.get("projects") or [],
+        selected_fy,
+        selected_period,
+        start_date,
+        end_date,
+        selected_month,
+    )
 
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -235,7 +300,8 @@ async def gst_table_13_export(
         ])
 
     buf.seek(0)
-    filename = f"gstr1_table13_FY_{selected_fy}_{period}.csv"
+    month_suffix = f"_{calendar.month_abbr[selected_month].lower()}" if selected_month else ""
+    filename = f"gstr1_table13_FY_{selected_fy}_{selected_period}{month_suffix}.csv"
     return StreamingResponse(
         iter([buf.getvalue()]),
         media_type="text/csv",
