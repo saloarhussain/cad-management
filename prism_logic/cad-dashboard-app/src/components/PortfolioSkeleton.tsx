@@ -223,61 +223,63 @@ export function PortfolioSidebarSkeleton() {
 
 export function DesignerPortfolioSkeleton() {
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white font-sans antialiased pb-32 relative overflow-x-hidden animate-in fade-in duration-300">
-      <main className="w-full px-4 sm:px-8 xl:px-12 pt-24 max-w-[1720px] mx-auto">
-        {/* Bento Header & Stats Skeleton */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-16 relative z-10">
-          {/* Big Card */}
-          <div className="lg:col-span-8 bg-[#14161E]/90 backdrop-blur-md border border-[#282D3C] rounded-[32px] p-8 sm:p-12 shadow-2xl relative overflow-hidden flex flex-col justify-between skeleton-card">
+    <div className="min-h-screen bg-[#0b0c0e] text-white font-sans antialiased pb-28 relative overflow-x-hidden animate-in fade-in duration-300">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 max-w-[1680px] mx-auto space-y-8">
+        {/* Bento Header & 2x2 Stats Skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-8 bg-[#121419] border border-white/[0.07] rounded-3xl p-6 sm:p-8 lg:p-10 skeleton-card flex flex-col justify-between gap-8">
             <div className="space-y-4">
-              <div className="h-7 w-28 bg-white/10 rounded-full skeleton-shimmer mb-6" />
-              <div className="h-12 w-64 bg-white/10 rounded-xl skeleton-shimmer mb-4" />
+              <div className="flex gap-2">
+                <div className="h-6 w-24 bg-white/10 rounded-full skeleton-shimmer" />
+                <div className="h-6 w-28 bg-white/10 rounded-full skeleton-shimmer" />
+              </div>
+              <div className="h-10 w-56 bg-white/10 rounded-xl skeleton-shimmer" />
               <div className="h-4 w-96 max-w-full bg-white/10 rounded skeleton-shimmer" />
-              <div className="h-4 w-72 max-w-full bg-white/10 rounded skeleton-shimmer" />
+              <div className="h-9 w-72 max-w-full bg-white/10 rounded-xl skeleton-shimmer" />
             </div>
-            <div className="flex flex-wrap items-center gap-4 mt-12">
-              <div className="h-12 w-36 bg-white/10 rounded-2xl skeleton-shimmer" />
-              <div className="h-12 w-36 bg-white/10 rounded-2xl skeleton-shimmer" />
+            <div className="flex flex-wrap gap-3">
+              <div className="h-11 w-36 bg-white/10 rounded-xl skeleton-shimmer" />
+              <div className="h-11 w-36 bg-white/10 rounded-xl skeleton-shimmer" />
+              <div className="h-11 w-28 bg-white/10 rounded-xl skeleton-shimmer" />
             </div>
           </div>
 
-          {/* Stats Column */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
-            <div className="flex-1 bg-[#14161E]/90 backdrop-blur-md border border-[#282D3C] rounded-[32px] p-8 skeleton-card flex flex-col justify-center">
-              <div className="h-3 w-32 bg-white/10 rounded skeleton-shimmer mb-3" />
-              <div className="h-14 w-20 bg-white/10 rounded-lg skeleton-shimmer" />
-            </div>
-            <div className="flex-1 grid grid-cols-2 gap-6">
-              <div className="bg-[#14161E]/90 backdrop-blur-md border border-[#282D3C] rounded-[24px] p-6 sm:p-8 skeleton-card flex flex-col justify-center">
-                <div className="h-3 w-20 bg-white/10 rounded skeleton-shimmer mb-2" />
-                <div className="h-9 w-12 bg-white/10 rounded-lg skeleton-shimmer" />
+          <div className="lg:col-span-4 grid grid-cols-2 gap-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="bg-[#121419] border border-white/[0.07] rounded-3xl p-5 sm:p-6 skeleton-card flex flex-col justify-between gap-4">
+                <div className="w-9 h-9 bg-white/10 rounded-xl skeleton-shimmer" />
+                <div className="space-y-2">
+                  <div className="h-9 w-14 bg-white/10 rounded-lg skeleton-shimmer" />
+                  <div className="h-3 w-20 bg-white/10 rounded skeleton-shimmer" />
+                </div>
               </div>
-              <div className="bg-[#14161E]/90 backdrop-blur-md border border-[#282D3C] rounded-[24px] p-6 sm:p-8 skeleton-card flex flex-col justify-center">
-                <div className="h-3 w-20 bg-white/10 rounded skeleton-shimmer mb-2" />
-                <div className="h-9 w-12 bg-white/10 rounded-lg skeleton-shimmer" />
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* Featured Work Masonry Skeleton */}
-        <section className="mb-24 relative z-10">
-          <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#282D3C]">
-            <div className="h-6 w-44 bg-white/10 rounded skeleton-shimmer" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[0, 1, 2, 3, 4, 5, 6, 7].map(idx => (
-              <div key={idx} className="rounded-[24px] overflow-hidden bg-[#08090C] border border-[#282D3C] aspect-[3/4] skeleton-card relative">
-                <div className="w-full h-full bg-white/[0.04] skeleton-shimmer" />
-                <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                  <div className="h-4 w-24 bg-white/10 rounded skeleton-shimmer" />
-                  <div className="h-6 w-40 bg-white/10 rounded skeleton-shimmer" />
+        {/* Sticky Toolbar Skeleton */}
+        <div className="h-12 bg-[#121419] border border-white/[0.06] rounded-2xl skeleton-shimmer" />
+
+        {/* Featured Work Grid Skeleton */}
+        <section className="space-y-5">
+          <div className="h-6 w-40 bg-white/10 rounded skeleton-shimmer" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+              <div key={idx} className="rounded-2xl overflow-hidden bg-[#13151a] border border-white/[0.06] skeleton-card">
+                <div className="aspect-[4/3] bg-white/[0.04] skeleton-shimmer" />
+                <div className="p-4 space-y-3">
+                  <div className="h-3 w-20 bg-white/10 rounded skeleton-shimmer" />
+                  <div className="h-4 w-3/4 bg-white/10 rounded skeleton-shimmer" />
+                  <div className="flex items-center justify-between pt-3 border-t border-white/[0.05]">
+                    <div className="h-3 w-16 bg-white/10 rounded skeleton-shimmer" />
+                    <div className="h-6 w-14 bg-white/10 rounded-lg skeleton-shimmer" />
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }
