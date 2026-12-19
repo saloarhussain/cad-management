@@ -424,39 +424,31 @@
             </div>
           </div>
 
-          <!-- Priority + Quantity -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="md:col-span-2">
-              <label class="intake-label"><span>Priority / Turnaround Urgency</span></label>
-              <div class="grid grid-cols-3 gap-2.5">
-                <div class="intake-chip">
-                  <input type="radio" id="prio-std" name="priority" value="Standard" class="sr-only" checked />
-                  <label for="prio-std" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Standard
-                  </label>
-                </div>
-                <div class="intake-chip">
-                  <input type="radio" id="prio-high" name="priority" value="High Priority" class="sr-only" />
-                  <label for="prio-high" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
-                    High Priority
-                  </label>
-                </div>
-                <div class="intake-chip intake-chip-rush">
-                  <input type="radio" id="prio-rush" name="priority" value="Rush / Urgent" class="sr-only" />
-                  <label for="prio-rush" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
-                    Rush
-                  </label>
-                </div>
+          <!-- Priority -->
+          <div>
+            <label class="intake-label"><span>Priority / Turnaround Urgency</span></label>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="intake-chip">
+                <input type="radio" id="prio-std" name="priority" value="Standard" class="sr-only" checked />
+                <label for="prio-std" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  Standard
+                </label>
               </div>
-            </div>
-
-            <div>
-              <label class="intake-label" for="quantity"><span>Quantity / Variations</span></label>
-              <input id="quantity" type="text" name="quantity" placeholder="e.g., 1 piece / 3 sizes" value="1"
-                class="intake-input font-mono text-xs" />
+              <div class="intake-chip">
+                <input type="radio" id="prio-high" name="priority" value="High Priority" class="sr-only" />
+                <label for="prio-high" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+                  High Priority
+                </label>
+              </div>
+              <div class="intake-chip intake-chip-rush">
+                <input type="radio" id="prio-rush" name="priority" value="Rush / Urgent" class="sr-only" />
+                <label for="prio-rush" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                  <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                  Rush
+                </label>
+              </div>
             </div>
           </div>
 
@@ -803,23 +795,6 @@
                     <p class="text-xs font-bold text-white">{{ name }}</p>
                     <p class="text-[10px] text-zinc-500 mt-0.5">{{ desc }}</p>
                   </div>
-                </label>
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-
-          <!-- Aesthetic / Style Tags -->
-          <div>
-            <label class="intake-label"><span>Style &amp; Aesthetic Direction</span></label>
-            <div class="flex flex-wrap gap-2">
-              {% set styles = ['Minimalist', 'Art Deco', 'Vintage / Antique', 'Bridal', 'High Jewelry', 'Bold / Cocktail', 'Organic / Floral', 'Geometric', 'Men\'s Signet'] %}
-              {% for s in styles %}
-              <div class="intake-chip">
-                <input type="checkbox" id="style-{{ loop.index }}" name="styleTags" value="{{ s }}" class="sr-only" />
-                <label for="style-{{ loop.index }}"
-                  class="inline-flex items-center px-3 py-1.5 rounded-full bg-black/50 border border-white/10 text-[11px] font-semibold text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer transition select-none">
-                  {{ s }}
                 </label>
               </div>
               {% endfor %}
