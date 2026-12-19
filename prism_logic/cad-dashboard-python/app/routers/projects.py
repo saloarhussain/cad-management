@@ -1,10 +1,11 @@
 import json
 import re
 import time
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from app.auth import require_user_or_redirect
 from app.config import BASE_DIR
@@ -213,14 +214,52 @@ async def new_project_page(request: Request, user: dict = Depends(require_user_o
     db = sb.read_db(user["id"])
     settings_row = db.get("settings") or {}
     receiving_accounts = extract_receiving_accounts(settings_row)
+
+    # Merge any clients/designers appearing on existing projects so searchable lists match previous app
+    db_clients: List[Dict[str, Any]] = list(db.get("clients") or [])
+    db_designers: List[Dict[str, Any]] = list(db.get("designers") or [])
+    db_projects: List[Dict[str, Any]] = db.get("projects") or []
+
+    existing_client_names = {
+        str(c.get("companyName") or c.get("name") or "").lower().strip()
+        for c in db_clients
+        if str(c.get("companyName") or c.get("name") or "").strip()
+    }
+    for p in db_projects:
+        p_client = str(p.get("client") or p.get("clientCompany") or "").strip()
+        if p_client and p_client.lower() not in existing_client_names:
+            existing_client_names.add(p_client.lower())
+            db_clients.append({
+                "id": f"proj-client-{p_client}",
+                "name": p_client,
+                "companyName": p_client,
+            })
+
+    existing_designer_names = {
+        str(d.get("fullName") or d.get("name") or "").lower().strip()
+        for d in db_designers
+        if str(d.get("fullName") or d.get("name") or "").strip()
+    }
+    for p in db_projects:
+        p_designer = str(p.get("designer") or "").strip()
+        if p_designer and p_designer.lower() not in existing_designer_names:
+            existing_designer_names.add(p_designer.lower())
+            db_designers.append({
+                "id": f"proj-designer-{p_designer}",
+                "fullName": p_designer,
+                "name": p_designer,
+                "specialty": "CAD Designer",
+                "employmentType": "In-House",
+            })
+
     return templates.TemplateResponse(
         request,
         "projects/new.html",
         {
             "user": user,
             "active_nav": "projects",
-            "clients": db.get("clients") or [],
-            "designers": db.get("designers") or [],
+            "clients": db_clients,
+            "designers": db_designers,
             "currencies": GLOBAL_CURRENCIES,
             "preset_skills": PRESET_SKILLS,
             "receiving_accounts": receiving_accounts,
@@ -229,6 +268,45 @@ async def new_project_page(request: Request, user: dict = Depends(require_user_o
             **_common_chrome(db),
         },
     )
+
+
+@router.post("/api/projects/upload-media")
+async def upload_project_media(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_user_or_redirect),
+):
+    if not file or not file.filename:
+        return JSONResponse({"success": False, "error": "No file selected."}, status_code=400)
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"success": False, "error": "Uploaded file is empty."}, status_code=400)
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("_") or "asset"
+    path = f"{user['id']}/project-media/{uuid.uuid4()}_{safe_name}"
+    content_type = file.content_type or "application/octet-stream"
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if content_type.startswith("video/") or ext in {"mp4", "mov", "webm"}:
+        media_type = "video"
+    elif ext in {"3dm", "stl", "obj", "step", "stp", "igs", "iges"}:
+        media_type = "cad"
+    else:
+        media_type = "image"
+
+    try:
+        try:
+            sb.upload_storage_file("portfolio-assets", path, raw, content_type)
+            public_url = sb.get_public_url("portfolio-assets", path)
+        except SupabaseError:
+            sb.upload_storage_file("file-transfers", path, raw, content_type)
+            public_url = sb.create_signed_url("file-transfers", path, expires_in=31536000)
+        return JSONResponse({
+            "success": True,
+            "url": public_url,
+            "type": media_type,
+            "name": file.filename,
+            "uploadedAt": datetime.utcnow().isoformat() + "Z",
+        })
+    except Exception as err:
+        return JSONResponse({"success": False, "error": str(err)}, status_code=500)
 
 
 @router.post("/projects/new")
@@ -250,6 +328,7 @@ async def create_project_submit(
     paidAmount: str = Form("0"),
     receivingBankId: str = Form(""),
     tags_json: str = Form("[]"),
+    images_json: str = Form("[]"),
     images_urls: str = Form(""),
     useEscrow: Optional[str] = Form(None),
     user: dict = Depends(require_user_or_redirect),
@@ -266,7 +345,21 @@ async def create_project_submit(
 
         order_id = get_next_gst_invoice_number(user["id"], orderDate or None)
         new_id = str(int(time.time() * 1000))
-        images_list = [{"url": u.strip(), "type": "image"} for u in re.split(r"[\n,]+", images_urls) if u.strip()]
+        images_list: List[Dict[str, Any]] = []
+        if images_json:
+            try:
+                parsed_imgs = json.loads(images_json)
+                if isinstance(parsed_imgs, list):
+                    for item in parsed_imgs:
+                        if isinstance(item, dict) and item.get("url"):
+                            images_list.append(item)
+                        elif isinstance(item, str) and item.strip():
+                            images_list.append({"url": item.strip(), "type": "image"})
+            except Exception:
+                pass
+        for u in re.split(r"[\n,]+", images_urls):
+            if u.strip():
+                images_list.append({"url": u.strip(), "type": "image"})
 
         payload = {
             "id": new_id,
