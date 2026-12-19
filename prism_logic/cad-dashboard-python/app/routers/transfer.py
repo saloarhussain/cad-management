@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import io
 import json
+import re
 import uuid
 import zipfile
 from datetime import datetime, timedelta, timezone
@@ -52,6 +53,50 @@ def _get_stripe_secret(user_settings: Dict[str, Any]) -> str:
     return str(stripe_m.get("secret_key") or settings.STRIPE_SECRET_KEY or "")
 
 
+def _sanitize_storage_filename(name: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "_", (name or "upload").strip()).strip("_.")
+    return clean or "upload"
+
+
+def _insert_transfer_record(
+    *,
+    transfer_id: str,
+    uploader_id: Optional[str],
+    stored_name: str,
+    storage_path: str,
+    file_size: int,
+    content_type: str,
+    price: float,
+    require_payment: bool,
+    recipient: str,
+) -> Dict[str, Any]:
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    clean_recipient = recipient.strip() if recipient and recipient.strip() != "General Link" else None
+    payload: Dict[str, Any] = {
+        "id": transfer_id,
+        "uploader_id": uploader_id,
+        "file_name": stored_name,
+        "file_path": storage_path,
+        "file_size": int(file_size),
+        "mime_type": content_type or "application/octet-stream",
+        "price": float(price) if require_payment and price > 0 else 0,
+        "recipient": clean_recipient,
+        "downloads": 0,
+        "expires_at": expires_at,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        return sb.insert("file_transfers", payload)
+    except SupabaseError as err:
+        msg = str(err)
+        if "PGRST204" in msg:
+            for opt_col in ("recipient", "downloads", "mime_type"):
+                if opt_col in msg:
+                    payload.pop(opt_col, None)
+            return sb.insert("file_transfers", payload)
+        raise
+
+
 @router.get("/transfer")
 async def transfer_page(request: Request):
     user = get_current_user(request)
@@ -76,10 +121,24 @@ async def transfer_page(request: Request):
     now = datetime.now(timezone.utc)
     total_bytes = sum(int(t.get("file_size") or 0) for t in transfers)
     active_links = 0
+    enriched_transfers: List[Dict[str, Any]] = []
     for t in transfers:
         exp = _parse_iso(t.get("expires_at"))
+        is_expired = bool(exp and exp <= now)
         if exp and exp > now:
             active_links += 1
+        days_left = max(0, (exp - now).days + (1 if (exp - now).seconds > 0 else 0)) if exp and not is_expired else 0
+        try:
+            price_val = float(t.get("price") or 0)
+        except (TypeError, ValueError):
+            price_val = 0.0
+        enriched_transfers.append({
+            **t,
+            "is_expired": is_expired,
+            "days_left": days_left,
+            "price_val": price_val,
+            "recipient_label": t.get("recipient") or t.get("recipient_name") or "General Link",
+        })
     total_clicks = sum(int(t.get("downloads") or 0) for t in transfers)
 
     return templates.TemplateResponse(
@@ -90,13 +149,82 @@ async def transfer_page(request: Request):
             "show_chrome": bool(user),
             "clients": clients,
             "designers": designers,
-            "transfers": transfers,
+            "transfers": enriched_transfers,
             "total_storage_gb": f"{total_bytes / (1024 ** 3):.2f} GB",
             "active_links_count": active_links,
             "total_clicks": total_clicks,
             "origin": get_app_origin(request),
         },
     )
+
+
+@router.post("/api/transfer/create-upload-url")
+async def create_transfer_upload_url(request: Request, payload: dict = Body(...)):
+    user = get_current_user(request)
+    raw_name = str(payload.get("fileName") or "upload").strip()
+    require_payment = bool(payload.get("requirePayment"))
+    price = float(payload.get("price") or 0)
+    apply_watermark = bool(payload.get("applyWatermark", True))
+
+    if require_payment and price > 0 and not user:
+        return JSONResponse({"success": False, "error": "Login required for paid transfers."}, status_code=401)
+
+    safe_name = _sanitize_storage_filename(raw_name)
+    stored_name = f"{raw_name} [WATERMARKED]" if apply_watermark and not raw_name.endswith("[WATERMARKED]") else raw_name
+    transfer_id = str(uuid.uuid4())
+    folder = user["id"] if user else "public"
+    storage_path = f"{folder}/{transfer_id}_{safe_name}"
+
+    try:
+        signed = sb.create_signed_upload_url("file-transfers", storage_path)
+        return JSONResponse({
+            "success": True,
+            "transferId": transfer_id,
+            "uploadUrl": signed["upload_url"],
+            "token": signed["token"],
+            "path": signed["path"],
+            "storedName": stored_name,
+        })
+    except Exception as exc:
+        return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
+
+
+@router.post("/api/transfer/complete")
+async def complete_transfer(request: Request, payload: dict = Body(...)):
+    user = get_current_user(request)
+    transfer_id = str(payload.get("transferId") or "").strip()
+    storage_path = str(payload.get("path") or "").strip()
+    stored_name = str(payload.get("storedName") or payload.get("fileName") or "upload").strip()
+    file_size = int(payload.get("fileSize") or 0)
+    content_type = str(payload.get("contentType") or "application/octet-stream").strip()
+    recipient = str(payload.get("recipient") or "General Link").strip()
+    try:
+        price = float(payload.get("price") or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    require_payment = bool(payload.get("requirePayment"))
+
+    if not transfer_id or not storage_path:
+        return JSONResponse({"success": False, "error": "Missing upload metadata."}, status_code=400)
+    if require_payment and price > 0 and not user:
+        return JSONResponse({"success": False, "error": "Login required for paid transfers."}, status_code=401)
+
+    try:
+        record = _insert_transfer_record(
+            transfer_id=transfer_id,
+            uploader_id=user["id"] if user else None,
+            stored_name=stored_name,
+            storage_path=storage_path,
+            file_size=file_size,
+            content_type=content_type,
+            price=price,
+            require_payment=require_payment,
+            recipient=recipient,
+        )
+        share_url = f"{get_app_origin(request)}/transfer/{transfer_id}"
+        return JSONResponse({"success": True, "transfer": record, "shareUrl": share_url})
+    except Exception as exc:
+        return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
 
 
 @router.post("/api/transfer/upload")
@@ -137,24 +265,20 @@ async def upload_transfer(
 
         transfer_id = str(uuid.uuid4())
         folder = user["id"] if user else "public"
-        storage_path = f"{folder}/{transfer_id}_{final_name.replace(' ', '_')}"
+        safe_name = _sanitize_storage_filename(final_name)
+        storage_path = f"{folder}/{transfer_id}_{safe_name}"
         sb.upload_storage_file("file-transfers", storage_path, raw_bytes, content_type=content_type)
 
-        expires_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
-        record = sb.insert(
-            "file_transfers",
-            {
-                "id": transfer_id,
-                "uploader_id": user["id"] if user else None,
-                "file_name": stored_name,
-                "file_path": storage_path,
-                "file_size": len(raw_bytes),
-                "price": float(price) if require_payment and price > 0 else 0,
-                "recipient_name": recipient,
-                "downloads": 0,
-                "expires_at": expires_at,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            },
+        record = _insert_transfer_record(
+            transfer_id=transfer_id,
+            uploader_id=user["id"] if user else None,
+            stored_name=stored_name,
+            storage_path=storage_path,
+            file_size=len(raw_bytes),
+            content_type=content_type,
+            price=price,
+            require_payment=require_payment,
+            recipient=recipient,
         )
         share_url = f"{get_app_origin(request)}/transfer/{transfer_id}"
         return JSONResponse({"success": True, "transfer": record, "shareUrl": share_url})
@@ -165,7 +289,17 @@ async def upload_transfer(
 @router.delete("/api/transfer/{transfer_id}")
 async def delete_transfer(transfer_id: str, user: dict = Depends(require_user_or_redirect)):
     try:
+        rows = sb.select(
+            "file_transfers",
+            filters={"id": f"eq.{transfer_id}", "uploader_id": f"eq.{user['id']}"},
+            limit=1,
+        )
         sb.delete("file_transfers", filters={"id": f"eq.{transfer_id}", "uploader_id": f"eq.{user['id']}"})
+        if rows and rows[0].get("file_path"):
+            try:
+                sb.delete_storage_file("file-transfers", str(rows[0]["file_path"]))
+            except Exception:
+                pass
         return JSONResponse({"success": True})
     except SupabaseError as exc:
         return JSONResponse({"success": False, "error": str(exc)}, status_code=500)

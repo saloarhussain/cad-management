@@ -4,6 +4,7 @@ import json
 import threading
 import time
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 import requests
 from requests.adapters import HTTPAdapter
 from app.config import settings
@@ -314,12 +315,54 @@ class SupabaseClient:
             raise SupabaseError(f"Storage upload {bucket}/{clean_path} failed: {resp.text}")
         return clean_path
 
+    def _encode_storage_path(self, path: str) -> str:
+        clean_path = path.lstrip("/")
+        return "/".join(quote(seg, safe="") for seg in clean_path.split("/"))
+
+    def create_signed_upload_url(self, bucket: str, path: str) -> Dict[str, str]:
+        clean_path = path.lstrip("/")
+        encoded = self._encode_storage_path(clean_path)
+        resp = requests.post(
+            f"{self.url}/storage/v1/object/upload/sign/{bucket}/{encoded}",
+            headers=self._auth_headers(use_admin=True),
+            timeout=15,
+        )
+        if not resp.ok:
+            raise SupabaseError(f"Create signed upload URL for {bucket}/{clean_path} failed: {resp.text}")
+        data = resp.json() if resp.content else {}
+        rel_url = data.get("url") or ""
+        if rel_url.startswith("/"):
+            upload_url = f"{self.url}/storage/v1{rel_url}"
+        elif rel_url.startswith("http"):
+            upload_url = rel_url
+        else:
+            raise SupabaseError(f"Unexpected signed upload URL response: {data}")
+        return {
+            "upload_url": upload_url,
+            "token": str(data.get("token") or ""),
+            "path": clean_path,
+        }
+
+    def delete_storage_file(self, bucket: str, path: str) -> None:
+        if not path:
+            return
+        clean_path = path.lstrip("/")
+        resp = requests.delete(
+            f"{self.url}/storage/v1/object/{bucket}",
+            headers=self._auth_headers(use_admin=True),
+            json={"prefixes": [clean_path]},
+            timeout=15,
+        )
+        if not resp.ok:
+            raise SupabaseError(f"Storage delete {bucket}/{clean_path} failed: {resp.text}")
+
     def create_signed_url(self, bucket: str, path: str, expires_in: int = 3600) -> str:
         if not path:
             return ""
         clean_path = path.lstrip("/")
+        encoded = self._encode_storage_path(clean_path)
         resp = requests.post(
-            f"{self.url}/storage/v1/object/sign/{bucket}/{clean_path}",
+            f"{self.url}/storage/v1/object/sign/{bucket}/{encoded}",
             headers=self._auth_headers(use_admin=True),
             json={"expiresIn": expires_in},
             timeout=15,

@@ -15,7 +15,7 @@
       </div>
       <div class="bg-surface-container-low border border-white/10 rounded-2xl px-4 py-3 text-center">
         <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Active Links</p>
-        <p class="text-sm font-black font-mono text-[#F59E0B] mt-0.5">{{ active_links_count }}</p>
+        <p id="stat-active-links" class="text-sm font-black font-mono text-[#F59E0B] mt-0.5">{{ active_links_count }}</p>
       </div>
       <div class="bg-surface-container-low border border-white/10 rounded-2xl px-4 py-3 text-center">
         <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Downloads</p>
@@ -31,16 +31,20 @@
       <span class="material-symbols-outlined text-4xl text-[#F59E0B] mb-2">cloud_upload</span>
       <p class="text-sm font-black uppercase tracking-wider text-white">Drop CAD Files Here or Click to Browse</p>
       <p id="selected-files-label" class="text-xs text-neutral-400 mt-2">Supports .3DM, .STL, .OBJ, .STEP, .ZIP, Renders &amp; Video (multi-file bundles auto-zipped)</p>
+      <button type="button" id="clear-files-btn" onclick="event.stopPropagation(); clearSelectedTransferFiles();"
+        class="hidden mt-3 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold uppercase tracking-widest text-neutral-300 cursor-pointer">
+        Clear Selection
+      </button>
       <input id="transfer-file-input" type="file" multiple class="hidden" />
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div>
         <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Recipient</label>
-        <select id="transfer-recipient" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none">
+        <select id="transfer-recipient" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]/60">
           <option value="General Link">General Link</option>
           {% for c in clients %}
-          <option value="{{ c.name }}" data-email="{{ c.email or '' }}">Client: {{ c.name }}</option>
+          <option value="{{ c.companyName or c.name }}" data-email="{{ c.email or '' }}">Client: {{ c.companyName or c.name }}</option>
           {% endfor %}
           {% for d in designers %}
           <option value="{{ d.fullName }}" data-email="{{ d.email or '' }}">Team: {{ d.fullName }}</option>
@@ -51,27 +55,51 @@
       <div>
         <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Paywall Gate (USD)</label>
         <div class="flex items-center gap-2">
-          <input type="checkbox" id="require-payment" class="accent-[#F59E0B]" />
+          <input type="checkbox" id="require-payment" class="accent-[#F59E0B] w-4 h-4 cursor-pointer" />
           <input type="number" step="0.01" min="0" id="transfer-price" placeholder="0.00"
-            class="flex-1 bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-mono outline-none" />
+            class="flex-1 bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-mono outline-none focus:border-[#F59E0B]/60" />
         </div>
       </div>
 
       <div class="flex items-end">
         <label class="flex items-center gap-2 text-xs text-neutral-300 font-bold mb-3 cursor-pointer">
-          <input type="checkbox" id="apply-watermark" checked class="accent-[#F59E0B]" />
+          <input type="checkbox" id="apply-watermark" checked class="accent-[#F59E0B] w-4 h-4" />
           <span>Tag Preview Watermark</span>
         </label>
       </div>
     </div>
 
+    <!-- Live Upload Progress -->
+    <div id="transfer-progress-wrap" class="hidden p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+      <div class="flex items-center justify-between text-xs">
+        <span id="transfer-progress-label" class="font-bold text-white truncate">Preparing upload...</span>
+        <span id="transfer-progress-meta" class="font-mono text-[#F59E0B] shrink-0">0%</span>
+      </div>
+      <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+        <div id="transfer-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="transfer-error" class="hidden p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs font-bold text-red-300 flex items-start gap-2.5">
+      <span class="material-symbols-outlined text-base text-red-400 shrink-0">error</span>
+      <span id="transfer-error-text" class="break-words"></span>
+    </div>
+
+    <!-- Share Link Result -->
     <div id="transfer-result" class="hidden p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row items-center justify-between gap-3">
-      <div class="text-xs text-emerald-300 font-mono truncate w-full" id="share-link-text"></div>
-      <button type="button" onclick="copyShareLink()" class="px-4 py-2 rounded-xl bg-emerald-500 text-black font-black text-xs uppercase tracking-widest shrink-0">Copy Link</button>
+      <div class="min-w-0 w-full">
+        <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400 mb-0.5">Encrypted Link Ready</p>
+        <div class="text-xs text-emerald-200 font-mono truncate w-full" id="share-link-text"></div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="share-link-open" href="#" target="_blank" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-xs uppercase tracking-widest">Open</a>
+        <button type="button" id="copy-share-btn" onclick="copyShareLink()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest cursor-pointer">Copy Link</button>
+      </div>
     </div>
 
     <button type="button" onclick="uploadTransfer()" id="upload-btn"
-      class="w-full electric-gradient text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl cursor-pointer">
+      class="w-full electric-gradient text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
       Generate Encrypted Transfer Link
     </button>
   </div>
@@ -79,80 +107,389 @@
   <!-- History -->
   <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 sm:p-8 space-y-4">
     <h2 class="text-sm font-black uppercase tracking-widest text-white">Recent Transfers</h2>
-    {% if transfers %}
-    <div class="space-y-3">
+    <div id="recent-transfers-list" class="space-y-3">
       {% for t in transfers %}
-      <div class="p-4 rounded-2xl bg-surface-container-lowest border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div data-transfer-id="{{ t.id }}" class="p-4 rounded-2xl bg-surface-container-lowest border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-sm font-bold text-white truncate">{{ t.file_name }}</p>
-          <p class="text-[11px] text-neutral-400 font-mono mt-0.5">
-            {{ "%.2f"|format((t.file_size or 0) / (1024*1024)) }} MB • {{ t.downloads or 0 }} downloads
-            {% if t.price and t.price > 0 %} • ${{ t.price }}{% endif %}
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-sm font-bold text-white truncate max-w-md">{{ t.file_name }}</p>
+            {% if t.is_expired %}
+            <span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-[9px] font-black uppercase tracking-wider text-red-400">Expired</span>
+            {% elif t.days_left %}
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">{{ t.days_left }}d left</span>
+            {% endif %}
+            {% if t.price_val and t.price_val > 0 %}
+            <span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">${{ "%.2f"|format(t.price_val) }}</span>
+            {% endif %}
+          </div>
+          <p class="text-[11px] text-neutral-400 font-mono mt-1">
+            {{ "%.2f"|format((t.file_size or 0) / (1024*1024)) }} MB • {{ t.downloads or 0 }} downloads • {{ t.recipient_label }}
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="copyRowLink('{{ origin }}/transfer/{{ t.id }}', this)"
+            class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-neutral-200 hover:bg-white/10 cursor-pointer">Copy</button>
           <a href="/transfer/{{ t.id }}" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#F59E0B] hover:bg-white/10">Open</a>
           <button type="button" onclick="deleteTransfer('{{ t.id }}')" class="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 hover:bg-red-500/20 cursor-pointer">Delete</button>
         </div>
       </div>
+      {% else %}
+      <p id="no-transfers-msg" class="text-xs text-neutral-500 py-8 text-center">No active transfers uploaded yet.</p>
       {% endfor %}
     </div>
-    {% else %}
-    <p class="text-xs text-neutral-500 py-8 text-center">No active transfers uploaded yet.</p>
-    {% endif %}
   </div>
 </div>
 
 <script>
-const fileInput = document.getElementById("transfer-file-input");
-const dropZone = document.getElementById("drop-zone");
-let selectedFiles = [];
+(function () {
+  var fileInput = document.getElementById("transfer-file-input");
+  var dropZone = document.getElementById("drop-zone");
+  var labelEl = document.getElementById("selected-files-label");
+  var clearBtn = document.getElementById("clear-files-btn");
+  var errBox = document.getElementById("transfer-error");
+  var errText = document.getElementById("transfer-error-text");
+  var progWrap = document.getElementById("transfer-progress-wrap");
+  var progLabel = document.getElementById("transfer-progress-label");
+  var progMeta = document.getElementById("transfer-progress-meta");
+  var progBar = document.getElementById("transfer-progress-bar");
+  var resultBox = document.getElementById("transfer-result");
+  var shareLinkText = document.getElementById("share-link-text");
+  var shareLinkOpen = document.getElementById("share-link-open");
+  var priceInput = document.getElementById("transfer-price");
+  var requirePayCb = document.getElementById("require-payment");
 
-fileInput.addEventListener("change", (e) => {
-  selectedFiles = Array.from(e.target.files || []);
-  document.getElementById("selected-files-label").textContent =
-    selectedFiles.length ? `${selectedFiles.length} file(s) selected: ${selectedFiles.map(f => f.name).join(", ")}` : "No files selected";
-});
-dropZone.addEventListener("dragover", (e) => e.preventDefault());
-dropZone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  selectedFiles = Array.from(e.dataTransfer.files || []);
-  document.getElementById("selected-files-label").textContent =
-    selectedFiles.length ? `${selectedFiles.length} file(s) selected` : "No files selected";
-});
+  window.__cadonceTransferFiles = window.__cadonceTransferFiles || [];
+  var selectedFiles = [];
+  window.__cadonceTransferFiles = selectedFiles;
 
-async function uploadTransfer() {
-  if (!selectedFiles.length) return alert("Please select at least one file.");
-  const btn = document.getElementById("upload-btn");
-  btn.disabled = true;
-  btn.textContent = "Uploading...";
-  try {
-    const fd = new FormData();
-    selectedFiles.forEach(f => fd.append("files", f));
-    fd.append("recipient", document.getElementById("transfer-recipient").value);
-    fd.append("price", document.getElementById("transfer-price").value || "0");
-    fd.append("require_payment", document.getElementById("require-payment").checked ? "true" : "false");
-    fd.append("apply_watermark", document.getElementById("apply-watermark").checked ? "true" : "false");
-
-    const res = await fetch("/api/transfer/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!data.success) return alert(data.error || "Upload failed");
-    document.getElementById("share-link-text").textContent = data.shareUrl;
-    document.getElementById("transfer-result").classList.remove("hidden");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Generate Encrypted Transfer Link";
+  function showError(msg) {
+    errText.textContent = msg || "Upload failed. Please try again.";
+    errBox.classList.remove("hidden");
   }
-}
 
-function copyShareLink() {
-  navigator.clipboard.writeText(document.getElementById("share-link-text").textContent);
-}
+  function hideError() {
+    errBox.classList.add("hidden");
+    errText.textContent = "";
+  }
 
-async function deleteTransfer(id) {
-  if (!confirm("Delete this transfer?")) return;
-  const res = await fetch(`/api/transfer/${id}`, { method: "DELETE" });
-  if (res.ok) window.location.reload();
-}
+  function formatBytes(bytes) {
+    if (!bytes) return "0.00 MB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function updateSelectionUI() {
+    if (selectedFiles.length) {
+      var total = selectedFiles.reduce(function (s, f) { return s + (f.size || 0); }, 0);
+      var names = selectedFiles.map(function (f) { return f.name; }).join(", ");
+      labelEl.textContent = selectedFiles.length + " file(s) selected (" + formatBytes(total) + "): " + names;
+      clearBtn.classList.remove("hidden");
+    } else {
+      labelEl.textContent = "Supports .3DM, .STL, .OBJ, .STEP, .ZIP, Renders & Video (multi-file bundles auto-zipped)";
+      clearBtn.classList.add("hidden");
+    }
+  }
+
+  window.clearSelectedTransferFiles = function () {
+    selectedFiles = [];
+    window.__cadonceTransferFiles = selectedFiles;
+    if (fileInput) fileInput.value = "";
+    hideError();
+    updateSelectionUI();
+  };
+
+  if (fileInput) {
+    fileInput.addEventListener("change", function (e) {
+      selectedFiles = Array.from(e.target.files || []);
+      window.__cadonceTransferFiles = selectedFiles;
+      hideError();
+      updateSelectionUI();
+    });
+  }
+
+  if (dropZone) {
+    dropZone.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      dropZone.classList.add("border-[#F59E0B]");
+    });
+    dropZone.addEventListener("dragleave", function () {
+      dropZone.classList.remove("border-[#F59E0B]");
+    });
+    dropZone.addEventListener("drop", function (e) {
+      e.preventDefault();
+      dropZone.classList.remove("border-[#F59E0B]");
+      selectedFiles = Array.from(e.dataTransfer.files || []);
+      window.__cadonceTransferFiles = selectedFiles;
+      hideError();
+      updateSelectionUI();
+    });
+  }
+
+  if (priceInput && requirePayCb) {
+    priceInput.addEventListener("input", function () {
+      if (parseFloat(priceInput.value || "0") > 0) requirePayCb.checked = true;
+    });
+  }
+
+  function loadJSZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+      s.onload = function () { resolve(window.JSZip); };
+      s.onerror = function () { reject(new Error("Could not load ZIP bundler. Please upload a single file or a .zip archive.")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function putDirectWithProgress(uploadUrl, fileBlob, contentType) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      var startTs = Date.now();
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
+      xhr.setRequestHeader("x-upsert", "true");
+
+      xhr.upload.onprogress = function (ev) {
+        if (ev.lengthComputable) {
+          var pct = Math.round((ev.loaded / ev.total) * 100);
+          var elapsed = Math.max(0.1, (Date.now() - startTs) / 1000);
+          var speed = (ev.loaded / (1024 * 1024) / elapsed).toFixed(1);
+          progBar.style.width = pct + "%";
+          progMeta.textContent = pct + "% • " + speed + " MB/s";
+        }
+      };
+
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error("Storage upload failed (" + xhr.status + "): " + (xhr.responseText || xhr.statusText)));
+        }
+      };
+      xhr.onerror = function () {
+        reject(new Error("Network error during storage upload. Please check your connection and try again."));
+      };
+      xhr.send(fileBlob);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+
+  function prependTransferRow(transfer, shareUrl) {
+    var list = document.getElementById("recent-transfers-list");
+    if (!list) return;
+    var emptyMsg = document.getElementById("no-transfers-msg");
+    if (emptyMsg) emptyMsg.remove();
+
+    var row = document.createElement("div");
+    row.setAttribute("data-transfer-id", transfer.id || "");
+    row.className = "p-4 rounded-2xl bg-surface-container-lowest border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+    var priceHtml = transfer.price && Number(transfer.price) > 0
+      ? '<span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">$' + Number(transfer.price).toFixed(2) + "</span>"
+      : "";
+    var recLabel = transfer.recipient || "General Link";
+    row.innerHTML =
+      '<div class="min-w-0">' +
+        '<div class="flex items-center gap-2 flex-wrap">' +
+          '<p class="text-sm font-bold text-white truncate max-w-md">' + escapeHtml(transfer.file_name || "Upload") + '</p>' +
+          '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">7d left</span>' +
+          priceHtml +
+        '</div>' +
+        '<p class="text-[11px] text-neutral-400 font-mono mt-1">' + formatBytes(transfer.file_size || 0) + ' • 0 downloads • ' + escapeHtml(recLabel) + '</p>' +
+      '</div>' +
+      '<div class="flex items-center gap-2 shrink-0">' +
+        '<button type="button" onclick="copyRowLink(\'' + escapeHtml(shareUrl) + '\', this)" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-neutral-200 hover:bg-white/10 cursor-pointer">Copy</button>' +
+        '<a href="/transfer/' + encodeURIComponent(transfer.id || "") + '" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#F59E0B] hover:bg-white/10">Open</a>' +
+        '<button type="button" onclick="deleteTransfer(\'' + escapeHtml(transfer.id || "") + '\')" class="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 hover:bg-red-500/20 cursor-pointer">Delete</button>' +
+      '</div>';
+    list.prepend(row);
+
+    var activeStat = document.getElementById("stat-active-links");
+    if (activeStat) {
+      activeStat.textContent = String((parseInt(activeStat.textContent || "0", 10) || 0) + 1);
+    }
+  }
+
+  async function parseJsonSafe(res) {
+    var text = await res.text();
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch (e) {
+      throw new Error("Server returned an unexpected response (" + res.status + "). Please try again.");
+    }
+  }
+
+  window.uploadTransfer = async function () {
+    hideError();
+    resultBox.classList.add("hidden");
+    if (!selectedFiles.length) {
+      showError("Please select at least one file before generating a transfer link.");
+      return;
+    }
+
+    var btn = document.getElementById("upload-btn");
+    var recipient = document.getElementById("transfer-recipient").value;
+    var price = parseFloat(priceInput.value || "0") || 0;
+    var requirePayment = Boolean(requirePayCb.checked);
+    var applyWatermark = Boolean(document.getElementById("apply-watermark").checked);
+
+    btn.disabled = true;
+    btn.textContent = "Uploading...";
+    progWrap.classList.remove("hidden");
+    progBar.style.width = "0%";
+    progMeta.textContent = "0%";
+
+    try {
+      var fileBlob;
+      var finalName;
+      var contentType;
+
+      if (selectedFiles.length > 1) {
+        progLabel.textContent = "Bundling " + selectedFiles.length + " files into ZIP...";
+        var JSZipLib = await loadJSZip();
+        var zip = new JSZipLib();
+        for (var i = 0; i < selectedFiles.length; i++) {
+          zip.file(selectedFiles[i].name, selectedFiles[i]);
+        }
+        fileBlob = await zip.generateAsync({ type: "blob" }, function (meta) {
+          progBar.style.width = Math.round(meta.percent * 0.25) + "%";
+          progMeta.textContent = "Zipping " + Math.round(meta.percent) + "%";
+        });
+        finalName = "cadonce_bundle_" + Math.floor(Date.now() / 1000) + ".zip";
+        contentType = "application/zip";
+      } else {
+        fileBlob = selectedFiles[0];
+        finalName = fileBlob.name || ("upload_" + Math.floor(Date.now() / 1000));
+        contentType = fileBlob.type || "application/octet-stream";
+      }
+
+      var data;
+      try {
+        // Primary path: direct-to-Supabase upload (no 4.5 MB serverless body limit)
+        progLabel.textContent = "Initializing encrypted upload...";
+        var initRes = await fetch("/api/transfer/create-upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: finalName,
+            price: price,
+            requirePayment: requirePayment,
+            applyWatermark: applyWatermark
+          })
+        });
+        var initData = await parseJsonSafe(initRes);
+        if (!initRes.ok || !initData.success) {
+          throw new Error(initData.error || "Could not initialize upload.");
+        }
+
+        progLabel.textContent = "Uploading " + finalName + "...";
+        await putDirectWithProgress(initData.uploadUrl, fileBlob, contentType);
+
+        progLabel.textContent = "Finalizing encrypted link...";
+        var doneRes = await fetch("/api/transfer/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transferId: initData.transferId,
+            path: initData.path,
+            storedName: initData.storedName,
+            fileSize: fileBlob.size || 0,
+            contentType: contentType,
+            recipient: recipient,
+            price: price,
+            requirePayment: requirePayment
+          })
+        });
+        data = await parseJsonSafe(doneRes);
+        if (!doneRes.ok || !data.success) {
+          throw new Error(data.error || "Could not save transfer record.");
+        }
+      } catch (directErr) {
+        // Fallback path for small files (<= 4 MB) through the backend API
+        if ((fileBlob.size || 0) <= 4 * 1024 * 1024) {
+          progLabel.textContent = "Uploading via secure fallback...";
+          progBar.style.width = "50%";
+          var fd = new FormData();
+          fd.append("files", fileBlob, finalName);
+          fd.append("recipient", recipient);
+          fd.append("price", String(price));
+          fd.append("require_payment", requirePayment ? "true" : "false");
+          fd.append("apply_watermark", applyWatermark ? "true" : "false");
+
+          var fbRes = await fetch("/api/transfer/upload", { method: "POST", body: fd });
+          data = await parseJsonSafe(fbRes);
+          if (!fbRes.ok || !data.success) {
+            throw new Error(data.error || directErr.message || "Upload failed.");
+          }
+        } else {
+          throw directErr;
+        }
+      }
+
+      progBar.style.width = "100%";
+      progMeta.textContent = "100%";
+      shareLinkText.textContent = data.shareUrl;
+      shareLinkOpen.setAttribute("href", data.shareUrl);
+      resultBox.classList.remove("hidden");
+
+      if (data.transfer) {
+        prependTransferRow(data.transfer, data.shareUrl);
+      }
+      window.clearSelectedTransferFiles();
+    } catch (err) {
+      showError(err && err.message ? err.message : "Upload failed. Please try again.");
+    } finally {
+      setTimeout(function () { progWrap.classList.add("hidden"); }, 800);
+      btn.disabled = false;
+      btn.textContent = "Generate Encrypted Transfer Link";
+    }
+  };
+
+  window.copyShareLink = function () {
+    var txt = shareLinkText.textContent || "";
+    var btn = document.getElementById("copy-share-btn");
+    if (!txt || !navigator.clipboard) return;
+    navigator.clipboard.writeText(txt).then(function () {
+      if (btn) {
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = "Copy Link"; }, 1800);
+      }
+    });
+  };
+
+  window.copyRowLink = function (url, btnEl) {
+    if (!url || !navigator.clipboard) return;
+    navigator.clipboard.writeText(url).then(function () {
+      if (btnEl) {
+        btnEl.textContent = "Copied!";
+        setTimeout(function () { btnEl.textContent = "Copy"; }, 1600);
+      }
+    });
+  };
+
+  window.deleteTransfer = async function (id) {
+    if (!id || !confirm("Delete this transfer link and file?")) return;
+    try {
+      var res = await fetch("/api/transfer/" + encodeURIComponent(id), { method: "DELETE" });
+      var data = await parseJsonSafe(res);
+      if (!res.ok || !data.success) {
+        showError(data.error || "Failed to delete transfer.");
+        return;
+      }
+      var row = document.querySelector('[data-transfer-id="' + id + '"]');
+      if (row) row.remove();
+      var activeStat = document.getElementById("stat-active-links");
+      if (activeStat) {
+        activeStat.textContent = String(Math.max(0, (parseInt(activeStat.textContent || "0", 10) || 0) - 1));
+      }
+    } catch (err) {
+      showError(err && err.message ? err.message : "Failed to delete transfer.");
+    }
+  };
+})();
 </script>
 {% endblock %}
