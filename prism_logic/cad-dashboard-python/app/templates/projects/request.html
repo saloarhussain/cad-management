@@ -873,69 +873,6 @@
               class="intake-input font-mono text-xs resize-y"></textarea>
           </div>
         </section>
-
-        <!-- SECTION 06: Contact & Confidentiality -->
-        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
-          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
-            <div class="flex items-center gap-3.5">
-              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
-                <span class="material-symbols-outlined">contact_mail</span>
-              </div>
-              <div>
-                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Contact &amp; Approval Preferences</h2>
-                <p class="text-xs text-zinc-500">Confirm who should receive quotes, previews, and revision approvals</p>
-              </div>
-            </div>
-            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">06</span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="intake-label" for="contactName"><span>Contact Person</span></label>
-              <input id="contactName" type="text" name="contactName" value="{{ contact.name }}" placeholder="Full name"
-                class="intake-input" />
-            </div>
-            <div>
-              <label class="intake-label" for="contactEmail"><span>Email Address</span></label>
-              <input id="contactEmail" type="email" name="contactEmail" value="{{ contact.email }}" placeholder="you@company.com"
-                class="intake-input" />
-            </div>
-            <div>
-              <label class="intake-label" for="contactPhone"><span>Phone / WhatsApp</span></label>
-              <input id="contactPhone" type="tel" name="contactPhone" value="{{ contact.phone }}" placeholder="+1 555 000 0000"
-                class="intake-input font-mono text-xs" />
-            </div>
-          </div>
-
-          <div>
-            <label class="intake-label"><span>Preferred Communication Channel</span></label>
-            <div class="flex flex-wrap gap-2">
-              {% for ch, icon in [('WhatsApp', 'chat'), ('Email', 'mail'), ('Phone Call', 'call'), ('Studio Portal', 'hub')] %}
-              <div class="intake-chip">
-                <input type="radio" id="ch-{{ loop.index }}" name="contactChannel" value="{{ ch }}" class="sr-only" {% if loop.first %}checked{% endif %} />
-                <label for="ch-{{ loop.index }}"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-semibold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
-                  <span class="material-symbols-outlined text-sm">{{ icon }}</span>
-                  {{ ch }}
-                </label>
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-
-          <label class="flex items-start gap-3 p-4 rounded-2xl bg-black/45 border border-white/10 hover:border-[#F59E0B]/30 cursor-pointer transition">
-            <input type="checkbox" name="ndaRequired" id="ndaRequired" class="mt-0.5 w-4 h-4 accent-[#F59E0B] rounded cursor-pointer" />
-            <div class="leading-snug">
-              <p class="text-xs font-bold text-white flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-sm text-[#F59E0B]">verified_user</span>
-                Keep This Project Strictly Confidential (NDA)
-              </p>
-              <p class="text-[11px] text-zinc-500 mt-0.5">
-                Do not showcase renders, CAD screenshots, or completed pieces from this brief in any public portfolio or social media.
-              </p>
-            </div>
-          </label>
-        </section>
       </div>
 
       <!-- RIGHT COLUMN (4 cols): Sticky Live Brief Summary -->
@@ -1138,7 +1075,6 @@
         Boolean(delCount > 0),
         Boolean(bVal && Number(bVal) > 0),
         Boolean(uploadedAssets.length > 0 || (document.getElementById('externalLinks').value || '').trim()),
-        Boolean((document.getElementById('contactEmail').value || '').trim() || (document.getElementById('contactPhone').value || '').trim()),
       ];
       const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
       document.getElementById('completion-pct').textContent = `${pct}%`;
