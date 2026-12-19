@@ -272,21 +272,25 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-8 h-18 py-3.5 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3 min-w-0">
         {% if studio_logo %}
-        <img src="{{ studio_logo }}" alt="{{ studio_name }}" class="w-10 h-10 rounded-xl object-cover border border-white/15 shrink-0" />
+        <img src="{{ studio_logo }}" alt="{{ studio_name }}" class="size-10 rounded-xl object-cover border border-white/15 shrink-0" />
         {% else %}
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F59E0B]/25 to-[#F59E0B]/5 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shrink-0">
-          <span class="material-symbols-outlined text-xl">diamond</span>
+        <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0">
+          <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
         {% endif %}
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate">{{ studio_name or 'CADONCE Studio' }}</span>
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-2.5">
+            {% if studio_name and studio_name not in ('CADONCE Studio', 'CADONCE') %}
+            <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none truncate">{{ studio_name }}</span>
+            {% else %}
+            <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">CAD<span class="text-[#F59E0B]">ONCE</span></span>
+            {% endif %}
             <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 intake-live-dot"></span>
               Accepting Briefs
             </span>
           </div>
-          <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">Private Client CAD Intake Portal</p>
+          <p class="text-[#F59E0B] text-[9px] font-bold mt-0.5 tracking-wider uppercase drop-shadow-[0_0_100px_rgba(252,224,3,0.5)]">Private Client CAD Intake Portal</p>
         </div>
       </div>
 
