@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import time
@@ -389,6 +390,15 @@ def _build_intake_description(fields: Dict[str, Any]) -> str:
         ("Style / Aesthetic", ", ".join(style_tags)),
     ])
 
+    _add_section("GEMSTONE CERTIFICATE (AI EXTRACTED)", [
+        ("Lab / Institute", fields.get("certLab", "")),
+        ("Report / Certificate #", fields.get("certReportNumber", "")),
+        ("Color Grade", fields.get("certColor", "")),
+        ("Clarity Grade", fields.get("certClarity", "")),
+        ("Cut / Polish / Symmetry", fields.get("certCut", "")),
+        ("Additional Lab Details", fields.get("certDetails", "")),
+    ])
+
     brief_text = fields.get("description", "").strip()
     if brief_text:
         sections.append(f"[DESIGN BRIEF]\n{brief_text}")
@@ -497,6 +507,281 @@ async def project_request_upload(
         return JSONResponse({"success": False, "error": f"Upload failed: {err}"}, status_code=500)
 
 
+_CERT_ALLOWED_EXTS = {"png", "jpg", "jpeg", "webp", "gif", "pdf"}
+_CERT_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB per certificate
+_CERT_MIME_MAP = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "pdf": "application/pdf",
+}
+_CERT_CANDIDATE_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+]
+_CERT_SHAPE_OPTIONS = [
+    "Round Brilliant",
+    "Emerald Cut",
+    "Oval",
+    "Cushion",
+    "Pear",
+    "Princess",
+    "Marquise",
+    "Radiant",
+    "Asscher",
+    "Heart",
+    "Cabochon",
+]
+
+
+def _normalize_cert_shape(raw_shape: str) -> str:
+    s = (raw_shape or "").strip().lower()
+    if not s:
+        return ""
+    for opt in _CERT_SHAPE_OPTIONS:
+        if opt.lower() == s:
+            return opt
+    keyword_map = [
+        ("emerald", "Emerald Cut"),
+        ("oval", "Oval"),
+        ("cushion", "Cushion"),
+        ("pear", "Pear"),
+        ("princess", "Princess"),
+        ("square modified", "Princess"),
+        ("marquise", "Marquise"),
+        ("radiant", "Radiant"),
+        ("cut-cornered", "Radiant"),
+        ("asscher", "Asscher"),
+        ("heart", "Heart"),
+        ("cabochon", "Cabochon"),
+        ("round", "Round Brilliant"),
+        ("brilliant", "Round Brilliant"),
+    ]
+    for kw, target in keyword_map:
+        if kw in s:
+            return target
+    return ""
+
+
+def _analyze_gem_certificate_bytes(raw: bytes, mime_type: str) -> tuple[Optional[Dict[str, Any]], str, str]:
+    """Send gem certificate image/PDF to Gemini Vision REST API and return structured JSON."""
+    if not settings.GEMINI_API_KEY:
+        return None, "", "AI scanner is not configured on this server. Your certificate is attached—please enter specs manually."
+
+    b64_data = base64.b64encode(raw).decode("ascii")
+    prompt = (
+        "You are an expert gemologist and jewelry CAD engineer. Carefully read this gemstone/diamond "
+        "grading certificate (e.g., GIA, IGI, HRD, EGL, GRS, AGL, Gübelin, SSEF, or local lab report). "
+        "Extract all visible details and respond STRICTLY with a single JSON object (no markdown, no backticks).\n"
+        "Use these exact keys (empty string if not present on the certificate):\n"
+        "{\n"
+        '  "lab": "Issuing lab name, e.g. GIA, IGI, HRD, GRS",\n'
+        '  "reportNumber": "Certificate or report number",\n'
+        '  "stoneType": "Specific stone type, e.g. Natural Diamond, Lab-Grown Diamond, Natural Emerald, Ruby, Blue Sapphire",\n'
+        '  "shape": "One of: Round Brilliant, Emerald Cut, Oval, Cushion, Pear, Princess, Marquise, Radiant, Asscher, Heart, Cabochon",\n'
+        '  "dimensions": "Exact measurements with mm unit, e.g. 8.12 x 6.04 x 3.85 mm",\n'
+        '  "carat": "Carat weight with ct unit, e.g. 2.01 ct",\n'
+        '  "color": "Color grade or description, e.g. G, E, Vivid Green",\n'
+        '  "clarity": "Clarity grade or note, e.g. VS1, VVS2, IF",\n'
+        '  "cut": "Cut grade if stated, e.g. Excellent, Ideal, Very Good",\n'
+        '  "polish": "Polish grade if stated",\n'
+        '  "symmetry": "Symmetry grade if stated",\n'
+        '  "fluorescence": "Fluorescence if stated, e.g. None, Faint",\n'
+        '  "tablePercent": "Table % if stated, e.g. 58%",\n'
+        '  "depthPercent": "Total depth % if stated, e.g. 61.5%",\n'
+        '  "girdle": "Girdle description if stated, e.g. Medium to Slightly Thick, Faceted",\n'
+        '  "culet": "Culet if stated, e.g. None",\n'
+        '  "treatment": "Treatment/enhancement if stated, e.g. None, Heated, Minor Oil, CVD, HPHT",\n'
+        '  "origin": "Geographic origin if stated, e.g. Colombia, Burma, Sri Lanka",\n'
+        '  "comments": "Any concise important lab comments or inscription",\n'
+        '  "isCertificate": true\n'
+        "}\n"
+        "If the uploaded document is not a readable gem/diamond certificate, set isCertificate to false and leave fields empty."
+    )
+
+    body = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": mime_type,
+                            "data": b64_data,
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    last_err = ""
+    for model_name in _CERT_CANDIDATE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={settings.GEMINI_API_KEY}"
+        for attempt in range(2):
+            try:
+                resp = requests.post(url, json=body, timeout=35)
+                if resp.status_code in (429, 503):
+                    last_err = f"Model {model_name} busy ({resp.status_code})"
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                if not resp.ok:
+                    last_err = f"Model {model_name} HTTP {resp.status_code}"
+                    break
+                payload = resp.json()
+                txt = (
+                    ((payload.get("candidates") or [{}])[0].get("content") or {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                    .strip()
+                )
+                if not txt:
+                    last_err = f"Empty response from {model_name}"
+                    break
+                cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I).strip()
+                try:
+                    parsed = json.loads(cleaned)
+                except Exception:
+                    m = re.search(r"\{[\s\S]*\}", cleaned)
+                    if not m:
+                        last_err = "Invalid JSON from AI"
+                        break
+                    parsed = json.loads(m.group(0))
+                if not isinstance(parsed, dict):
+                    last_err = "Unexpected AI format"
+                    break
+
+                # Normalize fields cleanly
+                norm_shape = _normalize_cert_shape(str(parsed.get("shape") or ""))
+                normalized = {
+                    "lab": str(parsed.get("lab") or "").strip(),
+                    "reportNumber": str(parsed.get("reportNumber") or "").strip(),
+                    "stoneType": str(parsed.get("stoneType") or "").strip(),
+                    "shape": norm_shape,
+                    "rawShape": str(parsed.get("shape") or "").strip(),
+                    "dimensions": str(parsed.get("dimensions") or "").strip(),
+                    "carat": str(parsed.get("carat") or "").strip(),
+                    "color": str(parsed.get("color") or "").strip(),
+                    "clarity": str(parsed.get("clarity") or "").strip(),
+                    "cut": str(parsed.get("cut") or "").strip(),
+                    "polish": str(parsed.get("polish") or "").strip(),
+                    "symmetry": str(parsed.get("symmetry") or "").strip(),
+                    "fluorescence": str(parsed.get("fluorescence") or "").strip(),
+                    "tablePercent": str(parsed.get("tablePercent") or "").strip(),
+                    "depthPercent": str(parsed.get("depthPercent") or "").strip(),
+                    "girdle": str(parsed.get("girdle") or "").strip(),
+                    "culet": str(parsed.get("culet") or "").strip(),
+                    "treatment": str(parsed.get("treatment") or "").strip(),
+                    "origin": str(parsed.get("origin") or "").strip(),
+                    "comments": str(parsed.get("comments") or "").strip(),
+                    "isCertificate": bool(parsed.get("isCertificate", True)),
+                }
+
+                cad_notes_parts: List[str] = []
+                if normalized["girdle"]:
+                    cad_notes_parts.append(f"Girdle: {normalized['girdle']}")
+                if normalized["depthPercent"]:
+                    cad_notes_parts.append(f"Depth: {normalized['depthPercent']}")
+                if normalized["tablePercent"]:
+                    cad_notes_parts.append(f"Table: {normalized['tablePercent']}")
+                normalized["cadSeatHint"] = ", ".join(cad_notes_parts)
+                return normalized, model_name, ""
+            except Exception as exc:
+                last_err = str(exc)
+                break
+
+    return None, "", f"Could not read certificate automatically ({last_err or 'AI busy'}). File is attached—please fill fields manually."
+
+
+@router.post("/api/projects/request/analyze-certificate")
+async def analyze_gem_certificate_api(
+    clientId: str = Form(...),
+    file: UploadFile = File(...),
+):
+    client_rows = sb.select("clients", filters={"id": f"eq.{clientId.strip()}"}, limit=1)
+    if not client_rows or not client_rows[0].get("user_id"):
+        return JSONResponse({"success": False, "error": "Invalid client intake link."}, status_code=403)
+
+    owner_id = client_rows[0]["user_id"]
+    if not file or not file.filename:
+        return JSONResponse({"success": False, "error": "No certificate file selected."}, status_code=400)
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("_") or "certificate"
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if ext not in _CERT_ALLOWED_EXTS:
+        return JSONResponse(
+            {"success": False, "error": "Please upload a JPG, PNG, WEBP, GIF, or PDF certificate."},
+            status_code=400,
+        )
+
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"success": False, "error": "Certificate file is empty."}, status_code=400)
+    if len(raw) > _CERT_MAX_UPLOAD_BYTES:
+        return JSONResponse({"success": False, "error": "Certificate exceeds 15 MB limit."}, status_code=400)
+
+    mime_type = _CERT_MIME_MAP.get(ext) or file.content_type or "application/octet-stream"
+    media_type = "document" if ext == "pdf" else "image"
+
+    # Always store the certificate in Supabase so it's attached to the project brief
+    uploaded_asset: Optional[Dict[str, Any]] = None
+    storage_path = f"{owner_id}/gem-certificates/{uuid.uuid4()}_{safe_name}"
+    try:
+        try:
+            sb.upload_storage_file("portfolio-assets", storage_path, raw, mime_type)
+            public_url = sb.get_public_url("portfolio-assets", storage_path)
+        except SupabaseError:
+            sb.upload_storage_file("file-transfers", storage_path, raw, mime_type)
+            public_url = sb.create_signed_url("file-transfers", storage_path, expires_in=31536000)
+        uploaded_asset = {
+            "url": public_url,
+            "type": media_type,
+            "name": f"Certificate - {file.filename}",
+            "size": len(raw),
+            "uploadedAt": datetime.now(timezone.utc).isoformat(),
+        }
+    except Exception:
+        uploaded_asset = None
+
+    extracted, used_model, ai_error = _analyze_gem_certificate_bytes(raw, mime_type)
+
+    if extracted is None:
+        return JSONResponse({
+            "success": True,
+            "aiStatus": "unavailable",
+            "message": ai_error,
+            "file": uploaded_asset,
+            "data": None,
+        })
+
+    if not extracted.get("isCertificate"):
+        return JSONResponse({
+            "success": True,
+            "aiStatus": "not_certificate",
+            "message": "This file doesn't appear to be a clear gemstone certificate. It's attached for reference—please verify or fill details manually.",
+            "file": uploaded_asset,
+            "data": extracted,
+            "model": used_model,
+        })
+
+    return JSONResponse({
+        "success": True,
+        "aiStatus": "ok",
+        "model": used_model,
+        "file": uploaded_asset,
+        "data": extracted,
+    })
+
+
 @router.post("/projects/request")
 async def project_request_submit(request: Request):
     form = await request.form()
@@ -579,6 +864,12 @@ async def project_request_submit(request: Request):
         "settingStyle": str(form.get("settingStyle") or "").strip(),
         "engraving": str(form.get("engraving") or "").strip(),
         "castingNotes": str(form.get("castingNotes") or "").strip(),
+        "certLab": str(form.get("certLab") or "").strip(),
+        "certReportNumber": str(form.get("certReportNumber") or "").strip(),
+        "certColor": str(form.get("certColor") or "").strip(),
+        "certClarity": str(form.get("certClarity") or "").strip(),
+        "certCut": str(form.get("certCut") or "").strip(),
+        "certDetails": str(form.get("certDetails") or "").strip(),
         "deliverables": deliverables,
         "styleTags": style_tags,
         "description": description,

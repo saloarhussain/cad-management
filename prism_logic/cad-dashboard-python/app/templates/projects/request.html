@@ -110,6 +110,26 @@
   .intake-live-dot {
     animation: intake-pulse 2.2s ease-in-out infinite;
   }
+  @keyframes cert-scan-shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .cert-scanner-bar {
+    background: linear-gradient(90deg, rgba(45,212,191,0.15) 0%, rgba(245,158,11,0.9) 50%, rgba(45,212,191,0.15) 100%);
+    background-size: 200% 100%;
+    animation: cert-scan-shimmer 1.6s linear infinite;
+  }
+  @keyframes cert-field-flash {
+    0% { border-color: #2DD4BF; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.35); background-color: rgba(45, 212, 191, 0.12); }
+    100% { border-color: rgba(45, 212, 191, 0.45); box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); background-color: rgba(8, 8, 9, 0.72); }
+  }
+  .cert-autofill-flash {
+    animation: cert-field-flash 1.6s ease-out forwards;
+  }
+  .cert-dropzone.is-dragover {
+    border-color: #2DD4BF;
+    background: rgba(45, 212, 191, 0.09);
+  }
 </style>
 {% endblock %}
 
@@ -330,6 +350,12 @@
       <input type="hidden" name="clientId" value="{{ client_id }}" />
       <input type="hidden" name="clientName" value="{{ client_name }}" />
       <input type="hidden" name="images_json" id="images_json" value="[]" />
+      <input type="hidden" name="certLab" id="certLab" value="" />
+      <input type="hidden" name="certReportNumber" id="certReportNumber" value="" />
+      <input type="hidden" name="certColor" id="certColor" value="" />
+      <input type="hidden" name="certClarity" id="certClarity" value="" />
+      <input type="hidden" name="certCut" id="certCut" value="" />
+      <input type="hidden" name="certDetails" id="certDetails" value="" />
 
       <!-- LEFT COLUMN (8 cols): Structured Intake Sections -->
       <div class="lg:col-span-8 space-y-6">
@@ -585,10 +611,89 @@
               </div>
               <div>
                 <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Gemstones &amp; Setting</h2>
-                <p class="text-xs text-zinc-500">Center stone specs, accent melee stones, prong/setting style &amp; casting tolerances</p>
+                <p class="text-xs text-zinc-500">Upload a gem certificate for AI auto-fill, or enter stone specs manually</p>
               </div>
             </div>
             <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-teal-400">03</span>
+          </div>
+
+          <!-- AI Gem Certificate Scanner -->
+          <div class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-teal-500/[0.08] via-black/40 to-[#F59E0B]/[0.06] border border-teal-400/25 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-teal-400/15 border border-teal-400/30 flex items-center justify-center text-teal-300 shrink-0">
+                  <span class="material-symbols-outlined text-lg">auto_awesome</span>
+                </div>
+                <div>
+                  <p class="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
+                    AI Certificate Scanner
+                    <span class="px-2 py-0.5 rounded-full bg-teal-400/15 border border-teal-400/30 text-[9px] font-black uppercase tracking-widest text-teal-300">Auto-Fill</span>
+                  </p>
+                  <p class="text-[11px] text-zinc-400">Upload a GIA, IGI, HRD, GRS, AGL, or lab report to auto-fill stone specs</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono font-bold text-zinc-500 uppercase">JPG • PNG • WEBP • PDF</span>
+            </div>
+
+            <input type="file" id="cert-file-input" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" />
+
+            <!-- Idle Dropzone -->
+            <div id="cert-dropzone" role="button" tabindex="0"
+              class="cert-dropzone rounded-xl border border-dashed border-teal-400/35 bg-black/45 hover:border-teal-300/70 hover:bg-teal-400/[0.05] transition p-5 flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer">
+              <div class="flex items-center gap-3.5 text-center sm:text-left">
+                <div class="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-teal-300 shrink-0">
+                  <span class="material-symbols-outlined text-2xl">document_scanner</span>
+                </div>
+                <div>
+                  <p class="text-xs sm:text-sm font-bold text-white">Drop gem certificate here or <span class="text-teal-300 underline decoration-teal-400/40 underline-offset-2">upload file</span></p>
+                  <p class="text-[11px] text-zinc-500 mt-0.5">Extracts stone type, shape, mm dimensions, carat, color, clarity, cut &amp; girdle • Max 15 MB</p>
+                </div>
+              </div>
+              <span class="px-3.5 py-2 rounded-xl bg-teal-400/15 border border-teal-400/35 text-[10px] font-black uppercase tracking-widest text-teal-200 shrink-0 inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">upload</span>
+                Scan Report
+              </span>
+            </div>
+
+            <!-- Scanning State -->
+            <div id="cert-scanning" class="hidden rounded-xl bg-black/60 border border-teal-400/30 p-5 space-y-3">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-2xl text-teal-300 animate-spin">progress_activity</span>
+                <div class="min-w-0 flex-1">
+                  <p id="cert-scanning-title" class="text-xs font-bold text-white truncate">Analyzing certificate with AI...</p>
+                  <p class="text-[11px] text-zinc-400">Reading shape, carat weight, mm measurements, and grading details</p>
+                </div>
+              </div>
+              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full w-full cert-scanner-bar"></div>
+              </div>
+            </div>
+
+            <!-- Warning / Error Message -->
+            <div id="cert-message" class="hidden rounded-xl p-3.5 text-xs font-semibold flex items-start gap-2.5 border"></div>
+
+            <!-- Extracted Certificate Summary Card -->
+            <div id="cert-result" class="hidden rounded-xl bg-black/60 border border-teal-400/30 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-outlined text-lg text-emerald-400" style="font-variation-settings:'FILL' 1;">verified</span>
+                  <p id="cert-result-heading" class="text-xs font-black uppercase tracking-wider text-white truncate">Certificate Analyzed</p>
+                  <span id="cert-filled-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300 shrink-0">0 fields filled</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" id="cert-replace-btn"
+                    class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-300 transition cursor-pointer">
+                    Replace
+                  </button>
+                  <button type="button" id="cert-clear-btn"
+                    class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-red-300 transition cursor-pointer">
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <div id="cert-badges" class="flex flex-wrap gap-1.5"></div>
+              <p id="cert-comments-note" class="hidden text-[11px] text-zinc-400 leading-relaxed pt-1"></p>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1243,6 +1348,258 @@
     dropzone.addEventListener('drop', (e) => {
       if (e.dataTransfer?.files) handleFiles(e.dataTransfer.files);
     });
+
+    // --- AI Gem Certificate Scanner ---
+    const certInput = document.getElementById('cert-file-input');
+    const certDropzone = document.getElementById('cert-dropzone');
+    const certScanning = document.getElementById('cert-scanning');
+    const certScanningTitle = document.getElementById('cert-scanning-title');
+    const certMessage = document.getElementById('cert-message');
+    const certResult = document.getElementById('cert-result');
+    const certResultHeading = document.getElementById('cert-result-heading');
+    const certFilledCount = document.getElementById('cert-filled-count');
+    const certBadges = document.getElementById('cert-badges');
+    const certCommentsNote = document.getElementById('cert-comments-note');
+    const certReplaceBtn = document.getElementById('cert-replace-btn');
+    const certClearBtn = document.getElementById('cert-clear-btn');
+    const castingNotesEl = document.getElementById('castingNotes');
+    const stoneCaratEl = document.getElementById('centerStoneCarat');
+
+    let attachedCertUrl = '';
+
+    function showCertMessage(msg, tone) {
+      certMessage.textContent = '';
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined text-base shrink-0 mt-0.5';
+      icon.textContent = tone === 'error' ? 'error' : 'info';
+      const span = document.createElement('span');
+      span.textContent = msg;
+      certMessage.appendChild(icon);
+      certMessage.appendChild(span);
+      certMessage.className = 'rounded-xl p-3.5 text-xs font-semibold flex items-start gap-2.5 border ';
+      if (tone === 'error') {
+        certMessage.className += 'bg-red-500/10 border-red-500/30 text-red-300';
+      } else {
+        certMessage.className += 'bg-amber-500/10 border-amber-500/30 text-amber-200';
+      }
+    }
+
+    function flashField(el) {
+      if (!el) return;
+      el.classList.remove('cert-autofill-flash');
+      void el.offsetWidth;
+      el.classList.add('cert-autofill-flash');
+    }
+
+    function clearCertMetadata() {
+      ['certLab', 'certReportNumber', 'certColor', 'certClarity', 'certCut', 'certDetails'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (attachedCertUrl) {
+        const idx = uploadedAssets.findIndex((a) => a.url === attachedCertUrl);
+        if (idx >= 0) {
+          uploadedAssets.splice(idx, 1);
+          renderAssets();
+        }
+        attachedCertUrl = '';
+      }
+      certResult.classList.add('hidden');
+      certMessage.classList.add('hidden');
+      certDropzone.classList.remove('hidden');
+    }
+
+    function applyCertificateData(data, fileAsset) {
+      if (fileAsset && fileAsset.url) {
+        if (attachedCertUrl) {
+          const prevIdx = uploadedAssets.findIndex((a) => a.url === attachedCertUrl);
+          if (prevIdx >= 0) uploadedAssets.splice(prevIdx, 1);
+        }
+        attachedCertUrl = fileAsset.url;
+        uploadedAssets.push(fileAsset);
+        renderAssets();
+      }
+
+      if (!data) return;
+
+      let filled = 0;
+      if (data.stoneType) {
+        stoneTypeEl.value = data.stoneType;
+        flashField(stoneTypeEl);
+        filled++;
+      }
+      if (data.shape) {
+        stoneShapeEl.value = data.shape;
+        flashField(stoneShapeEl);
+        filled++;
+      }
+      if (data.dimensions) {
+        stoneSizeEl.value = data.dimensions;
+        flashField(stoneSizeEl);
+        filled++;
+      }
+      if (data.carat) {
+        stoneCaratEl.value = data.carat;
+        flashField(stoneCaratEl);
+        filled++;
+      }
+      if (data.cadSeatHint && !castingNotesEl.value.trim()) {
+        castingNotesEl.value = data.cadSeatHint;
+        flashField(castingNotesEl);
+        filled++;
+      }
+
+      // Store full certificate metadata in hidden fields for studio view
+      const cps = [data.cut, data.polish, data.symmetry].filter(Boolean).join(' / ');
+      const extraParts = [];
+      if (data.fluorescence) extraParts.push(`Fluorescence: ${data.fluorescence}`);
+      if (data.tablePercent) extraParts.push(`Table: ${data.tablePercent}`);
+      if (data.depthPercent) extraParts.push(`Depth: ${data.depthPercent}`);
+      if (data.girdle) extraParts.push(`Girdle: ${data.girdle}`);
+      if (data.culet) extraParts.push(`Culet: ${data.culet}`);
+      if (data.origin) extraParts.push(`Origin: ${data.origin}`);
+      if (data.treatment) extraParts.push(`Treatment: ${data.treatment}`);
+      if (data.comments) extraParts.push(`Comments: ${data.comments}`);
+
+      document.getElementById('certLab').value = data.lab || '';
+      document.getElementById('certReportNumber').value = data.reportNumber || '';
+      document.getElementById('certColor').value = data.color || '';
+      document.getElementById('certClarity').value = data.clarity || '';
+      document.getElementById('certCut').value = cps;
+      document.getElementById('certDetails').value = extraParts.join(' | ');
+
+      // Render telemetry badges
+      const headingBits = [data.lab, data.reportNumber ? `#${data.reportNumber}` : ''].filter(Boolean);
+      certResultHeading.textContent = headingBits.length ? `${headingBits.join(' • ')}` : 'Certificate Analyzed';
+      certFilledCount.textContent = `${filled} ${filled === 1 ? 'field' : 'fields'} auto-filled`;
+
+      const badgeItems = [
+        ['Lab', data.lab],
+        ['Stone', data.stoneType],
+        ['Shape', data.shape || data.rawShape],
+        ['Carat', data.carat],
+        ['Color', data.color],
+        ['Clarity', data.clarity],
+        ['Cut', data.cut],
+        ['Polish', data.polish],
+        ['Sym', data.symmetry],
+        ['Fluor', data.fluorescence],
+        ['Table', data.tablePercent],
+        ['Depth', data.depthPercent],
+        ['Girdle', data.girdle],
+        ['Origin', data.origin],
+        ['Treatment', data.treatment],
+      ].filter(([, val]) => Boolean(val));
+
+      certBadges.innerHTML = badgeItems.map(([label, val]) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[11px]">
+          <span class="text-[9px] font-black uppercase tracking-wider text-zinc-500">${escapeHtml(label)}</span>
+          <span class="font-mono font-bold text-teal-200">${escapeHtml(val)}</span>
+        </span>
+      `).join('');
+
+      if (data.comments) {
+        certCommentsNote.textContent = `Lab Notes: ${data.comments}`;
+        certCommentsNote.classList.remove('hidden');
+      } else {
+        certCommentsNote.classList.add('hidden');
+      }
+
+      certResult.classList.remove('hidden');
+      updateSummary();
+    }
+
+    async function handleCertificateFile(file) {
+      if (!file) return;
+      certMessage.classList.add('hidden');
+      certResult.classList.add('hidden');
+
+      const allowed = /\.(jpe?g|png|webp|gif|pdf)$/i;
+      if (!allowed.test(file.name)) {
+        showCertMessage('Please upload a JPG, PNG, WEBP, GIF, or PDF gemstone certificate.', 'error');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showCertMessage('Certificate file exceeds the 15 MB limit.', 'error');
+        return;
+      }
+
+      certDropzone.classList.add('hidden');
+      certScanning.classList.remove('hidden');
+      certScanningTitle.textContent = `Analyzing ${file.name} with AI...`;
+
+      try {
+        const fd = new FormData();
+        fd.append('clientId', clientId);
+        fd.append('file', file);
+        const resp = await fetch('/api/projects/request/analyze-certificate', {
+          method: 'POST',
+          body: fd,
+        });
+        const res = await resp.json().catch(() => ({}));
+        certScanning.classList.add('hidden');
+
+        if (!resp.ok || !res.success) {
+          certDropzone.classList.remove('hidden');
+          showCertMessage(res.error || 'Could not analyze certificate. Please try again or enter specs manually.', 'error');
+          return;
+        }
+
+        if (res.aiStatus === 'ok' && res.data) {
+          applyCertificateData(res.data, res.file);
+        } else {
+          if (res.file && res.file.url) {
+            if (attachedCertUrl) {
+              const prevIdx = uploadedAssets.findIndex((a) => a.url === attachedCertUrl);
+              if (prevIdx >= 0) uploadedAssets.splice(prevIdx, 1);
+            }
+            attachedCertUrl = res.file.url;
+            uploadedAssets.push(res.file);
+            renderAssets();
+          }
+          certDropzone.classList.remove('hidden');
+          showCertMessage(res.message || 'Certificate attached. Please enter or verify gemstone fields manually.', 'warn');
+        }
+      } catch (err) {
+        certScanning.classList.add('hidden');
+        certDropzone.classList.remove('hidden');
+        showCertMessage('Network error while scanning certificate. Please try again.', 'error');
+      } finally {
+        certInput.value = '';
+      }
+    }
+
+    if (certDropzone && certInput) {
+      certDropzone.addEventListener('click', () => certInput.click());
+      certDropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          certInput.click();
+        }
+      });
+      certInput.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        if (f) handleCertificateFile(f);
+      });
+      ['dragenter', 'dragover'].forEach((evt) => {
+        certDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          certDropzone.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        certDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          certDropzone.classList.remove('is-dragover');
+        });
+      });
+      certDropzone.addEventListener('drop', (e) => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleCertificateFile(f);
+      });
+      certReplaceBtn?.addEventListener('click', () => certInput.click());
+      certClearBtn?.addEventListener('click', clearCertMetadata);
+    }
 
     // Submit state
     form.addEventListener('submit', () => {
