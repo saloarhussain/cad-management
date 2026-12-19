@@ -71,11 +71,11 @@
 </div>
 {% else %}
 
-<div class="h-screen w-screen flex flex-col bg-[#070708] text-white overflow-hidden">
+<div class="h-screen w-full flex flex-col bg-[#070708] text-white overflow-hidden">
   <!-- TOP BUILDER TOOLBAR -->
-  <header class="h-14 shrink-0 px-4 bg-[#111113] border-b border-white/[0.08] flex items-center justify-between gap-3 z-50">
-    <div class="flex items-center gap-3 min-w-0">
-      <a href="/" class="p-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-zinc-300 hover:text-white transition" title="Back to Dashboard">
+  <header class="h-14 shrink-0 px-3 sm:px-4 bg-[#111113] border-b border-white/[0.08] flex items-center justify-between gap-2 z-50 min-w-0">
+    <div class="flex items-center gap-2.5 min-w-0 shrink">
+      <a href="/" class="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-zinc-300 hover:text-white transition shrink-0" title="Back to Dashboard">
         <span class="material-symbols-outlined text-lg leading-none">arrow_back</span>
       </a>
       <div class="flex items-center gap-2 min-w-0">
@@ -83,38 +83,50 @@
           <span class="material-symbols-outlined text-base font-black">web</span>
         </div>
         <div class="min-w-0">
-          <p class="text-xs font-black uppercase tracking-wider leading-none truncate">Homepage Builder</p>
-          <p id="save-status" class="text-[9px] font-bold uppercase tracking-widest text-emerald-400 mt-0.5">All changes live</p>
+          <p class="text-[11px] font-black uppercase tracking-wider leading-none truncate">Homepage Builder</p>
+          <p id="save-status" class="text-[9px] font-bold uppercase tracking-widest text-emerald-400 mt-0.5 truncate">All changes live</p>
         </div>
       </div>
     </div>
 
-    <!-- Responsive Viewport Switcher -->
-    <div class="hidden md:flex items-center gap-1 p-1 rounded-xl bg-black/50 border border-white/10">
-      <button type="button" data-device="desktop" class="el-device-btn is-active px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Desktop View">
-        <span class="material-symbols-outlined text-sm">desktop_windows</span> Desktop
+    <!-- Responsive Viewport & Custom Screen Width Switcher -->
+    <div class="hidden lg:flex items-center gap-1 p-1 rounded-xl bg-black/50 border border-white/10 shrink-0">
+      <button type="button" data-device="desktop" class="el-device-btn is-active px-2 py-1 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Full Desktop Width">
+        <span class="material-symbols-outlined text-sm">desktop_windows</span> Full
       </button>
-      <button type="button" data-device="tablet" class="el-device-btn px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Tablet View">
-        <span class="material-symbols-outlined text-sm">tablet_mac</span> Tablet
+      <button type="button" data-device="laptop" class="el-device-btn px-2 py-1 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Laptop 1280px">
+        <span class="material-symbols-outlined text-sm">laptop_mac</span> 1280
       </button>
-      <button type="button" data-device="mobile" class="el-device-btn px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Mobile View">
-        <span class="material-symbols-outlined text-sm">smartphone</span> Mobile
+      <button type="button" data-device="tablet" class="el-device-btn px-2 py-1 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Tablet 768px">
+        <span class="material-symbols-outlined text-sm">tablet_mac</span> 768
       </button>
+      <button type="button" data-device="mobile" class="el-device-btn px-2 py-1 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Mobile 390px">
+        <span class="material-symbols-outlined text-sm">smartphone</span> 390
+      </button>
+      <div class="flex items-center gap-1 pl-1.5 ml-1 border-l border-white/10">
+        <input id="custom-preview-width" type="number" min="320" max="2560" step="10" placeholder="px"
+          class="w-16 bg-black/60 border border-white/10 rounded-md px-1.5 py-1 text-[10px] font-mono text-white outline-none focus:border-[#F59E0B]" title="Custom preview screen width (px)" />
+      </div>
     </div>
 
     <!-- Actions -->
-    <div class="flex items-center gap-2 shrink-0">
-      <button type="button" id="undo-btn" disabled class="px-2.5 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-zinc-300 disabled:opacity-35 cursor-pointer transition" title="Undo last change">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="undo-btn" disabled class="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-zinc-300 disabled:opacity-35 cursor-pointer transition" title="Undo">
         <span class="material-symbols-outlined text-base leading-none">undo</span>
       </button>
-      <button type="button" id="reset-btn" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-red-300 cursor-pointer transition">
-        <span class="material-symbols-outlined text-sm">restart_alt</span> Reset
+      <button type="button" id="redo-btn" disabled class="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-zinc-300 disabled:opacity-35 cursor-pointer transition" title="Redo">
+        <span class="material-symbols-outlined text-base leading-none">redo</span>
       </button>
-      <a href="/home" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-200 transition">
-        <span class="material-symbols-outlined text-sm">open_in_new</span> Live
+      <button type="button" id="reset-btn" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-red-300 cursor-pointer transition" title="Reset to Defaults">
+        <span class="material-symbols-outlined text-sm">restart_alt</span>
+        <span class="hidden xl:inline">Reset</span>
+      </button>
+      <a href="/home" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-200 transition" title="Open Live Homepage">
+        <span class="material-symbols-outlined text-sm">open_in_new</span>
+        <span class="hidden xl:inline">Live</span>
       </a>
-      <button type="button" id="publish-btn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF] text-black font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:brightness-105 cursor-pointer inline-flex items-center gap-1.5 transition">
-        <span class="material-symbols-outlined text-base" id="publish-icon">rocket_launch</span>
+      <button type="button" id="publish-btn" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF] text-black font-black text-[11px] uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:brightness-105 cursor-pointer inline-flex items-center gap-1.5 transition whitespace-nowrap">
+        <span class="material-symbols-outlined text-sm" id="publish-icon">rocket_launch</span>
         <span id="publish-label">Publish</span>
       </button>
     </div>
@@ -163,8 +175,15 @@
   var DEFAULTS = {{ defaults | tojson }};
 
   var cfg = JSON.parse(JSON.stringify(INITIAL_CONFIG));
+  cfg.layout = cfg.layout || {};
+  ["brand", "hero", "software", "features", "industries", "workflow", "spotlight", "footer"].forEach(function (k) {
+    if (!cfg.layout[k]) cfg.layout[k] = { widthMode: "global", maxWidth: 1280, minHeight: 0, padTop: 0, padBottom: 0, padX: 0, align: "", columns: 0, mediaHeight: 0, bgColor: "", hideMobile: false, hideDesktop: false };
+  });
+
   var historyStack = [];
+  var redoStack = [];
   var activePanelTab = "sections";
+  var activeEditSubtab = "content"; // "content" | "layout"
   var activeSection = "hero";
   var isDirty = false;
   var pendingUploadCallback = null;
@@ -174,6 +193,8 @@
   var sidebarBody = document.getElementById("el-sidebar-body");
   var saveStatus = document.getElementById("save-status");
   var undoBtn = document.getElementById("undo-btn");
+  var redoBtn = document.getElementById("redo-btn");
+  var customWidthInput = document.getElementById("custom-preview-width");
   var imageUploader = document.getElementById("el-image-uploader");
 
   var SECTION_META = {
@@ -353,14 +374,93 @@
     '</div>';
   }
 
+  function renderRangeField(label, path, min, max, unit, step) {
+    var val = getByPath(cfg, path);
+    if (val == null || val === "") val = 0;
+    var u = unit || "px";
+    var st = step || 1;
+    var disp = (Number(val) === 0 && (path.indexOf("minHeight") !== -1 || path.indexOf("padTop") !== -1 || path.indexOf("padBottom") !== -1 || path.indexOf("padX") !== -1 || path.indexOf("mediaHeight") !== -1))
+      ? "Auto"
+      : (val + u);
+    return '<div>' +
+      '<div class="flex items-center justify-between mb-1">' +
+        '<label class="el-label mb-0">' + esc(label) + '</label>' +
+        '<span data-range-val="' + esc(path) + '" data-range-unit="' + esc(u) + '" class="font-mono text-[10px] font-bold text-[#F59E0B]">' + esc(disp) + '</span>' +
+      '</div>' +
+      '<div class="flex items-center gap-2">' +
+        '<input type="range" min="' + min + '" max="' + max + '" step="' + st + '" data-bind="' + esc(path) + '" value="' + esc(val) + '" class="flex-1 accent-[#F59E0B]" />' +
+        '<input type="number" min="' + min + '" max="' + max + '" step="' + st + '" data-bind="' + esc(path) + '" value="' + esc(val) + '" class="el-input w-16 px-2 py-1 text-[11px] font-mono text-center shrink-0" />' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderCheckboxField(label, path) {
+    var val = Boolean(getByPath(cfg, path));
+    return '<label class="flex items-center justify-between p-2.5 rounded-xl bg-black/45 border border-white/10 cursor-pointer">' +
+      '<span class="text-[11px] font-semibold text-zinc-200">' + esc(label) + '</span>' +
+      '<input type="checkbox" data-bind-bool="' + esc(path) + '" ' + (val ? "checked" : "") + ' class="accent-[#F59E0B] w-4 h-4 cursor-pointer" />' +
+    '</label>';
+  }
+
+  function renderSectionLayoutEditor() {
+    var lp = "layout." + activeSection;
+    var hasGrid = ["features", "industries", "workflow"].indexOf(activeSection) !== -1;
+    var hasMedia = ["hero", "industries", "spotlight"].indexOf(activeSection) !== -1;
+    var html = '<div class="space-y-4">' +
+      '<div class="el-item-card p-3 space-y-3">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B]">Width &amp; Screen Fit</p>' +
+        fieldHtml("Section Width Mode", lp + ".widthMode", { type: "select", options: ["global", "boxed", "full"] }) +
+        (getByPath(cfg, lp + ".widthMode") === "boxed"
+          ? renderRangeField("Custom Max Width", lp + ".maxWidth", 640, 2200, "px", 20)
+          : '<p class="text-[10px] text-zinc-500">Uses global Screen Width from Style tab (or switch to boxed for custom px).</p>') +
+      '</div>' +
+      '<div class="el-item-card p-3 space-y-3">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B]">Height &amp; Spacing</p>' +
+        renderRangeField("Min Section Height", lp + ".minHeight", 0, 1200, "px", 10) +
+        renderRangeField("Padding Top", lp + ".padTop", 0, 240, "px", 4) +
+        renderRangeField("Padding Bottom", lp + ".padBottom", 0, 240, "px", 4) +
+        renderRangeField("Side Padding (L/R)", lp + ".padX", 0, 140, "px", 4) +
+      '</div>';
+
+    if (hasGrid || hasMedia) {
+      html += '<div class="el-item-card p-3 space-y-3">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-teal-300">Grid &amp; Media Sizing</p>' +
+        (hasGrid ? renderRangeField("Columns Per Row (Desktop)", lp + ".columns", 1, 6, " cols", 1) : "") +
+        (hasMedia ? renderRangeField("Image / Preview Height", lp + ".mediaHeight", 0, 800, "px", 8) : "") +
+      '</div>';
+    }
+
+    html += '<div class="el-item-card p-3 space-y-3">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Alignment &amp; Background</p>' +
+        fieldHtml("Text Alignment", lp + ".align", { type: "select", options: ["", "left", "center", "right"] }) +
+        fieldHtml("Section Background Override", lp + ".bgColor", { type: "color" }) +
+      '</div>' +
+      '<div class="el-item-card p-3 space-y-2">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Responsive Visibility</p>' +
+        renderCheckboxField("Hide on Mobile (< 768px)", lp + ".hideMobile") +
+        renderCheckboxField("Hide on Desktop (≥ 768px)", lp + ".hideDesktop") +
+      '</div>' +
+      '<button type="button" id="reset-sec-layout-btn" class="w-full py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-300 cursor-pointer transition">Reset Section Layout</button>' +
+    '</div>';
+    return html;
+  }
+
   function renderEditTab() {
-    var meta = SECTION_META[activeSection] || { label: activeSection, icon: "edit" };
     var sectionSwitcher = '<select id="el-section-picker" class="el-input font-bold text-[#F59E0B]">' +
       Object.keys(SECTION_META).map(function (k) {
         return '<option value="' + k + '"' + (k === activeSection ? " selected" : "") + '>' + SECTION_META[k].label + '</option>';
       }).join("") + '</select>';
 
-    var html = '<div class="space-y-2"><label class="el-label">Editing Section</label>' + sectionSwitcher + '</div>';
+    var subTabs = '<div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/50 border border-white/10">' +
+      '<button type="button" data-esub="content" class="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer transition ' + (activeEditSubtab === "content" ? "bg-[#F59E0B]/20 text-[#F59E0B]" : "text-zinc-400 hover:text-white") + '">Content</button>' +
+      '<button type="button" data-esub="layout" class="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer transition ' + (activeEditSubtab === "layout" ? "bg-[#F59E0B]/20 text-[#F59E0B]" : "text-zinc-400 hover:text-white") + '">Layout (W/H)</button>' +
+    '</div>';
+
+    var html = '<div class="space-y-2"><label class="el-label">Editing Section</label>' + sectionSwitcher + subTabs + '</div>';
+
+    if (activeEditSubtab === "layout") {
+      return html + renderSectionLayoutEditor();
+    }
 
     if (activeSection === "brand") {
       html += fieldHtml("Browser Page Title", "brand.pageTitle") +
@@ -483,15 +583,35 @@
         '</div>' +
       '</button>';
     });
-    html += '</div><div class="space-y-3 pt-3 border-t border-white/10">' +
-      fieldHtml("Primary Accent Color", "theme.primaryColor", { type: "color" }) +
-      fieldHtml("Secondary Accent Color", "theme.secondaryColor", { type: "color" }) +
-      fieldHtml("Page Canvas Background", "theme.backgroundColor", { type: "color" }) +
-      fieldHtml("Card Surface Color", "theme.cardColor", { type: "color" }) +
-      fieldHtml("Section Spacing", "theme.sectionSpacing", { type: "select", options: ["compact", "normal", "spacious"] }) +
-      '<div><label class="el-label">Button Corner Radius (' + (cfg.theme.buttonRadius || 16) + 'px)</label>' +
-      '<input type="range" min="0" max="32" data-bind="theme.buttonRadius" value="' + (cfg.theme.buttonRadius != null ? cfg.theme.buttonRadius : 16) + '" class="w-full accent-[#F59E0B]" /></div>' +
-    '</div>';
+    html += '</div>' +
+      '<div class="el-item-card p-3 space-y-3">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B]">Screen &amp; Container Width</p>' +
+        '<div class="flex flex-wrap gap-1.5">' +
+          '<button type="button" data-cw-preset="full" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (cfg.theme.fullWidth ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">Full 100%</button>' +
+          '<button type="button" data-cw-preset="1600" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (!cfg.theme.fullWidth && cfg.theme.containerWidth === 1600 ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">1600px</button>' +
+          '<button type="button" data-cw-preset="1440" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (!cfg.theme.fullWidth && cfg.theme.containerWidth === 1440 ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">1440px</button>' +
+          '<button type="button" data-cw-preset="1280" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (!cfg.theme.fullWidth && cfg.theme.containerWidth === 1280 ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">1280px</button>' +
+          '<button type="button" data-cw-preset="1140" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (!cfg.theme.fullWidth && cfg.theme.containerWidth === 1140 ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">1140px</button>' +
+          '<button type="button" data-cw-preset="960" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ' + (!cfg.theme.fullWidth && cfg.theme.containerWidth === 960 ? "bg-[#F59E0B]/20 border-[#F59E0B]/50 text-[#F59E0B]" : "bg-black/50 border-white/10 text-zinc-300") + '">960px</button>' +
+        '</div>' +
+        renderCheckboxField("Full Screen Width (100%)", "theme.fullWidth") +
+        (!cfg.theme.fullWidth ? renderRangeField("Container Max Width", "theme.containerWidth", 720, 2200, "px", 20) : "") +
+        renderRangeField("Global Side Padding", "theme.sidePadding", 0, 120, "px", 4) +
+      '</div>' +
+      '<div class="space-y-3 pt-2 border-t border-white/10">' +
+        fieldHtml("Primary Accent Color", "theme.primaryColor", { type: "color" }) +
+        fieldHtml("Secondary Accent Color", "theme.secondaryColor", { type: "color" }) +
+        fieldHtml("Page Canvas Background", "theme.backgroundColor", { type: "color" }) +
+        fieldHtml("Card Surface Color", "theme.cardColor", { type: "color" }) +
+        fieldHtml("Section Spacing", "theme.sectionSpacing", { type: "select", options: ["compact", "normal", "spacious"] }) +
+        renderRangeField("Card Corner Radius", "theme.cardRadius", 0, 48, "px", 1) +
+        renderRangeField("Button Corner Radius", "theme.buttonRadius", 0, 40, "px", 1) +
+        renderRangeField("Global Font Scale", "theme.fontScale", 75, 135, "%", 1) +
+      '</div>' +
+      '<div class="space-y-2 pt-3 border-t border-white/10">' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-teal-300">Advanced Custom CSS</p>' +
+        '<textarea rows="4" data-bind="theme.customCss" placeholder="/* e.g. h1 { letter-spacing: -0.04em; } */" class="el-input font-mono text-[11px] resize-y">' + esc(cfg.theme.customCss || "") + '</textarea>' +
+      '</div>';
     return html;
   }
 
@@ -573,21 +693,78 @@
       });
     });
 
-    // Live data bindings
+    // Edit sub-tabs (Content | Layout)
+    sidebarBody.querySelectorAll("[data-esub]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        activeEditSubtab = btn.getAttribute("data-esub");
+        renderSidebar();
+      });
+    });
+
+    // Reset current section layout
+    var resetSecLayoutBtn = document.getElementById("reset-sec-layout-btn");
+    if (resetSecLayoutBtn) {
+      resetSecLayoutBtn.addEventListener("click", function () {
+        pushHistory();
+        cfg.layout[activeSection] = JSON.parse(JSON.stringify((DEFAULTS.layout && DEFAULTS.layout[activeSection]) || { widthMode: "global", maxWidth: 1280, minHeight: 0, padTop: 0, padBottom: 0, padX: 0, align: "", columns: 0, mediaHeight: 0, bgColor: "", hideMobile: false, hideDesktop: false }));
+        markDirty();
+        renderSidebar();
+      });
+    }
+
+    // Container width presets
+    sidebarBody.querySelectorAll("[data-cw-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        pushHistory();
+        var v = btn.getAttribute("data-cw-preset");
+        if (v === "full") {
+          cfg.theme.fullWidth = true;
+        } else {
+          cfg.theme.fullWidth = false;
+          cfg.theme.containerWidth = parseInt(v, 10);
+        }
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Boolean checkboxes
+    sidebarBody.querySelectorAll("[data-bind-bool]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        pushHistory();
+        var path = cb.getAttribute("data-bind-bool");
+        setByPath(cfg, path, Boolean(cb.checked));
+        markDirty();
+        if (path === "theme.fullWidth") renderSidebar();
+      });
+    });
+
+    // Live data bindings (sync paired range + number inputs & live unit labels!)
     sidebarBody.querySelectorAll("[data-bind]").forEach(function (input) {
       var path = input.getAttribute("data-bind");
       var pushed = false;
-      input.addEventListener("input", function () {
+      function applyVal() {
         if (!pushed) { pushHistory(); pushed = true; }
-        var val = input.type === "range" ? parseInt(input.value, 10) : input.value;
+        var isNum = input.type === "range" || input.type === "number";
+        var val = isNum ? (parseInt(input.value, 10) || 0) : input.value;
         setByPath(cfg, path, val);
+        if (isNum) {
+          sidebarBody.querySelectorAll('[data-bind="' + path + '"]').forEach(function (peer) {
+            if (peer !== input) peer.value = String(val);
+          });
+          var lblSpan = sidebarBody.querySelector('[data-range-val="' + path + '"]');
+          if (lblSpan) {
+            var u = lblSpan.getAttribute("data-range-unit") || "px";
+            var isAuto = Number(val) === 0 && (path.indexOf("minHeight") !== -1 || path.indexOf("padTop") !== -1 || path.indexOf("padBottom") !== -1 || path.indexOf("padX") !== -1 || path.indexOf("mediaHeight") !== -1);
+            lblSpan.textContent = isAuto ? "Auto" : (val + u);
+          }
+        }
         markDirty();
-      });
+      }
+      input.addEventListener("input", applyVal);
       input.addEventListener("change", function () {
-        var val = input.type === "range" ? parseInt(input.value, 10) : input.value;
-        setByPath(cfg, path, val);
-        markDirty();
-        if (input.type === "color") renderSidebar();
+        applyVal();
+        if (input.type === "color" || path.indexOf(".widthMode") !== -1) renderSidebar();
       });
     });
 
@@ -693,27 +870,65 @@
     });
   });
 
-  // Responsive viewport buttons
+  // Responsive viewport buttons + custom screen width px input
   document.querySelectorAll(".el-device-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var dev = btn.getAttribute("data-device");
       document.querySelectorAll(".el-device-btn").forEach(function (b) {
         b.classList.toggle("is-active", b === btn);
       });
-      if (dev === "mobile") frameWrap.style.width = "390px";
-      else if (dev === "tablet") frameWrap.style.width = "768px";
-      else frameWrap.style.width = "100%";
+      if (dev === "mobile") { frameWrap.style.width = "390px"; if (customWidthInput) customWidthInput.value = "390"; }
+      else if (dev === "tablet") { frameWrap.style.width = "768px"; if (customWidthInput) customWidthInput.value = "768"; }
+      else if (dev === "laptop") { frameWrap.style.width = "1280px"; if (customWidthInput) customWidthInput.value = "1280"; }
+      else { frameWrap.style.width = "100%"; if (customWidthInput) customWidthInput.value = ""; }
     });
   });
 
-  // Undo
+  if (customWidthInput) {
+    customWidthInput.addEventListener("input", function () {
+      var w = parseInt(customWidthInput.value, 10);
+      if (!isNaN(w) && w >= 320 && w <= 2560) {
+        document.querySelectorAll(".el-device-btn").forEach(function (b) { b.classList.remove("is-active"); });
+        frameWrap.style.width = w + "px";
+      } else if (!customWidthInput.value) {
+        frameWrap.style.width = "100%";
+      }
+    });
+  }
+
+  function syncUndoRedoBtns() {
+    undoBtn.disabled = historyStack.length === 0;
+    if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+  }
+
+  // Override pushHistory behavior cleanly to clear redo stack
+  pushHistory = function () {
+    historyStack.push(JSON.stringify(cfg));
+    if (historyStack.length > 40) historyStack.shift();
+    redoStack = [];
+    syncUndoRedoBtns();
+  };
+
+  // Undo & Redo
   undoBtn.addEventListener("click", function () {
     if (!historyStack.length) return;
+    redoStack.push(JSON.stringify(cfg));
     cfg = JSON.parse(historyStack.pop());
-    undoBtn.disabled = historyStack.length === 0;
+    syncUndoRedoBtns();
     markDirty();
     renderSidebar();
   });
+
+  if (redoBtn) {
+    redoBtn.addEventListener("click", function () {
+      if (!redoStack.length) return;
+      historyStack.push(JSON.stringify(cfg));
+      cfg = JSON.parse(redoStack.pop());
+      syncUndoRedoBtns();
+      markDirty();
+      renderSidebar();
+    });
+  }
 
   // Reset to defaults
   document.getElementById("reset-btn").addEventListener("click", async function () {

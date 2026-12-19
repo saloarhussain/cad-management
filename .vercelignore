@@ -28,6 +28,10 @@ node_modules/
 *.png
 *.jpg
 *.jpeg
+!prism_logic/cad-dashboard-python/app/static/images/*.png
+!prism_logic/cad-dashboard-python/app/static/images/*.jpg
+!prism_logic/cad-dashboard-python/app/static/images/*.jpeg
+!prism_logic/cad-dashboard-python/app/static/images/*.webp
 *.mp4
 *.zip
 *.log

@@ -24,15 +24,46 @@ DEFAULT_SECTION_ORDER: List[str] = [
     "footer",
 ]
 
+DEFAULT_SECTION_LAYOUT: Dict[str, Any] = {
+    "widthMode": "global",  # "global" | "boxed" | "full"
+    "maxWidth": 1280,       # px (when widthMode == "boxed")
+    "minHeight": 0,         # px (0 = auto)
+    "padTop": 0,            # px (0 = global sectionSpacing)
+    "padBottom": 0,         # px (0 = global sectionSpacing)
+    "padX": 0,              # px (0 = global sidePadding)
+    "align": "",            # "" | "left" | "center" | "right"
+    "columns": 0,           # 0 = default (1-4 for grids)
+    "mediaHeight": 0,       # px (0 = default for image sections)
+    "bgColor": "",          # optional section background override
+    "hideMobile": False,
+    "hideDesktop": False,
+}
+
 DEFAULT_HOMEPAGE_CONFIG: Dict[str, Any] = {
-    "version": 1,
+    "version": 2,
     "theme": {
         "primaryColor": "#F59E0B",
         "secondaryColor": "#2DD4BF",
         "backgroundColor": "#090806",
         "cardColor": "#141312",
         "buttonRadius": 16,
+        "cardRadius": 24,
+        "containerWidth": 1280,
+        "fullWidth": False,
+        "sidePadding": 32,
+        "fontScale": 100,
         "sectionSpacing": "normal",
+        "customCss": "",
+    },
+    "layout": {
+        "brand": {**DEFAULT_SECTION_LAYOUT},
+        "hero": {**DEFAULT_SECTION_LAYOUT, "mediaHeight": 340},
+        "software": {**DEFAULT_SECTION_LAYOUT},
+        "features": {**DEFAULT_SECTION_LAYOUT, "columns": 3},
+        "industries": {**DEFAULT_SECTION_LAYOUT, "columns": 4, "mediaHeight": 176},
+        "workflow": {**DEFAULT_SECTION_LAYOUT, "columns": 4},
+        "spotlight": {**DEFAULT_SECTION_LAYOUT, "mediaHeight": 340},
+        "footer": {**DEFAULT_SECTION_LAYOUT},
     },
     "brand": {
         "prefix": "CAD",
@@ -376,12 +407,49 @@ def _normalize_config(raw: Any) -> Dict[str, Any]:
             if isinstance(item, dict):
                 item["url"] = _safe_url(item.get("url"), "#")
 
-    # Clamp numeric styles
-    try:
-        r = int(base["theme"].get("buttonRadius", 16))
-        base["theme"]["buttonRadius"] = max(0, min(32, r))
-    except (TypeError, ValueError):
-        base["theme"]["buttonRadius"] = 16
+    # Normalize per-section layout controls
+    incoming_layout = raw.get("layout")
+    if isinstance(incoming_layout, dict):
+        for s_key in ("brand", *DEFAULT_SECTION_ORDER):
+            s_in = incoming_layout.get(s_key)
+            if isinstance(s_in, dict):
+                target = base["layout"][s_key]
+                wm = str(s_in.get("widthMode") or target["widthMode"]).lower()
+                target["widthMode"] = wm if wm in ("global", "boxed", "full") else "global"
+                al = str(s_in.get("align") or "").lower()
+                target["align"] = al if al in ("", "left", "center", "right") else ""
+                target["bgColor"] = str(s_in.get("bgColor") or "").strip()[:32]
+                target["hideMobile"] = bool(s_in.get("hideMobile", False))
+                target["hideDesktop"] = bool(s_in.get("hideDesktop", False))
+                for num_key, lo, hi in (
+                    ("maxWidth", 640, 2400),
+                    ("minHeight", 0, 1400),
+                    ("padTop", 0, 260),
+                    ("padBottom", 0, 260),
+                    ("padX", 0, 160),
+                    ("columns", 0, 6),
+                    ("mediaHeight", 0, 900),
+                ):
+                    if num_key in s_in:
+                        try:
+                            target[num_key] = max(lo, min(hi, int(s_in[num_key])))
+                        except (TypeError, ValueError):
+                            pass
+
+    # Clamp numeric global styles
+    for g_key, lo, hi, default_val in (
+        ("buttonRadius", 0, 40, 16),
+        ("cardRadius", 0, 48, 24),
+        ("containerWidth", 720, 2200, 1280),
+        ("sidePadding", 0, 120, 32),
+        ("fontScale", 75, 135, 100),
+    ):
+        try:
+            base["theme"][g_key] = max(lo, min(hi, int(base["theme"].get(g_key, default_val))))
+        except (TypeError, ValueError):
+            base["theme"][g_key] = default_val
+    base["theme"]["fullWidth"] = bool(base["theme"].get("fullWidth", False))
+    base["theme"]["customCss"] = str(base["theme"].get("customCss") or "")[:8000]
 
     if base["theme"].get("sectionSpacing") not in ("compact", "normal", "spacious"):
         base["theme"]["sectionSpacing"] = "normal"

@@ -12,9 +12,14 @@
     --hp-bg: {{ _theme.backgroundColor or '#090806' }};
     --hp-card: {{ _theme.cardColor or '#141312' }};
     --hp-radius: {{ _theme.buttonRadius if _theme.buttonRadius is defined else 16 }}px;
+    --hp-card-radius: {{ _theme.cardRadius if _theme.cardRadius is defined else 24 }}px;
+    --hp-container-max: {{ '100%' if _theme.fullWidth else ((_theme.containerWidth if _theme.containerWidth is defined else 1280) ~ 'px') }};
+    --hp-side-pad: {{ _theme.sidePadding if _theme.sidePadding is defined else 32 }}px;
+    --hp-font-scale: {{ ((_theme.fontScale if _theme.fontScale is defined else 100) / 100) }};
     --hp-sec-py: {{ '3.5rem' if _theme.sectionSpacing == 'compact' else ('7.5rem' if _theme.sectionSpacing == 'spacious' else '5.5rem') }};
   }
 </style>
+<style id="hp-custom-css">{{ (_theme.customCss or '') | safe }}</style>
 <style>
   html { scroll-behavior: smooth; }
   .home-canvas {
@@ -35,8 +40,37 @@
   .home-card {
     background: linear-gradient(155deg, color-mix(in srgb, var(--hp-card) 92%, #ffffff 6%) 0%, color-mix(in srgb, var(--hp-card) 95%, #000000 18%) 100%);
     border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: var(--hp-card-radius);
     box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
     transition: border-color 0.25s ease, transform 0.25s ease;
+  }
+  .hp-container {
+    width: 100%;
+    max-width: var(--hp-container-max);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: var(--hp-side-pad);
+    padding-right: var(--hp-side-pad);
+  }
+  .hp-scale-root {
+    font-size: calc(16px * var(--hp-font-scale));
+  }
+  @media (max-width: 767px) {
+    .hp-hide-mobile { display: none !important; }
+  }
+  @media (min-width: 768px) {
+    .hp-hide-desktop { display: none !important; }
+  }
+  .hp-dyn-grid {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  @media (min-width: 640px) {
+    .hp-dyn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .hp-dyn-grid { grid-template-columns: repeat(var(--hp-cols, 3), minmax(0, 1fr)); }
   }
   .home-card:hover {
     border-color: color-mix(in srgb, var(--hp-primary) 40%, transparent);
@@ -126,7 +160,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="home-canvas min-h-screen text-white relative overflow-x-clip selection:bg-[#F59E0B] selection:text-black">
+<div class="home-canvas hp-scale-root min-h-screen text-white relative overflow-x-clip selection:bg-[#F59E0B] selection:text-black">
   <div class="home-grid-bg fixed inset-0 pointer-events-none" aria-hidden="true"></div>
 
   <!-- Sticky Navigation Bar -->
@@ -209,16 +243,73 @@
     if (t.secondaryColor) root.style.setProperty("--hp-secondary", t.secondaryColor);
     if (t.backgroundColor) root.style.setProperty("--hp-bg", t.backgroundColor);
     if (t.cardColor) root.style.setProperty("--hp-card", t.cardColor);
-    var r = parseInt(t.buttonRadius != null ? t.buttonRadius : 16, 10);
-    if (!isNaN(r)) root.style.setProperty("--hp-radius", r + "px");
+    var br = parseInt(t.buttonRadius != null ? t.buttonRadius : 16, 10);
+    if (!isNaN(br)) root.style.setProperty("--hp-radius", br + "px");
+    var cr = parseInt(t.cardRadius != null ? t.cardRadius : 24, 10);
+    if (!isNaN(cr)) root.style.setProperty("--hp-card-radius", cr + "px");
+    var cw = parseInt(t.containerWidth != null ? t.containerWidth : 1280, 10);
+    root.style.setProperty("--hp-container-max", t.fullWidth ? "100%" : ((isNaN(cw) ? 1280 : cw) + "px"));
+    var padX = parseInt(t.sidePadding != null ? t.sidePadding : 32, 10);
+    if (!isNaN(padX)) root.style.setProperty("--hp-side-pad", padX + "px");
+    var fs = parseInt(t.fontScale != null ? t.fontScale : 100, 10);
+    if (!isNaN(fs)) root.style.setProperty("--hp-font-scale", String(fs / 100));
     var sp = t.sectionSpacing === "compact" ? "3.5rem" : (t.sectionSpacing === "spacious" ? "7.5rem" : "5.5rem");
     root.style.setProperty("--hp-sec-py", sp);
+    var customCssEl = document.getElementById("hp-custom-css");
+    if (customCssEl) customCssEl.textContent = t.customCss || "";
+  }
+
+  function secLayout(key) {
+    return (currentConfig.layout && currentConfig.layout[key]) || {};
+  }
+
+  function containerStyle(key) {
+    var l = secLayout(key);
+    var styles = [];
+    if (l.widthMode === "full") styles.push("max-width:100%");
+    else if (l.widthMode === "boxed" && l.maxWidth > 0) styles.push("max-width:" + parseInt(l.maxWidth, 10) + "px");
+    if (l.padX > 0) {
+      styles.push("padding-left:" + parseInt(l.padX, 10) + "px");
+      styles.push("padding-right:" + parseInt(l.padX, 10) + "px");
+    }
+    return styles.join(";");
+  }
+
+  function sectionStyle(key) {
+    var l = secLayout(key);
+    var styles = [];
+    if (l.minHeight > 0) {
+      styles.push("min-height:" + parseInt(l.minHeight, 10) + "px");
+      styles.push("display:flex");
+      styles.push("align-items:center");
+    }
+    if (l.padTop > 0) styles.push("padding-top:" + parseInt(l.padTop, 10) + "px");
+    if (l.padBottom > 0) styles.push("padding-bottom:" + parseInt(l.padBottom, 10) + "px");
+    if (l.bgColor) styles.push("background-color:" + esc(l.bgColor));
+    if (l.align) styles.push("text-align:" + esc(l.align));
+    return styles.join(";");
+  }
+
+  function sectionVisClass(key) {
+    var l = secLayout(key);
+    return (l.hideMobile ? " hp-hide-mobile" : "") + (l.hideDesktop ? " hp-hide-desktop" : "");
   }
 
   function renderHeader(brand) {
     var b = brand || {};
+    var hdr = document.getElementById("hp-header");
     var el = document.getElementById("hp-header-inner");
     if (!el) return;
+    if (hdr) {
+      var bl = secLayout("brand");
+      hdr.classList.toggle("hp-hide-mobile", Boolean(bl.hideMobile));
+      hdr.classList.toggle("hp-hide-desktop", Boolean(bl.hideDesktop));
+      hdr.style.backgroundColor = bl.bgColor || "color-mix(in srgb, var(--hp-bg) 85%, transparent)";
+      if (bl.minHeight > 0) hdr.style.minHeight = parseInt(bl.minHeight, 10) + "px";
+      else hdr.style.minHeight = "";
+    }
+    el.className = "hp-container py-3.5 flex items-center justify-between gap-4";
+    el.setAttribute("style", containerStyle("brand"));
     if (b.pageTitle) document.title = b.pageTitle;
     var logoHtml = b.logoUrl
       ? '<img src="' + esc(safeUrl(b.logoUrl)) + '" alt="' + esc((b.prefix || "") + (b.accent || "")) + '" class="size-10 rounded-xl object-cover border border-white/15" />'
@@ -270,37 +361,41 @@
 
     var pLabel = IS_AUTHENTICATED ? "Open Dashboard" : (h.primaryCtaLabel || "Launch Organization");
     var pUrl = IS_AUTHENTICATED ? "/" : safeUrl(h.primaryCtaUrl || "/auth/signup");
+    var hl = secLayout("hero");
+    var heroMediaH = hl.mediaHeight > 0 ? parseInt(hl.mediaHeight, 10) : 340;
 
     return (
-      '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad">' +
-        '<div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">' +
-          '<div class="lg:col-span-6 space-y-6">' +
-            (h.badge ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.22em]" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full home-live-dot" style="background:var(--hp-primary)"></span>' + esc(h.badge) + '</div>' : '') +
-            '<h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">' +
-              esc(h.headlineStart) + ' <span class="home-gradient-text">' + esc(h.headlineHighlight) + '</span> ' + esc(h.headlineEnd) +
-            '</h1>' +
-            '<p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">' + esc(h.subtitle) + '</p>' +
-            '<div class="flex flex-wrap gap-3.5 pt-1">' +
-              '<a href="' + esc(pUrl) + '" class="home-cta-primary px-7 py-4 font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">' +
-                '<span class="material-symbols-outlined text-lg">' + (IS_AUTHENTICATED ? "dashboard" : "rocket_launch") + '</span>' + esc(pLabel) +
-              '</a>' +
-              (h.secondaryCtaLabel ? '<a href="' + esc(safeUrl(h.secondaryCtaUrl || "/explore")) + '" class="home-btn-secondary px-7 py-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition"><span class="material-symbols-outlined text-lg home-accent-text">explore</span>' + esc(h.secondaryCtaLabel) + '</a>' : '') +
-            '</div>' +
-            '<div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
-          '</div>' +
-          '<div class="lg:col-span-6">' +
-            '<div class="home-card rounded-3xl p-4 sm:p-5 space-y-4">' +
-              '<div class="flex flex-wrap gap-2">' + tabsHtml + '</div>' +
-              '<div class="relative rounded-2xl overflow-hidden border border-white/10 aspect-[16/10] bg-black">' +
-                '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-cover" />' +
-                '<div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>' +
-                '<div class="absolute inset-x-0 bottom-0 p-5">' +
-                  '<p class="text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
-                  '<p class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
-                  '<p class="text-xs text-zinc-300 mt-1">' + esc(activeDisc.subtitle) + '</p>' +
-                '</div>' +
+      '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 home-section-pad' + sectionVisClass("hero") + '" style="' + sectionStyle("hero") + '">' +
+        '<div class="hp-container" style="' + containerStyle("hero") + '">' +
+          '<div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">' +
+            '<div class="lg:col-span-6 space-y-6">' +
+              (h.badge ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.22em]" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full home-live-dot" style="background:var(--hp-primary)"></span>' + esc(h.badge) + '</div>' : '') +
+              '<h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">' +
+                esc(h.headlineStart) + ' <span class="home-gradient-text">' + esc(h.headlineHighlight) + '</span> ' + esc(h.headlineEnd) +
+              '</h1>' +
+              '<p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">' + esc(h.subtitle) + '</p>' +
+              '<div class="flex flex-wrap gap-3.5 pt-1">' +
+                '<a href="' + esc(pUrl) + '" class="home-cta-primary px-7 py-4 font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">' +
+                  '<span class="material-symbols-outlined text-lg">' + (IS_AUTHENTICATED ? "dashboard" : "rocket_launch") + '</span>' + esc(pLabel) +
+                '</a>' +
+                (h.secondaryCtaLabel ? '<a href="' + esc(safeUrl(h.secondaryCtaUrl || "/explore")) + '" class="home-btn-secondary px-7 py-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition"><span class="material-symbols-outlined text-lg home-accent-text">explore</span>' + esc(h.secondaryCtaLabel) + '</a>' : '') +
               '</div>' +
-              '<div class="grid grid-cols-3 gap-2.5">' + statsHtml + '</div>' +
+              '<div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
+            '</div>' +
+            '<div class="lg:col-span-6">' +
+              '<div class="home-card p-4 sm:p-5 space-y-4">' +
+                '<div class="flex flex-wrap gap-2">' + tabsHtml + '</div>' +
+                '<div class="relative rounded-2xl overflow-hidden border border-white/10 bg-black" style="height:' + heroMediaH + 'px">' +
+                  '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-cover" />' +
+                  '<div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>' +
+                  '<div class="absolute inset-x-0 bottom-0 p-5 text-left">' +
+                    '<p class="text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
+                    '<p class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
+                    '<p class="text-xs text-zinc-300 mt-1">' + esc(activeDisc.subtitle) + '</p>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="grid grid-cols-3 gap-2.5">' + statsHtml + '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -317,8 +412,8 @@
       '</div>';
     }).join("");
     return (
-      '<section data-hp-section="software" data-hp-label="Edit Software Strip" class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7">' +
-        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">' +
+      '<section data-hp-section="software" data-hp-label="Edit Software Strip" class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7' + sectionVisClass("software") + '" style="' + sectionStyle("software") + '">' +
+        '<div class="hp-container flex flex-col md:flex-row items-center justify-between gap-6" style="' + containerStyle("software") + '">' +
           '<p class="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-500 shrink-0">' + esc(s.heading || "Built For Industry Workflows") + '</p>' +
           '<div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9 opacity-80">' + itemsHtml + '</div>' +
         '</div>' +
@@ -328,10 +423,12 @@
 
   function renderFeatures(f) {
     var ft = f || {};
+    var fl = secLayout("features");
+    var cols = fl.columns > 0 ? parseInt(fl.columns, 10) : 3;
     var cardsHtml = (ft.items || []).map(function (item) {
       var cc = colorClasses(item.color);
       return (
-        '<div class="home-card rounded-3xl p-6 sm:p-7 space-y-4">' +
+        '<div class="home-card p-6 sm:p-7 space-y-4">' +
           '<div class="flex items-start justify-between gap-3">' +
             '<div class="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ' + cc.ic + '">' +
               '<span class="material-symbols-outlined text-2xl">' + esc(item.icon || "star") + '</span>' +
@@ -344,24 +441,29 @@
       );
     }).join("");
     return (
-      '<section id="features" data-hp-section="features" data-hp-label="Edit Features Grid" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad space-y-12">' +
-        '<div class="text-center max-w-2xl mx-auto space-y-3">' +
-          '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(ft.eyebrow) + '</p>' +
-          '<h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">' + esc(ft.titleStart) + ' <span class="home-accent-text">' + esc(ft.titleHighlight) + '</span></h2>' +
-          '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(ft.subtitle) + '</p>' +
+      '<section id="features" data-hp-section="features" data-hp-label="Edit Features Grid" class="relative z-10 home-section-pad' + sectionVisClass("features") + '" style="' + sectionStyle("features") + '">' +
+        '<div class="hp-container space-y-12" style="' + containerStyle("features") + '">' +
+          '<div class="text-center max-w-2xl mx-auto space-y-3">' +
+            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(ft.eyebrow) + '</p>' +
+            '<h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">' + esc(ft.titleStart) + ' <span class="home-accent-text">' + esc(ft.titleHighlight) + '</span></h2>' +
+            '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(ft.subtitle) + '</p>' +
+          '</div>' +
+          '<div class="hp-dyn-grid text-left" style="--hp-cols:' + cols + '">' + cardsHtml + '</div>' +
         '</div>' +
-        '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">' + cardsHtml + '</div>' +
       '</section>'
     );
   }
 
   function renderIndustries(ind) {
     var d = ind || {};
+    var il = secLayout("industries");
+    var cols = il.columns > 0 ? parseInt(il.columns, 10) : 4;
+    var imgH = il.mediaHeight > 0 ? parseInt(il.mediaHeight, 10) : 176;
     var cardsHtml = (d.items || []).map(function (item) {
       var cc = colorClasses(item.color);
       return (
-        '<div class="home-card rounded-3xl overflow-hidden">' +
-          '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full h-44 object-cover bg-black" />' +
+        '<div class="home-card overflow-hidden text-left">' +
+          '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full object-cover bg-black" style="height:' + imgH + 'px" />' +
           '<div class="p-5">' +
             '<p class="text-xs font-black uppercase tracking-wider ' + cc.txt + '">' + esc(item.label) + '</p>' +
             '<p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">' + esc(item.description) + '</p>' +
@@ -370,24 +472,28 @@
       );
     }).join("");
     return (
-      '<section id="industries" data-hp-section="industries" data-hp-label="Edit Industries" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad space-y-10">' +
-        '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">' +
-          '<div>' +
-            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(d.eyebrow) + '</p>' +
-            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">' + esc(d.title) + '</h2>' +
+      '<section id="industries" data-hp-section="industries" data-hp-label="Edit Industries" class="relative z-10 home-section-pad' + sectionVisClass("industries") + '" style="' + sectionStyle("industries") + '">' +
+        '<div class="hp-container space-y-10" style="' + containerStyle("industries") + '">' +
+          '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">' +
+            '<div>' +
+              '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(d.eyebrow) + '</p>' +
+              '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">' + esc(d.title) + '</h2>' +
+            '</div>' +
+            (d.ctaLabel ? '<a href="' + esc(safeUrl(d.ctaUrl || "/explore")) + '" class="text-xs font-black uppercase tracking-widest home-accent-text hover:underline inline-flex items-center gap-1">' + esc(d.ctaLabel) + ' <span class="material-symbols-outlined text-sm">arrow_forward</span></a>' : '') +
           '</div>' +
-          (d.ctaLabel ? '<a href="' + esc(safeUrl(d.ctaUrl || "/explore")) + '" class="text-xs font-black uppercase tracking-widest home-accent-text hover:underline inline-flex items-center gap-1">' + esc(d.ctaLabel) + ' <span class="material-symbols-outlined text-sm">arrow_forward</span></a>' : '') +
+          '<div class="hp-dyn-grid" style="--hp-cols:' + cols + '">' + cardsHtml + '</div>' +
         '</div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">' + cardsHtml + '</div>' +
       '</section>'
     );
   }
 
   function renderWorkflow(wf) {
     var w = wf || {};
+    var wl = secLayout("workflow");
+    var cols = wl.columns > 0 ? parseInt(wl.columns, 10) : 4;
     var cardsHtml = (w.items || []).map(function (st) {
       return (
-        '<div class="home-card rounded-3xl p-6 space-y-3">' +
+        '<div class="home-card p-6 space-y-3 text-left">' +
           '<span class="font-mono text-2xl font-black home-accent-text">' + esc(st.step) + '</span>' +
           '<h3 class="font-headline text-base font-black uppercase tracking-tight text-white">' + esc(st.title) + '</h3>' +
           '<p class="text-xs text-zinc-400 leading-relaxed">' + esc(st.description) + '</p>' +
@@ -395,13 +501,13 @@
       );
     }).join("");
     return (
-      '<section id="workflow" data-hp-section="workflow" data-hp-label="Edit Workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 home-section-pad">' +
-        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">' +
+      '<section id="workflow" data-hp-section="workflow" data-hp-label="Edit Workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 home-section-pad' + sectionVisClass("workflow") + '" style="' + sectionStyle("workflow") + '">' +
+        '<div class="hp-container space-y-12" style="' + containerStyle("workflow") + '">' +
           '<div class="text-center max-w-2xl mx-auto space-y-3">' +
             '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-secondary-text">' + esc(w.eyebrow) + '</p>' +
             '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight">' + esc(w.title) + '</h2>' +
           '</div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">' + cardsHtml + '</div>' +
+          '<div class="hp-dyn-grid" style="--hp-cols:' + cols + '">' + cardsHtml + '</div>' +
         '</div>' +
       '</section>'
     );
@@ -409,21 +515,25 @@
 
   function renderSpotlight(sp) {
     var s = sp || {};
+    var sl = secLayout("spotlight");
+    var imgH = sl.mediaHeight > 0 ? parseInt(sl.mediaHeight, 10) : 340;
     return (
-      '<section data-hp-section="spotlight" data-hp-label="Edit Spotlight CTA" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad">' +
-        '<div class="home-card rounded-[2rem] overflow-hidden grid lg:grid-cols-12" style="border-color:color-mix(in srgb,var(--hp-primary) 25%,transparent)">' +
-          '<div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">' +
-            (s.badge ? '<div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em]" style="background:color-mix(in srgb,var(--hp-secondary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-secondary) 30%,transparent);color:var(--hp-secondary)"><span class="material-symbols-outlined text-sm">auto_awesome</span>' + esc(s.badge) + '</div>' : '') +
-            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">' + esc(s.title) + '</h2>' +
-            '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(s.description) + '</p>' +
-            '<div class="flex flex-wrap gap-3 pt-1">' +
-              (s.primaryLabel ? '<a href="' + esc(safeUrl(s.primaryUrl || "/auth/signup")) + '" class="home-cta-primary px-7 py-3.5 font-black text-xs uppercase tracking-widest">' + esc(s.primaryLabel) + '</a>' : '') +
-              (s.secondaryLabel ? '<a href="' + esc(safeUrl(s.secondaryUrl || "/pricing")) + '" class="home-btn-secondary px-7 py-3.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">' + esc(s.secondaryLabel) + '</a>' : '') +
+      '<section data-hp-section="spotlight" data-hp-label="Edit Spotlight CTA" class="relative z-10 home-section-pad' + sectionVisClass("spotlight") + '" style="' + sectionStyle("spotlight") + '">' +
+        '<div class="hp-container" style="' + containerStyle("spotlight") + '">' +
+          '<div class="home-card overflow-hidden grid lg:grid-cols-12" style="border-color:color-mix(in srgb,var(--hp-primary) 25%,transparent)">' +
+            '<div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">' +
+              (s.badge ? '<div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em]" style="background:color-mix(in srgb,var(--hp-secondary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-secondary) 30%,transparent);color:var(--hp-secondary)"><span class="material-symbols-outlined text-sm">auto_awesome</span>' + esc(s.badge) + '</div>' : '') +
+              '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">' + esc(s.title) + '</h2>' +
+              '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(s.description) + '</p>' +
+              '<div class="flex flex-wrap gap-3 pt-1">' +
+                (s.primaryLabel ? '<a href="' + esc(safeUrl(s.primaryUrl || "/auth/signup")) + '" class="home-cta-primary px-7 py-3.5 font-black text-xs uppercase tracking-widest">' + esc(s.primaryLabel) + '</a>' : '') +
+                (s.secondaryLabel ? '<a href="' + esc(safeUrl(s.secondaryUrl || "/pricing")) + '" class="home-btn-secondary px-7 py-3.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">' + esc(s.secondaryLabel) + '</a>' : '') +
+              '</div>' +
             '</div>' +
-          '</div>' +
-          '<div class="lg:col-span-6 relative min-h-[280px] bg-black">' +
-            '<img src="' + esc(safeUrl(s.image)) + '" alt="Showcase" class="w-full h-full object-cover" />' +
-            '<div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>' +
+            '<div class="lg:col-span-6 relative bg-black" style="min-height:' + imgH + 'px">' +
+              '<img src="' + esc(safeUrl(s.image)) + '" alt="Showcase" class="w-full h-full object-cover" />' +
+              '<div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</section>'
@@ -438,8 +548,8 @@
       return '<a href="' + esc(safeUrl(l.url)) + '" class="' + cls + '">' + esc(l.label) + '</a>';
     }).join("");
     return (
-      '<footer data-hp-section="footer" data-hp-label="Edit Footer" class="relative z-10 border-t border-white/[0.06] bg-black/50">' +
-        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">' +
+      '<footer data-hp-section="footer" data-hp-label="Edit Footer" class="relative z-10 border-t border-white/[0.06] bg-black/50' + sectionVisClass("footer") + '" style="' + sectionStyle("footer") + '">' +
+        '<div class="hp-container py-12 flex flex-col md:flex-row items-center justify-between gap-6" style="' + containerStyle("footer") + '">' +
           '<div class="flex items-center gap-3">' +
             '<div class="size-9 rounded-xl flex items-center justify-center text-black" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span></div>' +
             '<div>' +
