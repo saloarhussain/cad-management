@@ -278,20 +278,11 @@
           <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
         {% endif %}
-        <div class="min-w-0 flex flex-col">
-          <div class="flex items-center gap-2.5">
-            {% if studio_name and studio_name not in ('CADONCE Studio', 'CADONCE') %}
-            <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none truncate">{{ studio_name }}</span>
-            {% else %}
-            <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">CAD<span class="text-[#F59E0B]">ONCE</span></span>
-            {% endif %}
-            <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 intake-live-dot"></span>
-              Accepting Briefs
-            </span>
-          </div>
-          <p class="text-[#F59E0B] text-[9px] font-bold mt-0.5 tracking-wider uppercase drop-shadow-[0_0_100px_rgba(252,224,3,0.5)]">Private Client CAD Intake Portal</p>
-        </div>
+        {% if studio_name and studio_name not in ('CADONCE Studio', 'CADONCE') %}
+        <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none truncate">{{ studio_name }}</span>
+        {% else %}
+        <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">CAD<span class="text-[#F59E0B]">ONCE</span></span>
+        {% endif %}
       </div>
 
       <div class="flex items-center gap-3 shrink-0">
