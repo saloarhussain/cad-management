@@ -1,0 +1,785 @@
+{% extends "base.html" %}
+{% block title %}Homepage Builder | CADONCE{% endblock %}
+
+{% block head_extra %}
+<style>
+  .el-panel {
+    background: #111113;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .el-input {
+    width: 100%;
+    background: #0a0a0c;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 12px;
+    color: #f4f4f5;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .el-input:focus {
+    border-color: #F59E0B;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+  }
+  .el-label {
+    display: block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+    margin-bottom: 0.3rem;
+  }
+  .el-tab.is-active {
+    background: rgba(245, 158, 11, 0.16);
+    color: #F59E0B;
+    border-bottom: 2px solid #F59E0B;
+  }
+  .el-item-card {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.85rem;
+  }
+  .el-item-card:hover {
+    border-color: rgba(245, 158, 11, 0.28);
+  }
+  .el-sec-row.is-selected {
+    border-color: rgba(245, 158, 11, 0.65);
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .el-sec-row.is-dragging {
+    opacity: 0.45;
+  }
+  .el-device-btn.is-active {
+    background: rgba(245, 158, 11, 0.2);
+    color: #F59E0B;
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if not authorized %}
+<div class="pt-28 px-6 pb-20 max-w-md mx-auto text-center">
+  <div class="bg-surface-container-low border border-red-500/25 rounded-3xl p-10 space-y-4">
+    <span class="material-symbols-outlined text-4xl text-red-400">lock</span>
+    <h1 class="font-headline text-2xl font-black uppercase text-white">Admin Access Required</h1>
+    <p class="text-xs text-zinc-400">Only the CADONCE platform owner/admin can edit the public homepage.</p>
+    <a href="/" class="inline-block px-5 py-2.5 rounded-xl bg-[#F59E0B] text-black font-black text-xs uppercase tracking-widest">Back to Dashboard</a>
+  </div>
+</div>
+{% else %}
+
+<div class="h-screen w-screen flex flex-col bg-[#070708] text-white overflow-hidden">
+  <!-- TOP BUILDER TOOLBAR -->
+  <header class="h-14 shrink-0 px-4 bg-[#111113] border-b border-white/[0.08] flex items-center justify-between gap-3 z-50">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="/" class="p-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-zinc-300 hover:text-white transition" title="Back to Dashboard">
+        <span class="material-symbols-outlined text-lg leading-none">arrow_back</span>
+      </a>
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-[#F59E0B] text-black flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-base font-black">web</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-black uppercase tracking-wider leading-none truncate">Homepage Builder</p>
+          <p id="save-status" class="text-[9px] font-bold uppercase tracking-widest text-emerald-400 mt-0.5">All changes live</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Responsive Viewport Switcher -->
+    <div class="hidden md:flex items-center gap-1 p-1 rounded-xl bg-black/50 border border-white/10">
+      <button type="button" data-device="desktop" class="el-device-btn is-active px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Desktop View">
+        <span class="material-symbols-outlined text-sm">desktop_windows</span> Desktop
+      </button>
+      <button type="button" data-device="tablet" class="el-device-btn px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Tablet View">
+        <span class="material-symbols-outlined text-sm">tablet_mac</span> Tablet
+      </button>
+      <button type="button" data-device="mobile" class="el-device-btn px-2.5 py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer transition" title="Mobile View">
+        <span class="material-symbols-outlined text-sm">smartphone</span> Mobile
+      </button>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" id="undo-btn" disabled class="px-2.5 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-zinc-300 disabled:opacity-35 cursor-pointer transition" title="Undo last change">
+        <span class="material-symbols-outlined text-base leading-none">undo</span>
+      </button>
+      <button type="button" id="reset-btn" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-red-300 cursor-pointer transition">
+        <span class="material-symbols-outlined text-sm">restart_alt</span> Reset
+      </button>
+      <a href="/home" target="_blank" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-200 transition">
+        <span class="material-symbols-outlined text-sm">open_in_new</span> Live
+      </a>
+      <button type="button" id="publish-btn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF] text-black font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:brightness-105 cursor-pointer inline-flex items-center gap-1.5 transition">
+        <span class="material-symbols-outlined text-base" id="publish-icon">rocket_launch</span>
+        <span id="publish-label">Publish</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SPLIT WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT ELEMENTOR SIDEBAR (390px) -->
+    <aside class="el-panel w-full sm:w-[390px] shrink-0 flex flex-col min-h-0">
+      <!-- Inspector Tabs -->
+      <div class="grid grid-cols-3 border-b border-white/[0.08] shrink-0">
+        <button type="button" data-ptab="sections" class="el-tab is-active py-3 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400 hover:text-white cursor-pointer flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">layers</span> Sections
+        </button>
+        <button type="button" data-ptab="edit" class="el-tab py-3 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400 hover:text-white cursor-pointer flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">edit</span> Edit
+        </button>
+        <button type="button" data-ptab="style" class="el-tab py-3 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400 hover:text-white cursor-pointer flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-sm">palette</span> Style
+        </button>
+      </div>
+
+      <!-- Scrollable Inspector Body -->
+      <div id="el-sidebar-body" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+
+      <!-- Hidden shared image uploader -->
+      <input type="file" id="el-image-uploader" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+    </aside>
+
+    <!-- RIGHT LIVE PREVIEW CANVAS -->
+    <main class="hidden sm:flex flex-1 min-w-0 bg-[#070708] items-start justify-center overflow-auto p-4">
+      <div id="preview-frame-wrap" class="w-full h-full max-w-full rounded-2xl overflow-hidden border border-white/10 shadow-2xl transition-all duration-300 bg-black">
+        <iframe id="preview-iframe" src="/home?preview=1" class="w-full h-full border-0 bg-[#090806]" title="Live Homepage Preview"></iframe>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div id="el-toast" class="hidden fixed bottom-5 right-5 z-[999] px-4 py-3 rounded-xl text-xs font-bold shadow-2xl border flex items-center gap-2"></div>
+
+<script>
+(function () {
+  var INITIAL_CONFIG = {{ config | tojson }};
+  var DEFAULTS = {{ defaults | tojson }};
+
+  var cfg = JSON.parse(JSON.stringify(INITIAL_CONFIG));
+  var historyStack = [];
+  var activePanelTab = "sections";
+  var activeSection = "hero";
+  var isDirty = false;
+  var pendingUploadCallback = null;
+
+  var iframe = document.getElementById("preview-iframe");
+  var frameWrap = document.getElementById("preview-frame-wrap");
+  var sidebarBody = document.getElementById("el-sidebar-body");
+  var saveStatus = document.getElementById("save-status");
+  var undoBtn = document.getElementById("undo-btn");
+  var imageUploader = document.getElementById("el-image-uploader");
+
+  var SECTION_META = {
+    brand: { label: "Header & Brand", icon: "menu" },
+    hero: { label: "Hero Showcase", icon: "rocket_launch" },
+    software: { label: "Software Strip", icon: "apps" },
+    features: { label: "Features Grid", icon: "grid_view" },
+    industries: { label: "Industries", icon: "category" },
+    workflow: { label: "Workflow Steps", icon: "linear_scale" },
+    spotlight: { label: "Spotlight CTA", icon: "campaign" },
+    footer: { label: "Footer", icon: "bottom_panel_open" }
+  };
+
+  var THEME_PRESETS = [
+    { name: "CADOnce Amber", primaryColor: "#F59E0B", secondaryColor: "#2DD4BF", backgroundColor: "#090806", cardColor: "#141312" },
+    { name: "Electric Cyan", primaryColor: "#06B6D4", secondaryColor: "#FACC15", backgroundColor: "#050A0E", cardColor: "#0E171E" },
+    { name: "Emerald Atelier", primaryColor: "#10B981", secondaryColor: "#F59E0B", backgroundColor: "#060B09", cardColor: "#0F1714" },
+    { name: "Crimson Forge", primaryColor: "#F43F5E", secondaryColor: "#F59E0B", backgroundColor: "#0B0607", cardColor: "#191012" },
+    { name: "Monochrome Pro", primaryColor: "#E4E4E7", secondaryColor: "#A1A1AA", backgroundColor: "#09090B", cardColor: "#141417" }
+  ];
+
+  var ICON_PRESETS = [
+    "auto_awesome", "view_in_ar", "cloud_upload", "space_dashboard",
+    "engineering", "receipt_long", "badge", "chat", "photo_camera",
+    "diamond", "shield", "bolt", "rocket_launch", "lock", "precision_manufacturing"
+  ];
+
+  var COLOR_OPTIONS = ["amber", "teal", "cyan", "emerald", "purple"];
+
+  function showToast(msg, ok) {
+    var t = document.getElementById("el-toast");
+    t.textContent = msg;
+    t.className = "fixed bottom-5 right-5 z-[999] px-4 py-3 rounded-xl text-xs font-bold shadow-2xl border flex items-center gap-2 " +
+      (ok ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" : "bg-red-500/15 border-red-500/40 text-red-300");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.classList.add("hidden"); }, 3000);
+  }
+
+  function esc(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+
+  function pushHistory() {
+    historyStack.push(JSON.stringify(cfg));
+    if (historyStack.length > 30) historyStack.shift();
+    undoBtn.disabled = historyStack.length === 0;
+  }
+
+  function markDirty() {
+    isDirty = true;
+    saveStatus.textContent = "Unsaved changes";
+    saveStatus.className = "text-[9px] font-bold uppercase tracking-widest text-amber-400 mt-0.5";
+    syncPreview();
+  }
+
+  function syncPreview() {
+    try {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({
+          type: "cadonce:hp-update",
+          config: cfg,
+          selectedSection: activeSection
+        }, "*");
+      }
+    } catch (e) {}
+  }
+
+  function focusPreviewSection(sec) {
+    try {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: "cadonce:focus-section", section: sec }, "*");
+      }
+    } catch (e) {}
+  }
+
+  function setPanelTab(tab) {
+    activePanelTab = tab;
+    document.querySelectorAll(".el-tab").forEach(function (b) {
+      b.classList.toggle("is-active", b.getAttribute("data-ptab") === tab);
+    });
+    renderSidebar();
+  }
+
+  function getByPath(obj, path) {
+    return path.split(".").reduce(function (o, k) { return o ? o[k] : undefined; }, obj);
+  }
+  function setByPath(obj, path, val) {
+    var keys = path.split(".");
+    var last = keys.pop();
+    var target = keys.reduce(function (o, k) { return o[k]; }, obj);
+    target[last] = val;
+  }
+
+  function fieldHtml(label, path, opts) {
+    opts = opts || {};
+    var val = getByPath(cfg, path);
+    if (val == null) val = "";
+    if (opts.type === "textarea") {
+      return '<div><label class="el-label">' + esc(label) + '</label>' +
+        '<textarea rows="' + (opts.rows || 3) + '" data-bind="' + esc(path) + '" class="el-input resize-y">' + esc(val) + '</textarea></div>';
+    }
+    if (opts.type === "select") {
+      var optsHtml = (opts.options || []).map(function (o) {
+        return '<option value="' + esc(o) + '"' + (String(val) === String(o) ? " selected" : "") + '>' + esc(o) + '</option>';
+      }).join("");
+      return '<div><label class="el-label">' + esc(label) + '</label>' +
+        '<select data-bind="' + esc(path) + '" class="el-input">' + optsHtml + '</select></div>';
+    }
+    if (opts.type === "image") {
+      return '<div><label class="el-label">' + esc(label) + '</label>' +
+        '<div class="flex gap-2 items-center">' +
+          (val ? '<img src="' + esc(val) + '" class="w-9 h-9 rounded-lg object-cover border border-white/15 shrink-0 bg-black" />' : '') +
+          '<input type="text" data-bind="' + esc(path) + '" value="' + esc(val) + '" placeholder="https:// or /static/..." class="el-input flex-1 font-mono text-[11px]" />' +
+          '<button type="button" data-upload-path="' + esc(path) + '" class="px-2.5 py-2 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#F59E0B] text-[10px] font-black uppercase cursor-pointer shrink-0" title="Upload Image"><span class="material-symbols-outlined text-sm leading-none">upload</span></button>' +
+        '</div></div>';
+    }
+    if (opts.type === "color") {
+      return '<div><label class="el-label">' + esc(label) + '</label>' +
+        '<div class="flex gap-2 items-center">' +
+          '<input type="color" data-bind="' + esc(path) + '" value="' + esc(val || "#F59E0B") + '" class="w-9 h-8 rounded cursor-pointer bg-transparent border border-white/15 shrink-0" />' +
+          '<input type="text" data-bind="' + esc(path) + '" value="' + esc(val) + '" class="el-input font-mono text-[11px]" />' +
+        '</div></div>';
+    }
+    return '<div><label class="el-label">' + esc(label) + '</label>' +
+      '<input type="text" data-bind="' + esc(path) + '" value="' + esc(val) + '" placeholder="' + esc(opts.placeholder || "") + '" class="el-input" /></div>';
+  }
+
+  function renderSectionsTab() {
+    var html = '<p class="text-[11px] text-zinc-400 leading-relaxed">Drag sections to reorder, toggle visibility, or click any section to edit its content.</p>';
+
+    // Header/Brand pinned row
+    html += '<div class="el-sec-row el-item-card p-3 flex items-center justify-between gap-2 cursor-pointer ' + (activeSection === "brand" ? "is-selected" : "") + '" data-select-sec="brand">' +
+      '<div class="flex items-center gap-2.5 min-w-0">' +
+        '<span class="material-symbols-outlined text-base text-[#F59E0B]">menu</span>' +
+        '<div class="min-w-0"><p class="text-xs font-bold text-white truncate">Header &amp; Brand</p><p class="text-[9px] text-zinc-500 uppercase tracking-widest">Pinned Top</p></div>' +
+      '</div>' +
+      '<span class="material-symbols-outlined text-sm text-zinc-500">chevron_right</span>' +
+    '</div>';
+
+    var order = cfg.sectionOrder || [];
+    var vis = cfg.visibility || {};
+    html += '<div id="el-sec-list" class="space-y-2">';
+    order.forEach(function (key, idx) {
+      var meta = SECTION_META[key] || { label: key, icon: "view_agenda" };
+      var isOn = vis[key] !== false;
+      html += '<div draggable="true" data-sec-key="' + key + '" data-sec-idx="' + idx + '" class="el-sec-row el-item-card p-3 flex items-center justify-between gap-2 cursor-pointer ' + (activeSection === key ? "is-selected" : "") + '">' +
+        '<div class="flex items-center gap-2 min-w-0 flex-1" data-select-sec="' + key + '">' +
+          '<span class="material-symbols-outlined text-sm text-zinc-600 cursor-grab">drag_indicator</span>' +
+          '<span class="material-symbols-outlined text-base ' + (isOn ? "text-[#F59E0B]" : "text-zinc-600") + '">' + meta.icon + '</span>' +
+          '<span class="text-xs font-bold truncate ' + (isOn ? "text-white" : "text-zinc-500 line-through") + '">' + meta.label + '</span>' +
+        '</div>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          '<button type="button" data-move-sec="' + idx + ':up" class="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer" ' + (idx === 0 ? "disabled" : "") + ' title="Move Up"><span class="material-symbols-outlined text-sm">arrow_upward</span></button>' +
+          '<button type="button" data-move-sec="' + idx + ':down" class="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer" ' + (idx === order.length - 1 ? "disabled" : "") + ' title="Move Down"><span class="material-symbols-outlined text-sm">arrow_downward</span></button>' +
+          '<button type="button" data-toggle-vis="' + key + '" class="p-1 rounded hover:bg-white/10 cursor-pointer ' + (isOn ? "text-emerald-400" : "text-zinc-600") + '" title="' + (isOn ? "Hide section" : "Show section") + '"><span class="material-symbols-outlined text-sm">' + (isOn ? "visibility" : "visibility_off") + '</span></button>' +
+        '</div>' +
+      '</div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  function renderArrayHeader(title, addAction) {
+    return '<div class="flex items-center justify-between pt-2">' +
+      '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B]">' + esc(title) + '</p>' +
+      '<button type="button" data-add-item="' + addAction + '" class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/30 text-[10px] font-black uppercase text-[#F59E0B] cursor-pointer">+ Add</button>' +
+    '</div>';
+  }
+
+  function renderItemActions(listKey, idx, total) {
+    return '<div class="flex items-center gap-1">' +
+      '<button type="button" data-arr-move="' + listKey + ':' + idx + ':up" class="p-1 rounded hover:bg-white/10 text-zinc-400 cursor-pointer" ' + (idx === 0 ? "disabled" : "") + '><span class="material-symbols-outlined text-xs">arrow_upward</span></button>' +
+      '<button type="button" data-arr-move="' + listKey + ':' + idx + ':down" class="p-1 rounded hover:bg-white/10 text-zinc-400 cursor-pointer" ' + (idx === total - 1 ? "disabled" : "") + '><span class="material-symbols-outlined text-xs">arrow_downward</span></button>' +
+      '<button type="button" data-arr-del="' + listKey + ':' + idx + '" class="p-1 rounded hover:bg-red-500/20 text-zinc-500 hover:text-red-400 cursor-pointer"><span class="material-symbols-outlined text-xs">delete</span></button>' +
+    '</div>';
+  }
+
+  function renderEditTab() {
+    var meta = SECTION_META[activeSection] || { label: activeSection, icon: "edit" };
+    var sectionSwitcher = '<select id="el-section-picker" class="el-input font-bold text-[#F59E0B]">' +
+      Object.keys(SECTION_META).map(function (k) {
+        return '<option value="' + k + '"' + (k === activeSection ? " selected" : "") + '>' + SECTION_META[k].label + '</option>';
+      }).join("") + '</select>';
+
+    var html = '<div class="space-y-2"><label class="el-label">Editing Section</label>' + sectionSwitcher + '</div>';
+
+    if (activeSection === "brand") {
+      html += fieldHtml("Browser Page Title", "brand.pageTitle") +
+        '<div class="grid grid-cols-2 gap-2.5">' + fieldHtml("Brand Prefix", "brand.prefix") + fieldHtml("Brand Accent", "brand.accent") + '</div>' +
+        fieldHtml("Footer Tagline", "brand.tagline") +
+        fieldHtml("Custom Logo Image (optional)", "brand.logoUrl", { type: "image" }) +
+        renderArrayHeader("Header Navigation Links", "navLinks");
+      (cfg.brand.navLinks || []).forEach(function (_, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-bold text-zinc-500 uppercase">Link ' + (i + 1) + '</span>' + renderItemActions("brand.navLinks", i, arr.length) + '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Label", "brand.navLinks." + i + ".label") + fieldHtml("URL", "brand.navLinks." + i + ".url") + '</div>' +
+        '</div>';
+      });
+    } else if (activeSection === "hero") {
+      html += fieldHtml("Top Badge Text", "hero.badge") +
+        fieldHtml("Headline Start", "hero.headlineStart") +
+        fieldHtml("Headline Highlight (Gradient)", "hero.headlineHighlight") +
+        fieldHtml("Headline End", "hero.headlineEnd") +
+        fieldHtml("Subtitle", "hero.subtitle", { type: "textarea", rows: 3 }) +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Primary Button", "hero.primaryCtaLabel") + fieldHtml("Primary URL", "hero.primaryCtaUrl") + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Secondary Button", "hero.secondaryCtaLabel") + fieldHtml("Secondary URL", "hero.secondaryCtaUrl") + '</div>' +
+        '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B] pt-2">Trust Metrics (3)</p>';
+      (cfg.hero.metrics || []).forEach(function (_, i) {
+        html += '<div class="el-item-card p-2.5 grid grid-cols-2 gap-2">' +
+          fieldHtml("Value", "hero.metrics." + i + ".value") +
+          fieldHtml("Label", "hero.metrics." + i + ".label") +
+        '</div>';
+      });
+      html += renderArrayHeader("Showcase Discipline Tabs", "disciplines");
+      (cfg.hero.disciplines || []).forEach(function (d, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-black text-teal-300 uppercase">' + esc(d.tabLabel || "Tab " + (i + 1)) + '</span>' + renderItemActions("hero.disciplines", i, arr.length) + '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Tab Label", "hero.disciplines." + i + ".tabLabel") + fieldHtml("Kicker", "hero.disciplines." + i + ".kicker") + '</div>' +
+          fieldHtml("Slide Title", "hero.disciplines." + i + ".title") +
+          fieldHtml("Slide Subtitle", "hero.disciplines." + i + ".subtitle") +
+          fieldHtml("Slide Image", "hero.disciplines." + i + ".image", { type: "image" }) +
+        '</div>';
+      });
+    } else if (activeSection === "software") {
+      html += fieldHtml("Strip Heading", "software.heading") +
+        renderArrayHeader("Software Logos", "software");
+      (cfg.software.items || []).forEach(function (_, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-bold text-zinc-500 uppercase">Tool ' + (i + 1) + '</span>' + renderItemActions("software.items", i, arr.length) + '</div>' +
+          fieldHtml("Name", "software.items." + i + ".name") +
+          fieldHtml("Logo Image", "software.items." + i + ".logo", { type: "image" }) +
+        '</div>';
+      });
+    } else if (activeSection === "features") {
+      html += fieldHtml("Eyebrow", "features.eyebrow") +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Title Start", "features.titleStart") + fieldHtml("Highlight Word", "features.titleHighlight") + '</div>' +
+        fieldHtml("Subtitle", "features.subtitle", { type: "textarea", rows: 2 }) +
+        renderArrayHeader("Feature Cards", "features");
+      (cfg.features.items || []).forEach(function (item, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-black text-white uppercase truncate max-w-[200px]">' + esc(item.title || "Feature " + (i + 1)) + '</span>' + renderItemActions("features.items", i, arr.length) + '</div>' +
+          fieldHtml("Title", "features.items." + i + ".title") +
+          '<div class="grid grid-cols-3 gap-2">' +
+            fieldHtml("Icon", "features.items." + i + ".icon", { type: "select", options: ICON_PRESETS }) +
+            fieldHtml("Color", "features.items." + i + ".color", { type: "select", options: COLOR_OPTIONS }) +
+            fieldHtml("Badge", "features.items." + i + ".badge", { placeholder: "NEW" }) +
+          '</div>' +
+          fieldHtml("Description", "features.items." + i + ".description", { type: "textarea", rows: 2 }) +
+        '</div>';
+      });
+    } else if (activeSection === "industries") {
+      html += fieldHtml("Eyebrow", "industries.eyebrow") +
+        fieldHtml("Heading", "industries.title") +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Link Text", "industries.ctaLabel") + fieldHtml("Link URL", "industries.ctaUrl") + '</div>' +
+        renderArrayHeader("Industry Cards", "industries");
+      (cfg.industries.items || []).forEach(function (item, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-black text-white uppercase">' + esc(item.label || "Card " + (i + 1)) + '</span>' + renderItemActions("industries.items", i, arr.length) + '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Title", "industries.items." + i + ".label") + fieldHtml("Accent", "industries.items." + i + ".color", { type: "select", options: COLOR_OPTIONS }) + '</div>' +
+          fieldHtml("Image", "industries.items." + i + ".image", { type: "image" }) +
+          fieldHtml("Description", "industries.items." + i + ".description", { type: "textarea", rows: 2 }) +
+        '</div>';
+      });
+    } else if (activeSection === "workflow") {
+      html += fieldHtml("Eyebrow", "workflow.eyebrow") +
+        fieldHtml("Heading", "workflow.title") +
+        renderArrayHeader("Workflow Steps", "workflow");
+      (cfg.workflow.items || []).forEach(function (_, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-black text-[#F59E0B] uppercase">Step ' + (i + 1) + '</span>' + renderItemActions("workflow.items", i, arr.length) + '</div>' +
+          '<div class="grid grid-cols-3 gap-2">' + fieldHtml("#", "workflow.items." + i + ".step") + '<div class="col-span-2">' + fieldHtml("Title", "workflow.items." + i + ".title") + '</div></div>' +
+          fieldHtml("Description", "workflow.items." + i + ".description", { type: "textarea", rows: 2 }) +
+        '</div>';
+      });
+    } else if (activeSection === "spotlight") {
+      html += fieldHtml("Badge Text", "spotlight.badge") +
+        fieldHtml("Heading", "spotlight.title", { type: "textarea", rows: 2 }) +
+        fieldHtml("Description", "spotlight.description", { type: "textarea", rows: 3 }) +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Primary Button", "spotlight.primaryLabel") + fieldHtml("Primary URL", "spotlight.primaryUrl") + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Secondary Button", "spotlight.secondaryLabel") + fieldHtml("Secondary URL", "spotlight.secondaryUrl") + '</div>' +
+        fieldHtml("Showcase Image", "spotlight.image", { type: "image" });
+    } else if (activeSection === "footer") {
+      html += fieldHtml("Copyright Line", "footer.copyright") +
+        renderArrayHeader("Footer Links", "footerLinks");
+      (cfg.footer.links || []).forEach(function (_, i, arr) {
+        html += '<div class="el-item-card p-3 space-y-2">' +
+          '<div class="flex items-center justify-between"><span class="text-[10px] font-bold text-zinc-500 uppercase">Link ' + (i + 1) + '</span>' + renderItemActions("footer.links", i, arr.length) + '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' + fieldHtml("Label", "footer.links." + i + ".label") + fieldHtml("URL", "footer.links." + i + ".url") + '</div>' +
+        '</div>';
+      });
+    }
+    return html;
+  }
+
+  function renderStyleTab() {
+    var html = '<p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#F59E0B]">One-Click Theme Presets</p>' +
+      '<div class="grid grid-cols-1 gap-2">';
+    THEME_PRESETS.forEach(function (p, i) {
+      html += '<button type="button" data-preset-idx="' + i + '" class="el-item-card p-3 flex items-center justify-between hover:border-[#F59E0B]/50 cursor-pointer transition">' +
+        '<span class="text-xs font-bold text-white">' + esc(p.name) + '</span>' +
+        '<div class="flex items-center gap-1">' +
+          '<span class="w-4 h-4 rounded-full border border-white/20" style="background:' + p.primaryColor + '"></span>' +
+          '<span class="w-4 h-4 rounded-full border border-white/20" style="background:' + p.secondaryColor + '"></span>' +
+          '<span class="w-4 h-4 rounded-full border border-white/20" style="background:' + p.backgroundColor + '"></span>' +
+        '</div>' +
+      '</button>';
+    });
+    html += '</div><div class="space-y-3 pt-3 border-t border-white/10">' +
+      fieldHtml("Primary Accent Color", "theme.primaryColor", { type: "color" }) +
+      fieldHtml("Secondary Accent Color", "theme.secondaryColor", { type: "color" }) +
+      fieldHtml("Page Canvas Background", "theme.backgroundColor", { type: "color" }) +
+      fieldHtml("Card Surface Color", "theme.cardColor", { type: "color" }) +
+      fieldHtml("Section Spacing", "theme.sectionSpacing", { type: "select", options: ["compact", "normal", "spacious"] }) +
+      '<div><label class="el-label">Button Corner Radius (' + (cfg.theme.buttonRadius || 16) + 'px)</label>' +
+      '<input type="range" min="0" max="32" data-bind="theme.buttonRadius" value="' + (cfg.theme.buttonRadius != null ? cfg.theme.buttonRadius : 16) + '" class="w-full accent-[#F59E0B]" /></div>' +
+    '</div>';
+    return html;
+  }
+
+  function renderSidebar() {
+    if (activePanelTab === "sections") sidebarBody.innerHTML = renderSectionsTab();
+    else if (activePanelTab === "edit") sidebarBody.innerHTML = renderEditTab();
+    else sidebarBody.innerHTML = renderStyleTab();
+    bindSidebarEvents();
+  }
+
+  function bindSidebarEvents() {
+    // Section picker dropdown
+    var secPicker = document.getElementById("el-section-picker");
+    if (secPicker) {
+      secPicker.addEventListener("change", function () {
+        activeSection = secPicker.value;
+        focusPreviewSection(activeSection);
+        renderSidebar();
+      });
+    }
+
+    // Select section rows
+    sidebarBody.querySelectorAll("[data-select-sec]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        activeSection = el.getAttribute("data-select-sec");
+        focusPreviewSection(activeSection);
+        setPanelTab("edit");
+      });
+    });
+
+    // Visibility toggles
+    sidebarBody.querySelectorAll("[data-toggle-vis]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        pushHistory();
+        var k = btn.getAttribute("data-toggle-vis");
+        cfg.visibility[k] = cfg.visibility[k] === false;
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Move section up/down
+    sidebarBody.querySelectorAll("[data-move-sec]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var parts = btn.getAttribute("data-move-sec").split(":");
+        var idx = parseInt(parts[0], 10);
+        var dir = parts[1] === "up" ? -1 : 1;
+        var next = idx + dir;
+        if (next < 0 || next >= cfg.sectionOrder.length) return;
+        pushHistory();
+        var tmp = cfg.sectionOrder[idx];
+        cfg.sectionOrder[idx] = cfg.sectionOrder[next];
+        cfg.sectionOrder[next] = tmp;
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Drag & drop reorder sections
+    var dragSrcIdx = null;
+    sidebarBody.querySelectorAll("[data-sec-idx]").forEach(function (row) {
+      row.addEventListener("dragstart", function () {
+        dragSrcIdx = parseInt(row.getAttribute("data-sec-idx"), 10);
+        row.classList.add("is-dragging");
+      });
+      row.addEventListener("dragend", function () { row.classList.remove("is-dragging"); });
+      row.addEventListener("dragover", function (ev) { ev.preventDefault(); });
+      row.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        var targetIdx = parseInt(row.getAttribute("data-sec-idx"), 10);
+        if (dragSrcIdx === null || dragSrcIdx === targetIdx) return;
+        pushHistory();
+        var moved = cfg.sectionOrder.splice(dragSrcIdx, 1)[0];
+        cfg.sectionOrder.splice(targetIdx, 0, moved);
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Live data bindings
+    sidebarBody.querySelectorAll("[data-bind]").forEach(function (input) {
+      var path = input.getAttribute("data-bind");
+      var pushed = false;
+      input.addEventListener("input", function () {
+        if (!pushed) { pushHistory(); pushed = true; }
+        var val = input.type === "range" ? parseInt(input.value, 10) : input.value;
+        setByPath(cfg, path, val);
+        markDirty();
+      });
+      input.addEventListener("change", function () {
+        var val = input.type === "range" ? parseInt(input.value, 10) : input.value;
+        setByPath(cfg, path, val);
+        markDirty();
+        if (input.type === "color") renderSidebar();
+      });
+    });
+
+    // Image upload buttons
+    sidebarBody.querySelectorAll("[data-upload-path]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var path = btn.getAttribute("data-upload-path");
+        pendingUploadCallback = function (url) {
+          pushHistory();
+          setByPath(cfg, path, url);
+          markDirty();
+          renderSidebar();
+        };
+        imageUploader.click();
+      });
+    });
+
+    // Add repeatable items
+    sidebarBody.querySelectorAll("[data-add-item]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        pushHistory();
+        var kind = btn.getAttribute("data-add-item");
+        if (kind === "navLinks") cfg.brand.navLinks.push({ label: "New Link", url: "/" });
+        else if (kind === "footerLinks") cfg.footer.links.push({ label: "New Link", url: "/" });
+        else if (kind === "software") cfg.software.items.push({ name: "New Tool", logo: "" });
+        else if (kind === "features") cfg.features.items.push({ icon: "star", color: "amber", title: "New Feature", badge: "", description: "Describe this capability clearly." });
+        else if (kind === "industries") cfg.industries.items.push({ label: "New Industry", color: "amber", image: "/static/images/jewelry_clean.png", description: "Industry description." });
+        else if (kind === "workflow") cfg.workflow.items.push({ step: "0" + (cfg.workflow.items.length + 1), title: "New Step", description: "Step details." });
+        else if (kind === "disciplines") cfg.hero.disciplines.push({ key: "tab" + Date.now(), tabLabel: "New Tab", kicker: "Discipline", title: "Headline", subtitle: "Subtitle", image: "/static/images/jewelry_clean.png", stats: [{ label: "Metric", value: "Value" }, { label: "Metric", value: "Value" }, { label: "Metric", value: "Value" }] });
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Array item move/delete
+    sidebarBody.querySelectorAll("[data-arr-move]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var parts = btn.getAttribute("data-arr-move").split(":");
+        var arr = getByPath(cfg, parts[0]);
+        var idx = parseInt(parts[1], 10);
+        var next = idx + (parts[2] === "up" ? -1 : 1);
+        if (!Array.isArray(arr) || next < 0 || next >= arr.length) return;
+        pushHistory();
+        var tmp = arr[idx]; arr[idx] = arr[next]; arr[next] = tmp;
+        markDirty();
+        renderSidebar();
+      });
+    });
+    sidebarBody.querySelectorAll("[data-arr-del]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var parts = btn.getAttribute("data-arr-del").split(":");
+        var arr = getByPath(cfg, parts[0]);
+        var idx = parseInt(parts[1], 10);
+        if (!Array.isArray(arr)) return;
+        pushHistory();
+        arr.splice(idx, 1);
+        markDirty();
+        renderSidebar();
+      });
+    });
+
+    // Theme preset buttons
+    sidebarBody.querySelectorAll("[data-preset-idx]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = THEME_PRESETS[parseInt(btn.getAttribute("data-preset-idx"), 10)];
+        if (!p) return;
+        pushHistory();
+        cfg.theme.primaryColor = p.primaryColor;
+        cfg.theme.secondaryColor = p.secondaryColor;
+        cfg.theme.backgroundColor = p.backgroundColor;
+        cfg.theme.cardColor = p.cardColor;
+        markDirty();
+        renderSidebar();
+      });
+    });
+  }
+
+  // Image file upload handler
+  imageUploader.addEventListener("change", async function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    imageUploader.value = "";
+    if (!file || !pendingUploadCallback) return;
+    var cb = pendingUploadCallback;
+    pendingUploadCallback = null;
+    try {
+      showToast("Uploading image...", true);
+      var fd = new FormData();
+      fd.append("file", file);
+      var res = await fetch("/api/admin/homepage/upload", { method: "POST", body: fd });
+      var data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
+      cb(data.url);
+      showToast("Image uploaded!", true);
+    } catch (err) {
+      showToast(err.message || "Image upload failed", false);
+    }
+  });
+
+  // Panel tabs
+  document.querySelectorAll(".el-tab").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setPanelTab(btn.getAttribute("data-ptab"));
+    });
+  });
+
+  // Responsive viewport buttons
+  document.querySelectorAll(".el-device-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var dev = btn.getAttribute("data-device");
+      document.querySelectorAll(".el-device-btn").forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+      });
+      if (dev === "mobile") frameWrap.style.width = "390px";
+      else if (dev === "tablet") frameWrap.style.width = "768px";
+      else frameWrap.style.width = "100%";
+    });
+  });
+
+  // Undo
+  undoBtn.addEventListener("click", function () {
+    if (!historyStack.length) return;
+    cfg = JSON.parse(historyStack.pop());
+    undoBtn.disabled = historyStack.length === 0;
+    markDirty();
+    renderSidebar();
+  });
+
+  // Reset to defaults
+  document.getElementById("reset-btn").addEventListener("click", async function () {
+    if (!confirm("Reset the entire homepage back to default CADONCE content?")) return;
+    try {
+      var res = await fetch("/api/admin/homepage/reset", { method: "POST" });
+      var data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Reset failed");
+      pushHistory();
+      cfg = data.config;
+      isDirty = false;
+      saveStatus.textContent = "Reset & live";
+      saveStatus.className = "text-[9px] font-bold uppercase tracking-widest text-emerald-400 mt-0.5";
+      syncPreview();
+      renderSidebar();
+      showToast("Homepage reset to defaults!", true);
+    } catch (err) {
+      showToast(err.message || "Reset failed", false);
+    }
+  });
+
+  // Publish
+  document.getElementById("publish-btn").addEventListener("click", async function () {
+    var btn = document.getElementById("publish-btn");
+    var lbl = document.getElementById("publish-label");
+    var icon = document.getElementById("publish-icon");
+    btn.disabled = true;
+    lbl.textContent = "Publishing...";
+    icon.textContent = "progress_activity";
+    icon.classList.add("animate-spin");
+    try {
+      var res = await fetch("/api/admin/homepage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: cfg })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Publish failed");
+      cfg = data.config;
+      isDirty = false;
+      saveStatus.textContent = "Published live";
+      saveStatus.className = "text-[9px] font-bold uppercase tracking-widest text-emerald-400 mt-0.5";
+      showToast("Homepage published live!", true);
+    } catch (err) {
+      showToast(err.message || "Failed to publish", false);
+    } finally {
+      btn.disabled = false;
+      lbl.textContent = "Publish";
+      icon.textContent = "rocket_launch";
+      icon.classList.remove("animate-spin");
+    }
+  });
+
+  // Receive click-to-edit events from preview iframe
+  window.addEventListener("message", function (ev) {
+    var msg = ev.data || {};
+    if (msg.type === "cadonce:preview-ready") {
+      syncPreview();
+    } else if (msg.type === "cadonce:select-section" && msg.section) {
+      activeSection = msg.section;
+      setPanelTab("edit");
+    }
+  });
+
+  renderSidebar();
+})();
+</script>
+{% endif %}
+{% endblock %}

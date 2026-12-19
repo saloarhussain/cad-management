@@ -1,5 +1,6 @@
 {% set _meta = (user.get('user_metadata') or {}) if user else {} %}
 {% set _is_designer = is_designer if is_designer is defined else ((_meta.get('role', '') | string | lower) == 'designer') %}
+{% set _is_founder = user and (((user.get('email') or '') | lower) == 'saloarhussain@gmail.com' or ((_meta.get('role', '') | string | lower) == 'admin')) %}
 <aside id="cadonce-sidebar" class="hidden md:flex bg-surface-container-low flex-col border-r border-outline-variant/20 fixed left-0 top-0 h-screen w-64 z-[210] transition-all duration-300 ease-in-out">
   <button
     id="sidebar-toggle-btn"
@@ -51,6 +52,9 @@
         ('render', 'Render', 'photo_camera', '/render'),
         ('portfolio', 'Portfolio', 'folder_special', '/portfolio')
       ] %}
+      {% if _is_founder %}
+        {% set nav_items = nav_items + [('homepage', 'Homepage', 'web', '/admin/homepage')] %}
+      {% endif %}
     {% endif %}
 
     <nav class="sidebar-nav flex-1 flex flex-col gap-1 overflow-y-auto no-scrollbar w-full">

@@ -150,7 +150,7 @@
 
   function isSpaEligiblePath(pathname) {
     if (!pathname) return false;
-    if (pathname === "/render" || pathname.includes("/viewport") || pathname === "/pricing" || pathname === "/home") return false;
+    if (pathname === "/render" || pathname.includes("/viewport") || pathname === "/pricing" || pathname === "/home" || pathname === "/admin/homepage") return false;
     if (pathname.startsWith("/auth/") || pathname.startsWith("/api/")) return false;
     return Boolean(document.getElementById("cadonce-main"));
   }

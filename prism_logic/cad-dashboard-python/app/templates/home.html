@@ -1,16 +1,28 @@
 {% extends "base.html" %}
 {% set show_chrome = False %}
-{% block title %}CADONCE | Precision CAD Management Platform{% endblock %}
+{% set _theme = hp.theme if hp and hp.theme else {} %}
+{% set _brand = hp.brand if hp and hp.brand else {} %}
+{% block title %}{{ _brand.pageTitle or 'CADONCE | Precision CAD Management Platform' }}{% endblock %}
 
 {% block head_extra %}
+<style id="hp-theme-vars">
+  :root {
+    --hp-primary: {{ _theme.primaryColor or '#F59E0B' }};
+    --hp-secondary: {{ _theme.secondaryColor or '#2DD4BF' }};
+    --hp-bg: {{ _theme.backgroundColor or '#090806' }};
+    --hp-card: {{ _theme.cardColor or '#141312' }};
+    --hp-radius: {{ _theme.buttonRadius if _theme.buttonRadius is defined else 16 }}px;
+    --hp-sec-py: {{ '3.5rem' if _theme.sectionSpacing == 'compact' else ('7.5rem' if _theme.sectionSpacing == 'spacious' else '5.5rem') }};
+  }
+</style>
 <style>
   html { scroll-behavior: smooth; }
   .home-canvas {
-    background-color: #090806;
+    background-color: var(--hp-bg);
     background-image:
-      radial-gradient(ellipse 65% 45% at 12% 0%, rgba(245, 158, 11, 0.14), transparent 60%),
-      radial-gradient(ellipse 50% 40% at 92% 18%, rgba(45, 212, 191, 0.08), transparent 60%),
-      radial-gradient(ellipse 55% 45% at 50% 95%, rgba(245, 158, 11, 0.07), transparent 65%);
+      radial-gradient(ellipse 65% 45% at 12% 0%, color-mix(in srgb, var(--hp-primary) 16%, transparent), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 92% 18%, color-mix(in srgb, var(--hp-secondary) 10%, transparent), transparent 60%),
+      radial-gradient(ellipse 55% 45% at 50% 95%, color-mix(in srgb, var(--hp-primary) 8%, transparent), transparent 65%);
   }
   .home-grid-bg {
     background-image:
@@ -21,31 +33,50 @@
     -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 45%);
   }
   .home-card {
-    background: linear-gradient(155deg, rgba(26, 25, 24, 0.85) 0%, rgba(14, 14, 15, 0.94) 100%);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--hp-card) 92%, #ffffff 6%) 0%, color-mix(in srgb, var(--hp-card) 95%, #000000 18%) 100%);
     border: 1px solid rgba(255, 255, 255, 0.07);
     box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
     transition: border-color 0.25s ease, transform 0.25s ease;
   }
   .home-card:hover {
-    border-color: rgba(245, 158, 11, 0.35);
+    border-color: color-mix(in srgb, var(--hp-primary) 40%, transparent);
     transform: translateY(-2px);
   }
   .home-cta-primary {
-    background: linear-gradient(95deg, #F59E0B 0%, #facc15 48%, #2DD4BF 100%);
+    background: linear-gradient(95deg, var(--hp-primary) 0%, color-mix(in srgb, var(--hp-primary) 55%, #facc15 45%) 48%, var(--hp-secondary) 100%);
     color: #090806;
-    box-shadow: 0 14px 36px -10px rgba(245, 158, 11, 0.5);
+    border-radius: var(--hp-radius);
+    box-shadow: 0 14px 36px -10px color-mix(in srgb, var(--hp-primary) 55%, transparent);
     transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
   }
   .home-cta-primary:hover {
     filter: brightness(1.06);
-    box-shadow: 0 18px 42px -8px rgba(245, 158, 11, 0.65);
   }
   .home-cta-primary:active {
     transform: scale(0.985);
   }
+  .home-btn-secondary {
+    border-radius: var(--hp-radius);
+  }
+  .home-accent-text {
+    color: var(--hp-primary);
+  }
+  .home-secondary-text {
+    color: var(--hp-secondary);
+  }
+  .home-gradient-text {
+    background-image: linear-gradient(95deg, var(--hp-primary), #facc15, var(--hp-secondary));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .home-section-pad {
+    padding-top: var(--hp-sec-py);
+    padding-bottom: var(--hp-sec-py);
+  }
   .disc-tab.is-active {
-    background: rgba(245, 158, 11, 0.16);
-    border-color: rgba(245, 158, 11, 0.65);
+    background: color-mix(in srgb, var(--hp-primary) 16%, transparent);
+    border-color: color-mix(in srgb, var(--hp-primary) 65%, transparent);
     color: #fde68a;
   }
   @keyframes home-pulse {
@@ -55,6 +86,42 @@
   .home-live-dot {
     animation: home-pulse 2s ease-in-out infinite;
   }
+  /* Live Elementor-style hover/selection outlines inside preview iframe */
+  body.hp-preview-mode [data-hp-section] {
+    position: relative;
+    cursor: pointer;
+    transition: outline-color 0.15s ease;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  body.hp-preview-mode [data-hp-section]:hover {
+    outline-color: rgba(245, 158, 11, 0.55);
+  }
+  body.hp-preview-mode [data-hp-section].hp-is-selected {
+    outline-color: #F59E0B;
+  }
+  body.hp-preview-mode [data-hp-section]::after {
+    content: attr(data-hp-label);
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: #F59E0B;
+    color: #090806;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    transition: opacity 0.15s ease;
+  }
+  body.hp-preview-mode [data-hp-section]:hover::after,
+  body.hp-preview-mode [data-hp-section].hp-is-selected::after {
+    opacity: 1;
+  }
 </style>
 {% endblock %}
 
@@ -63,406 +130,407 @@
   <div class="home-grid-bg fixed inset-0 pointer-events-none" aria-hidden="true"></div>
 
   <!-- Sticky Navigation Bar -->
-  <header class="sticky top-0 z-50 bg-[#090806]/82 backdrop-blur-xl border-b border-white/[0.06]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+  <header id="hp-header" data-hp-section="brand" data-hp-label="Edit Header & Brand" class="sticky top-0 z-50 backdrop-blur-xl border-b border-white/[0.06]" style="background-color: color-mix(in srgb, var(--hp-bg) 85%, transparent);">
+    <div id="hp-header-inner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
       <a href="/" class="flex items-center gap-3 shrink-0">
-        <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)]">
+        {% if _brand.logoUrl %}
+        <img src="{{ _brand.logoUrl }}" alt="{{ (_brand.prefix or '') ~ (_brand.accent or '') }}" class="size-10 rounded-xl object-cover border border-white/15" />
+        {% else %}
+        <div class="size-10 rounded-xl flex items-center justify-center text-black shadow-lg" style="background-color: var(--hp-primary);">
           <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
+        {% endif %}
         <span class="font-headline font-black text-xl text-white tracking-tighter uppercase italic leading-none">
-          CAD<span class="text-[#F59E0B]">ONCE</span>
+          {{ _brand.prefix or 'CAD' }}<span class="home-accent-text">{{ _brand.accent or 'ONCE' }}</span>
         </span>
       </a>
 
       <nav class="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">
-        <a href="#features" class="hover:text-white transition">Features</a>
-        <a href="#industries" class="hover:text-white transition">Industries</a>
-        <a href="#workflow" class="hover:text-white transition">Workflow</a>
-        <a href="/explore" class="hover:text-white transition">Explore</a>
-        <a href="/pricing" class="hover:text-white transition">Pricing</a>
-        <a href="/transfer" class="hover:text-white transition">Transfers</a>
+        {% for link in (_brand.navLinks or []) %}
+        <a href="{{ link.url }}" class="hover:text-white transition">{{ link.label }}</a>
+        {% endfor %}
       </nav>
 
       <div class="flex items-center gap-2.5 shrink-0">
         {% if is_authenticated %}
-        <a href="/" class="home-cta-primary px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest">
-          Dashboard
-        </a>
+        <a href="/" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-widest">Dashboard</a>
         {% else %}
-        <a href="/auth/login" class="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">
-          Sign In
-        </a>
-        <a href="/auth/signup" class="home-cta-primary px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider">
-          Get Started
-        </a>
+        <a href="/auth/login" class="home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">Sign In</a>
+        <a href="/auth/signup" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-wider">Get Started</a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  <!-- HERO SECTION -->
-  <section class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-16 sm:pb-24">
-    <div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-      <div class="lg:col-span-6 space-y-6">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[10px] font-black uppercase tracking-[0.22em]">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B] home-live-dot"></span>
-          0% Commission • All-in-One CAD Studio OS
-        </div>
-
-        <h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">
-          Command Your
-          <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF]">CAD Studio</span>
-          &amp; 3D Pipeline
-        </h1>
-
-        <p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">
-          Built for Jewelry, Mechanical, Civil, and Interior CAD teams. Collect AI-parsed client briefs &amp; gem certificates, inspect 3D models, issue GST Table 13 invoices, manage designers, and deliver large CAD files securely.
-        </p>
-
-        <div class="flex flex-wrap gap-3.5 pt-1">
-          {% if is_authenticated %}
-          <a href="/" class="home-cta-primary px-7 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-lg">dashboard</span>
-            Open Dashboard
-          </a>
-          {% else %}
-          <a href="/auth/signup" class="home-cta-primary px-7 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-lg">rocket_launch</span>
-            Launch Organization
-          </a>
-          {% endif %}
-          <a href="/explore" class="px-7 py-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition">
-            <span class="material-symbols-outlined text-lg text-[#F59E0B]">explore</span>
-            Explore Marketplace
-          </a>
-        </div>
-
-        <!-- Hero Trust Metrics -->
-        <div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">
-          <div>
-            <p class="font-mono text-xl sm:text-2xl font-black text-[#F59E0B]">0%</p>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">Platform Cut</p>
-          </div>
-          <div>
-            <p class="font-mono text-xl sm:text-2xl font-black text-teal-400">1 GB</p>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">Chunked Transfers</p>
-          </div>
-          <div>
-            <p class="font-mono text-xl sm:text-2xl font-black text-white">0.01mm</p>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">CAD Precision</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Interactive 4-Discipline Preview Card -->
-      <div class="lg:col-span-6">
-        <div class="home-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-disc="jewelry" class="disc-tab is-active px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-300 cursor-pointer transition">Jewelry</button>
-            <button type="button" data-disc="mechanical" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Mechanical</button>
-            <button type="button" data-disc="civil" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Civil &amp; BIM</button>
-            <button type="button" data-disc="interior" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Interior</button>
-          </div>
-
-          <div class="relative rounded-2xl overflow-hidden border border-white/10 aspect-[16/10] bg-black">
-            <img id="disc-img" src="/static/images/jewelry_clean.png" alt="Jewelry CAD" class="w-full h-full object-cover transition-opacity duration-300" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-            <div class="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-4">
-              <div>
-                <p id="disc-kicker" class="text-[10px] font-black uppercase tracking-[0.22em] text-[#F59E0B]">Jewelry CAD</p>
-                <p id="disc-title" class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">High-Fidelity Jewelry Modeling</p>
-                <p id="disc-sub" class="text-xs text-zinc-300 mt-1">Micro-pavé settings, AI gem cert parsing &amp; casting-ready exports</p>
-              </div>
-            </div>
-          </div>
-
-          <div id="disc-stats" class="grid grid-cols-3 gap-2.5">
-            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">Tolerance</p>
-              <p class="font-mono text-xs sm:text-sm font-black text-[#F59E0B] mt-0.5">0.01mm</p>
-            </div>
-            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">Formats</p>
-              <p class="font-mono text-xs sm:text-sm font-black text-white mt-0.5">3DM / STL</p>
-            </div>
-            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
-              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">AI Intake</p>
-              <p class="font-mono text-xs sm:text-sm font-black text-teal-400 mt-0.5">GIA / IGI</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SUPPORTED CAD SOFTWARE STRIP -->
-  <section class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
-      <p class="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-500 shrink-0">Built For Industry Workflows</p>
-      <div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9 opacity-80">
-        {% set tools = [
-          ('Rhino 3D', '/static/images/rhino-logo.png'),
-          ('MatrixGold', '/static/images/matrixgold-logo.png'),
-          ('JewelCAD', '/static/images/jewelcad-logo.webp'),
-          ('SolidWorks', '/static/images/solidworks-logo.png'),
-          ('Blender', '/static/images/blender-logo.png'),
-          ('ZBrush', '/static/images/zbrush-logo.jpg'),
-          ('KeyShot', '/static/images/keyshot-logo.jpg')
-        ] %}
-        {% for name, src in tools %}
-        <div class="flex items-center gap-2 grayscale hover:grayscale-0 transition">
-          <img src="{{ src }}" alt="{{ name }}" class="w-6 h-6 rounded object-contain" />
-          <span class="text-xs font-bold text-zinc-400">{{ name }}</span>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
-
-  <!-- COMPLETE FEATURE SUITE -->
-  <section id="features" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
-    <div class="text-center max-w-2xl mx-auto space-y-3">
-      <p class="text-[10px] font-black uppercase tracking-[0.26em] text-[#F59E0B]">Everything Your Studio Needs</p>
-      <h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">
-        One Platform. <span class="text-[#F59E0B]">Every Tool.</span>
-      </h2>
-      <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
-        Replace spreadsheets, scattered chat threads, and expiring download links with a purpose-built operating system for CAD studios.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      {% set features = [
-        ('auto_awesome', 'teal', 'AI Gem Certificate Intake', 'NEW', 'Share private client links. Clients upload GIA, IGI, HRD, or GRS certificates and AI automatically extracts shape, carat, mm size, clarity, and girdle specs.'),
-        ('view_in_ar', 'amber', 'Interactive 3D CAD Viewport', '', 'Inspect Rhino .3DM, .STL, .OBJ, and glTF geometry directly inside the browser with lighting, rotation, and rapid client review.'),
-        ('cloud_upload', 'cyan', 'Large-File Encrypted Transfers', '1 GB', 'Direct-to-cloud chunked uploads for heavy .3DM/.STL/.ZIP files with 7-day signed links, optional USD paywall gates, and download tracking.'),
-        ('space_dashboard', 'amber', 'Studio Operations Dashboard', '', 'Real-time visibility into active jobs, deadlines, multi-currency revenue (USD/INR/EUR/GBP), expenses, net profit, and designer payouts.'),
-        ('engineering', 'emerald', 'Master Designer Workstation', '', 'Give in-house and freelance designers a distraction-free workstation showing assigned specs, references, deadlines, and payout status.'),
-        ('receipt_long', 'amber', 'GST Table 13 & Smart Invoicing', '', 'Auto-numbered GST invoices, one-click PDF printing, multi-currency conversion, and export-ready Table 13 compliance reports.'),
-        ('badge', 'teal', 'Client CRM & Private Portals', '', 'Centralized client dossiers with order history, custom intake links, instant notifications, and structured production spec cards.'),
-        ('chat', 'emerald', 'Integrated Inbox & Chat', '', 'Keep project updates, revisions, and client feedback tied to your studio workflow—plus AI Banglish/Hinglish message translation.'),
-        ('photo_camera', 'purple', 'Render Studio & Marketplace', '', 'Launch renders, publish your portfolio, and explore/showcase 3D CAD assets across the CADONCE marketplace with 0% commission.')
-      ] %}
-      {% for icon, color, title, badge, desc in features %}
-      {% if color == 'teal' %}
-        {% set ic_cls = 'bg-teal-400/12 border-teal-400/25 text-teal-300' %}
-        {% set b_cls = 'bg-teal-400/15 border-teal-400/30 text-teal-300' %}
-      {% elif color == 'cyan' %}
-        {% set ic_cls = 'bg-cyan-400/12 border-cyan-400/25 text-cyan-300' %}
-        {% set b_cls = 'bg-cyan-400/15 border-cyan-400/30 text-cyan-300' %}
-      {% elif color == 'emerald' %}
-        {% set ic_cls = 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300' %}
-        {% set b_cls = 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' %}
-      {% elif color == 'purple' %}
-        {% set ic_cls = 'bg-purple-500/12 border-purple-500/25 text-purple-300' %}
-        {% set b_cls = 'bg-purple-500/15 border-purple-500/30 text-purple-300' %}
-      {% else %}
-        {% set ic_cls = 'bg-[#F59E0B]/12 border-[#F59E0B]/25 text-[#F59E0B]' %}
-        {% set b_cls = 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]' %}
-      {% endif %}
-      <div class="home-card rounded-3xl p-6 sm:p-7 space-y-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 {{ ic_cls }}">
-            <span class="material-symbols-outlined text-2xl">{{ icon }}</span>
-          </div>
-          {% if badge %}
-          <span class="px-2.5 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-widest {{ b_cls }}">{{ badge }}</span>
-          {% endif %}
-        </div>
-        <h3 class="font-headline text-lg font-black text-white tracking-tight">{{ title }}</h3>
-        <p class="text-sm text-zinc-400 leading-relaxed">{{ desc }}</p>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-
-  <!-- INDUSTRIES GRID -->
-  <section id="industries" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-24 space-y-10">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.26em] text-[#F59E0B]">Multi-Discipline Ready</p>
-        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">Crafted For Every CAD Team</h2>
-      </div>
-      <a href="/explore" class="text-xs font-black uppercase tracking-widest text-[#F59E0B] hover:underline inline-flex items-center gap-1">
-        Browse 3D Assets <span class="material-symbols-outlined text-sm">arrow_forward</span>
-      </a>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-      <div class="home-card rounded-3xl overflow-hidden">
-        <img src="/static/images/jewelry_hybrid_v2.png" alt="Jewelry CAD" class="w-full h-44 object-cover" />
-        <div class="p-5">
-          <p class="text-xs font-black uppercase tracking-wider text-[#F59E0B]">Jewelry CAD</p>
-          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Ring specs, stone sizing, wax-print tolerances, and AI lab cert extraction.</p>
-        </div>
-      </div>
-      <div class="home-card rounded-3xl overflow-hidden">
-        <img src="/static/images/mechanical_hybrid.png" alt="Mechanical CAD" class="w-full h-44 object-cover" />
-        <div class="p-5">
-          <p class="text-xs font-black uppercase tracking-wider text-cyan-400">Mechanical &amp; Tooling</p>
-          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">1:1 assemblies, STEP/IGES exchange, and strict revision control.</p>
-        </div>
-      </div>
-      <div class="home-card rounded-3xl overflow-hidden">
-        <img src="/static/images/civil_hybrid.png" alt="Civil & BIM" class="w-full h-44 object-cover" />
-        <div class="p-5">
-          <p class="text-xs font-black uppercase tracking-wider text-emerald-400">Civil &amp; Architecture</p>
-          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Structural coordination, large blueprint packages, and client approvals.</p>
-        </div>
-      </div>
-      <div class="home-card rounded-3xl overflow-hidden">
-        <img src="/static/images/interior_hybrid.png" alt="Interior Design" class="w-full h-44 object-cover" />
-        <div class="p-5">
-          <p class="text-xs font-black uppercase tracking-wider text-amber-300">Interior Design</p>
-          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Bespoke millwork, lighting layouts, and photorealistic client walkthroughs.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4-STEP WORKFLOW -->
-  <section id="workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 py-20 sm:py-24">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-      <div class="text-center max-w-2xl mx-auto space-y-3">
-        <p class="text-[10px] font-black uppercase tracking-[0.26em] text-teal-400">How It Works</p>
-        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight">From Client Brief To Payout</h2>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {% set steps = [
-          ('01', 'Client Submits Brief', 'Send a private intake link. Clients enter specs, upload references, or scan a gem certificate with AI.'),
-          ('02', 'Review & Assign', 'Receive instant notification, inspect structured spec cards, and assign the job to a CAD designer.'),
-          ('03', '3D Viewport Review', 'Share interactive 3D previews and track revisions until dimensions and stone seats are approved.'),
-          ('04', 'Deliver & Invoice', 'Send up to 1 GB files via signed encrypted link (optional paywall) and generate a GST-ready invoice.')
-        ] %}
-        {% for num, title, desc in steps %}
-        <div class="home-card rounded-3xl p-6 space-y-3">
-          <span class="font-mono text-2xl font-black text-[#F59E0B]">{{ num }}</span>
-          <h3 class="font-headline text-base font-black uppercase tracking-tight text-white">{{ title }}</h3>
-          <p class="text-xs text-zinc-400 leading-relaxed">{{ desc }}</p>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
-
-  <!-- SPOTLIGHT BANNER -->
-  <section class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
-    <div class="home-card rounded-[2rem] overflow-hidden grid lg:grid-cols-12 border-[#F59E0B]/20">
-      <div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">
-        <div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-teal-400/10 border border-teal-400/25 text-[10px] font-black uppercase tracking-[0.2em] text-teal-300">
-          <span class="material-symbols-outlined text-sm">auto_awesome</span>
-          Built For Speed &amp; Accuracy
-        </div>
-        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">
-          Stop Re-Typing Client Briefs &amp; Chasing Large Files
-        </h2>
-        <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
-          Every project request converts automatically into a clean production spec sheet complete with AI-extracted gemstone grades, reference attachments, and direct designer assignment—keeping 100% of your revenue.
-        </p>
-        <div class="flex flex-wrap gap-3 pt-1">
-          <a href="/auth/signup" class="home-cta-primary px-7 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest">
-            Create Free Account
-          </a>
-          <a href="/pricing" class="px-7 py-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">
-            View Pricing
-          </a>
-        </div>
-      </div>
-      <div class="lg:col-span-6 relative min-h-[280px] bg-black">
-        <img src="/static/images/cad_masterpiece_visual_1777626555943.png" alt="CADONCE Studio Showcase" class="w-full h-full object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- FOOTER -->
-  <footer class="relative z-10 border-t border-white/[0.06] bg-black/50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">
-      <div class="flex items-center gap-3">
-        <div class="size-9 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black">
-          <span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
-        </div>
-        <div>
-          <span class="font-headline font-black text-base text-white tracking-tighter uppercase italic">CAD<span class="text-[#F59E0B]">ONCE</span></span>
-          <p class="text-[10px] text-zinc-500">Precision CAD Management Platform</p>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-center gap-6 text-xs font-bold uppercase tracking-wider text-zinc-400">
-        <a href="/explore" class="hover:text-white transition">Explore</a>
-        <a href="/pricing" class="hover:text-white transition">Pricing</a>
-        <a href="/transfer" class="hover:text-white transition">Transfers</a>
-        <a href="/render" class="hover:text-white transition">Render</a>
-        <a href="/auth/login" class="hover:text-white transition">Sign In</a>
-        <a href="/auth/signup" class="text-[#F59E0B] hover:text-amber-300 transition">Sign Up</a>
-      </div>
-
-      <p class="text-[11px] text-zinc-500">© 2026 CADONCE. All rights reserved.</p>
-    </div>
-  </footer>
+  <!-- Dynamic Section Stack -->
+  <div id="hp-sections-root"></div>
 </div>
 
 <script>
 (function () {
-  var DISCS = {
-    jewelry: {
-      img: "/static/images/jewelry_clean.png",
-      kicker: "Jewelry CAD",
-      title: "High-Fidelity Jewelry Modeling",
-      sub: "Micro-pavé settings, AI gem cert parsing & casting-ready exports",
-      stats: [["Tolerance", "0.01mm", "text-[#F59E0B]"], ["Formats", "3DM / STL", "text-white"], ["AI Intake", "GIA / IGI", "text-teal-400"]]
-    },
-    mechanical: {
-      img: "/static/images/mechanical_hybrid.png",
-      kicker: "Mechanical & Tooling",
-      title: "Precision Industrial Engineering",
-      sub: "Complex assemblies, tight tolerances & encrypted blueprint handoff",
-      stats: [["Accuracy", "1:1", "text-cyan-400"], ["Transfers", "Chunked 1GB", "text-white"], ["Platform Cut", "0%", "text-emerald-400"]]
-    },
-    civil: {
-      img: "/static/images/civil_hybrid.png",
-      kicker: "Civil & BIM",
-      title: "Structural Drafting & Coordination",
-      sub: "Link architects, engineers, and drafting teams in one shared workspace",
-      stats: [["Workflow", "Multi-Team", "text-emerald-400"], ["Client CRM", "Built-In", "text-white"], ["Invoicing", "GST T-13", "text-[#F59E0B]"]]
-    },
-    interior: {
-      img: "/static/images/interior_hybrid.png",
-      kicker: "Interior Architecture",
-      title: "Custom Millwork & Lighting Plans",
-      sub: "Accelerate client approvals with 3D previews and structured briefs",
-      stats: [["Reviews", "2× Faster", "text-amber-300"], ["Collab", "Real-Time", "text-white"], ["Commission", "0%", "text-teal-400"]]
-    }
-  };
+  var HP_INITIAL = {{ hp | tojson }};
+  var IS_AUTHENTICATED = {{ (is_authenticated or false) | tojson }};
+  var IS_PREVIEW = new URLSearchParams(window.location.search).get("preview") === "1";
 
-  var imgEl = document.getElementById("disc-img");
-  var kickerEl = document.getElementById("disc-kicker");
-  var titleEl = document.getElementById("disc-title");
-  var subEl = document.getElementById("disc-sub");
-  var statsEl = document.getElementById("disc-stats");
+  var currentConfig = HP_INITIAL;
+  var currentDiscKey = "";
+  var selectedSection = "";
 
-  document.querySelectorAll(".disc-tab").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var key = btn.getAttribute("data-disc");
-      var d = DISCS[key];
-      if (!d) return;
-      document.querySelectorAll(".disc-tab").forEach(function (b) {
-        b.classList.toggle("is-active", b === btn);
-      });
-      imgEl.src = d.img;
-      imgEl.alt = d.kicker;
-      kickerEl.textContent = d.kicker;
-      titleEl.textContent = d.title;
-      subEl.textContent = d.sub;
-      statsEl.innerHTML = d.stats.map(function (s) {
-        return '<div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">' +
-          '<p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">' + s[0] + '</p>' +
-          '<p class="font-mono text-xs sm:text-sm font-black mt-0.5 ' + s[2] + '">' + s[1] + '</p>' +
-        '</div>';
-      }).join("");
+  if (IS_PREVIEW) {
+    document.body.classList.add("hp-preview-mode");
+  }
+
+  function esc(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
     });
-  });
+  }
+
+  function safeUrl(u) {
+    var s = String(u || "#").trim();
+    if (/^(javascript|data|vbscript):/i.test(s)) return "#";
+    return s;
+  }
+
+  function colorClasses(color) {
+    switch (String(color || "amber").toLowerCase()) {
+      case "teal": return { ic: "bg-teal-400/12 border-teal-400/25 text-teal-300", b: "bg-teal-400/15 border-teal-400/30 text-teal-300", txt: "text-teal-300" };
+      case "cyan": return { ic: "bg-cyan-400/12 border-cyan-400/25 text-cyan-300", b: "bg-cyan-400/15 border-cyan-400/30 text-cyan-300", txt: "text-cyan-400" };
+      case "emerald": return { ic: "bg-emerald-500/12 border-emerald-500/25 text-emerald-300", b: "bg-emerald-500/15 border-emerald-500/30 text-emerald-300", txt: "text-emerald-400" };
+      case "purple": return { ic: "bg-purple-500/12 border-purple-500/25 text-purple-300", b: "bg-purple-500/15 border-purple-500/30 text-purple-300", txt: "text-purple-300" };
+      default: return { ic: "bg-[#F59E0B]/12 border-[#F59E0B]/25 text-[#F59E0B]", b: "bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]", txt: "text-[#F59E0B]" };
+    }
+  }
+
+  function applyTheme(theme) {
+    var t = theme || {};
+    var root = document.documentElement;
+    if (t.primaryColor) root.style.setProperty("--hp-primary", t.primaryColor);
+    if (t.secondaryColor) root.style.setProperty("--hp-secondary", t.secondaryColor);
+    if (t.backgroundColor) root.style.setProperty("--hp-bg", t.backgroundColor);
+    if (t.cardColor) root.style.setProperty("--hp-card", t.cardColor);
+    var r = parseInt(t.buttonRadius != null ? t.buttonRadius : 16, 10);
+    if (!isNaN(r)) root.style.setProperty("--hp-radius", r + "px");
+    var sp = t.sectionSpacing === "compact" ? "3.5rem" : (t.sectionSpacing === "spacious" ? "7.5rem" : "5.5rem");
+    root.style.setProperty("--hp-sec-py", sp);
+  }
+
+  function renderHeader(brand) {
+    var b = brand || {};
+    var el = document.getElementById("hp-header-inner");
+    if (!el) return;
+    if (b.pageTitle) document.title = b.pageTitle;
+    var logoHtml = b.logoUrl
+      ? '<img src="' + esc(safeUrl(b.logoUrl)) + '" alt="' + esc((b.prefix || "") + (b.accent || "")) + '" class="size-10 rounded-xl object-cover border border-white/15" />'
+      : '<div class="size-10 rounded-xl flex items-center justify-center text-black shadow-lg" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span></div>';
+    var navHtml = (b.navLinks || []).map(function (l) {
+      return '<a href="' + esc(safeUrl(l.url)) + '" class="hover:text-white transition">' + esc(l.label) + '</a>';
+    }).join("");
+    var authHtml = IS_AUTHENTICATED
+      ? '<a href="/" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-widest">Dashboard</a>'
+      : '<a href="/auth/login" class="home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">Sign In</a>' +
+        '<a href="/auth/signup" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-wider">Get Started</a>';
+
+    el.innerHTML =
+      '<a href="/" class="flex items-center gap-3 shrink-0">' + logoHtml +
+        '<span class="font-headline font-black text-xl text-white tracking-tighter uppercase italic leading-none">' +
+          esc(b.prefix || "CAD") + '<span class="home-accent-text">' + esc(b.accent || "ONCE") + '</span>' +
+        '</span>' +
+      '</a>' +
+      '<nav class="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">' + navHtml + '</nav>' +
+      '<div class="flex items-center gap-2.5 shrink-0">' + authHtml + '</div>';
+  }
+
+  function renderHero(hero) {
+    var h = hero || {};
+    var discs = Array.isArray(h.disciplines) ? h.disciplines : [];
+    var activeDisc = discs.find(function (d) { return d.key === currentDiscKey; }) || discs[0] || {
+      key: "jewelry", tabLabel: "Jewelry", image: "/static/images/jewelry_clean.png",
+      kicker: "Jewelry CAD", title: "High-Fidelity Modeling", subtitle: "", stats: []
+    };
+    currentDiscKey = activeDisc.key;
+
+    var metricsHtml = (h.metrics || []).map(function (m) {
+      var cls = m.color === "primary" ? "home-accent-text" : (m.color === "secondary" ? "home-secondary-text" : "text-white");
+      return '<div><p class="font-mono text-xl sm:text-2xl font-black ' + cls + '">' + esc(m.value) + '</p>' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">' + esc(m.label) + '</p></div>';
+    }).join("");
+
+    var tabsHtml = discs.map(function (d) {
+      var active = d.key === activeDisc.key ? " is-active" : " text-zinc-400 hover:text-white";
+      return '<button type="button" data-disc="' + esc(d.key) + '" class="disc-tab' + active + ' px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition">' + esc(d.tabLabel || d.kicker) + '</button>';
+    }).join("");
+
+    var statsHtml = (activeDisc.stats || []).map(function (s, idx) {
+      var cls = idx === 0 ? "home-accent-text" : (idx === 2 ? "home-secondary-text" : "text-white");
+      return '<div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">' +
+        '<p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">' + esc(s.label) + '</p>' +
+        '<p class="font-mono text-xs sm:text-sm font-black mt-0.5 ' + cls + '">' + esc(s.value) + '</p></div>';
+    }).join("");
+
+    var pLabel = IS_AUTHENTICATED ? "Open Dashboard" : (h.primaryCtaLabel || "Launch Organization");
+    var pUrl = IS_AUTHENTICATED ? "/" : safeUrl(h.primaryCtaUrl || "/auth/signup");
+
+    return (
+      '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad">' +
+        '<div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">' +
+          '<div class="lg:col-span-6 space-y-6">' +
+            (h.badge ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.22em]" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full home-live-dot" style="background:var(--hp-primary)"></span>' + esc(h.badge) + '</div>' : '') +
+            '<h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">' +
+              esc(h.headlineStart) + ' <span class="home-gradient-text">' + esc(h.headlineHighlight) + '</span> ' + esc(h.headlineEnd) +
+            '</h1>' +
+            '<p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">' + esc(h.subtitle) + '</p>' +
+            '<div class="flex flex-wrap gap-3.5 pt-1">' +
+              '<a href="' + esc(pUrl) + '" class="home-cta-primary px-7 py-4 font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">' +
+                '<span class="material-symbols-outlined text-lg">' + (IS_AUTHENTICATED ? "dashboard" : "rocket_launch") + '</span>' + esc(pLabel) +
+              '</a>' +
+              (h.secondaryCtaLabel ? '<a href="' + esc(safeUrl(h.secondaryCtaUrl || "/explore")) + '" class="home-btn-secondary px-7 py-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition"><span class="material-symbols-outlined text-lg home-accent-text">explore</span>' + esc(h.secondaryCtaLabel) + '</a>' : '') +
+            '</div>' +
+            '<div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
+          '</div>' +
+          '<div class="lg:col-span-6">' +
+            '<div class="home-card rounded-3xl p-4 sm:p-5 space-y-4">' +
+              '<div class="flex flex-wrap gap-2">' + tabsHtml + '</div>' +
+              '<div class="relative rounded-2xl overflow-hidden border border-white/10 aspect-[16/10] bg-black">' +
+                '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-cover" />' +
+                '<div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>' +
+                '<div class="absolute inset-x-0 bottom-0 p-5">' +
+                  '<p class="text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
+                  '<p class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
+                  '<p class="text-xs text-zinc-300 mt-1">' + esc(activeDisc.subtitle) + '</p>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-3 gap-2.5">' + statsHtml + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderSoftware(sw) {
+    var s = sw || {};
+    var itemsHtml = (s.items || []).map(function (t) {
+      return '<div class="flex items-center gap-2 grayscale hover:grayscale-0 transition">' +
+        (t.logo ? '<img src="' + esc(safeUrl(t.logo)) + '" alt="' + esc(t.name) + '" class="w-6 h-6 rounded object-contain" />' : '') +
+        '<span class="text-xs font-bold text-zinc-400">' + esc(t.name) + '</span>' +
+      '</div>';
+    }).join("");
+    return (
+      '<section data-hp-section="software" data-hp-label="Edit Software Strip" class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7">' +
+        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">' +
+          '<p class="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-500 shrink-0">' + esc(s.heading || "Built For Industry Workflows") + '</p>' +
+          '<div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9 opacity-80">' + itemsHtml + '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderFeatures(f) {
+    var ft = f || {};
+    var cardsHtml = (ft.items || []).map(function (item) {
+      var cc = colorClasses(item.color);
+      return (
+        '<div class="home-card rounded-3xl p-6 sm:p-7 space-y-4">' +
+          '<div class="flex items-start justify-between gap-3">' +
+            '<div class="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ' + cc.ic + '">' +
+              '<span class="material-symbols-outlined text-2xl">' + esc(item.icon || "star") + '</span>' +
+            '</div>' +
+            (item.badge ? '<span class="px-2.5 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-widest ' + cc.b + '">' + esc(item.badge) + '</span>' : '') +
+          '</div>' +
+          '<h3 class="font-headline text-lg font-black text-white tracking-tight">' + esc(item.title) + '</h3>' +
+          '<p class="text-sm text-zinc-400 leading-relaxed">' + esc(item.description) + '</p>' +
+        '</div>'
+      );
+    }).join("");
+    return (
+      '<section id="features" data-hp-section="features" data-hp-label="Edit Features Grid" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad space-y-12">' +
+        '<div class="text-center max-w-2xl mx-auto space-y-3">' +
+          '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(ft.eyebrow) + '</p>' +
+          '<h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">' + esc(ft.titleStart) + ' <span class="home-accent-text">' + esc(ft.titleHighlight) + '</span></h2>' +
+          '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(ft.subtitle) + '</p>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">' + cardsHtml + '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderIndustries(ind) {
+    var d = ind || {};
+    var cardsHtml = (d.items || []).map(function (item) {
+      var cc = colorClasses(item.color);
+      return (
+        '<div class="home-card rounded-3xl overflow-hidden">' +
+          '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full h-44 object-cover bg-black" />' +
+          '<div class="p-5">' +
+            '<p class="text-xs font-black uppercase tracking-wider ' + cc.txt + '">' + esc(item.label) + '</p>' +
+            '<p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">' + esc(item.description) + '</p>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+    return (
+      '<section id="industries" data-hp-section="industries" data-hp-label="Edit Industries" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad space-y-10">' +
+        '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">' +
+          '<div>' +
+            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(d.eyebrow) + '</p>' +
+            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">' + esc(d.title) + '</h2>' +
+          '</div>' +
+          (d.ctaLabel ? '<a href="' + esc(safeUrl(d.ctaUrl || "/explore")) + '" class="text-xs font-black uppercase tracking-widest home-accent-text hover:underline inline-flex items-center gap-1">' + esc(d.ctaLabel) + ' <span class="material-symbols-outlined text-sm">arrow_forward</span></a>' : '') +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">' + cardsHtml + '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderWorkflow(wf) {
+    var w = wf || {};
+    var cardsHtml = (w.items || []).map(function (st) {
+      return (
+        '<div class="home-card rounded-3xl p-6 space-y-3">' +
+          '<span class="font-mono text-2xl font-black home-accent-text">' + esc(st.step) + '</span>' +
+          '<h3 class="font-headline text-base font-black uppercase tracking-tight text-white">' + esc(st.title) + '</h3>' +
+          '<p class="text-xs text-zinc-400 leading-relaxed">' + esc(st.description) + '</p>' +
+        '</div>'
+      );
+    }).join("");
+    return (
+      '<section id="workflow" data-hp-section="workflow" data-hp-label="Edit Workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 home-section-pad">' +
+        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">' +
+          '<div class="text-center max-w-2xl mx-auto space-y-3">' +
+            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-secondary-text">' + esc(w.eyebrow) + '</p>' +
+            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight">' + esc(w.title) + '</h2>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">' + cardsHtml + '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderSpotlight(sp) {
+    var s = sp || {};
+    return (
+      '<section data-hp-section="spotlight" data-hp-label="Edit Spotlight CTA" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 home-section-pad">' +
+        '<div class="home-card rounded-[2rem] overflow-hidden grid lg:grid-cols-12" style="border-color:color-mix(in srgb,var(--hp-primary) 25%,transparent)">' +
+          '<div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">' +
+            (s.badge ? '<div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em]" style="background:color-mix(in srgb,var(--hp-secondary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-secondary) 30%,transparent);color:var(--hp-secondary)"><span class="material-symbols-outlined text-sm">auto_awesome</span>' + esc(s.badge) + '</div>' : '') +
+            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">' + esc(s.title) + '</h2>' +
+            '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(s.description) + '</p>' +
+            '<div class="flex flex-wrap gap-3 pt-1">' +
+              (s.primaryLabel ? '<a href="' + esc(safeUrl(s.primaryUrl || "/auth/signup")) + '" class="home-cta-primary px-7 py-3.5 font-black text-xs uppercase tracking-widest">' + esc(s.primaryLabel) + '</a>' : '') +
+              (s.secondaryLabel ? '<a href="' + esc(safeUrl(s.secondaryUrl || "/pricing")) + '" class="home-btn-secondary px-7 py-3.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">' + esc(s.secondaryLabel) + '</a>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="lg:col-span-6 relative min-h-[280px] bg-black">' +
+            '<img src="' + esc(safeUrl(s.image)) + '" alt="Showcase" class="w-full h-full object-cover" />' +
+            '<div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>' +
+          '</div>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderFooter(ft, brand) {
+    var f = ft || {};
+    var b = brand || {};
+    var linksHtml = (f.links || []).map(function (l, i, arr) {
+      var cls = i === arr.length - 1 ? "home-accent-text hover:opacity-80 transition" : "hover:text-white transition";
+      return '<a href="' + esc(safeUrl(l.url)) + '" class="' + cls + '">' + esc(l.label) + '</a>';
+    }).join("");
+    return (
+      '<footer data-hp-section="footer" data-hp-label="Edit Footer" class="relative z-10 border-t border-white/[0.06] bg-black/50">' +
+        '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">' +
+          '<div class="flex items-center gap-3">' +
+            '<div class="size-9 rounded-xl flex items-center justify-center text-black" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span></div>' +
+            '<div>' +
+              '<span class="font-headline font-black text-base text-white tracking-tighter uppercase italic">' + esc(b.prefix || "CAD") + '<span class="home-accent-text">' + esc(b.accent || "ONCE") + '</span></span>' +
+              '<p class="text-[10px] text-zinc-500">' + esc(b.tagline || "Precision CAD Management Platform") + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-center gap-6 text-xs font-bold uppercase tracking-wider text-zinc-400">' + linksHtml + '</div>' +
+          '<p class="text-[11px] text-zinc-500">' + esc(f.copyright || "© 2026 CADONCE. All rights reserved.") + '</p>' +
+        '</div>' +
+      '</footer>'
+    );
+  }
+
+  function renderAll(cfg) {
+    currentConfig = cfg || currentConfig;
+    applyTheme(currentConfig.theme);
+    renderHeader(currentConfig.brand);
+
+    var order = Array.isArray(currentConfig.sectionOrder) ? currentConfig.sectionOrder : ["hero", "software", "features", "industries", "workflow", "spotlight", "footer"];
+    var vis = currentConfig.visibility || {};
+    var root = document.getElementById("hp-sections-root");
+    if (!root) return;
+
+    var renderers = {
+      hero: function () { return renderHero(currentConfig.hero); },
+      software: function () { return renderSoftware(currentConfig.software); },
+      features: function () { return renderFeatures(currentConfig.features); },
+      industries: function () { return renderIndustries(currentConfig.industries); },
+      workflow: function () { return renderWorkflow(currentConfig.workflow); },
+      spotlight: function () { return renderSpotlight(currentConfig.spotlight); },
+      footer: function () { return renderFooter(currentConfig.footer, currentConfig.brand); }
+    };
+
+    var html = "";
+    order.forEach(function (key) {
+      if (vis[key] === false) return;
+      if (renderers[key]) html += renderers[key]();
+    });
+    root.innerHTML = html;
+
+    // Bind discipline tab clicks
+    root.querySelectorAll(".disc-tab").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        if (IS_PREVIEW) ev.stopPropagation();
+        currentDiscKey = btn.getAttribute("data-disc") || "";
+        renderAll(currentConfig);
+      });
+    });
+
+    // Live Elementor preview click-to-edit bindings
+    if (IS_PREVIEW) {
+      document.querySelectorAll("[data-hp-section]").forEach(function (sec) {
+        var sKey = sec.getAttribute("data-hp-section");
+        sec.classList.toggle("hp-is-selected", sKey === selectedSection);
+        sec.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          selectedSection = sKey;
+          document.querySelectorAll("[data-hp-section]").forEach(function (s) {
+            s.classList.toggle("hp-is-selected", s.getAttribute("data-hp-section") === selectedSection);
+          });
+          window.parent.postMessage({ type: "cadonce:select-section", section: sKey }, "*");
+        });
+      });
+      // Prevent accidental navigation inside preview iframe
+      document.querySelectorAll("a").forEach(function (a) {
+        a.addEventListener("click", function (ev) { ev.preventDefault(); });
+      });
+    }
+  }
+
+  renderAll(HP_INITIAL);
+
+  if (IS_PREVIEW) {
+    window.addEventListener("message", function (ev) {
+      var msg = ev.data || {};
+      if (msg.type === "cadonce:hp-update" && msg.config) {
+        if (msg.selectedSection !== undefined) selectedSection = msg.selectedSection;
+        renderAll(msg.config);
+      } else if (msg.type === "cadonce:focus-section" && msg.section) {
+        selectedSection = msg.section;
+        document.querySelectorAll("[data-hp-section]").forEach(function (s) {
+          var match = s.getAttribute("data-hp-section") === selectedSection;
+          s.classList.toggle("hp-is-selected", match);
+          if (match) s.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+    });
+    window.parent.postMessage({ type: "cadonce:preview-ready" }, "*");
+  }
 })();
 </script>
 {% endblock %}

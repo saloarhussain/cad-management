@@ -20,6 +20,7 @@ from app.services.dashboard import (
     get_invoice_number,
     is_project_paid_out,
 )
+from app.services.homepage import load_homepage_config
 from app.services.invoice import normalize_seller_org_settings
 from app.supabase_client import SupabaseError, sb
 
@@ -43,7 +44,7 @@ async def dashboard_page(
         return templates.TemplateResponse(
             request,
             "home.html",
-            {"user": None, "is_authenticated": False},
+            {"user": None, "is_authenticated": False, "hp": load_homepage_config()},
         )
     db = sb.read_db(user["id"])
     org = normalize_seller_org_settings(db.get("settings"))

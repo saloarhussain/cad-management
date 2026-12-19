@@ -5,6 +5,7 @@ from fastapi.templating import Jinja2Templates
 from app.auth import clear_session_cookie, get_current_user, set_session_cookie
 from app.config import BASE_DIR
 from app.services.context import get_app_origin
+from app.services.homepage import load_homepage_config
 from app.supabase_client import SupabaseError, sb
 
 router = APIRouter()
@@ -12,12 +13,13 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @router.get("/home")
-async def home_landing_page(request: Request):
+async def home_landing_page(request: Request, preview: str = ""):
     user = get_current_user(request)
+    hp = load_homepage_config(force_refresh=(preview == "1"))
     return templates.TemplateResponse(
         request,
         "home.html",
-        {"user": user, "is_authenticated": bool(user)},
+        {"user": user, "is_authenticated": bool(user), "hp": hp},
     )
 
 
