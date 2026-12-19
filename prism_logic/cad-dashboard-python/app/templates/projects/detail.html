@@ -1,128 +1,474 @@
 {% extends "base.html" %}
 {% block title %}{{ project.title if project else 'Project Not Found' }} | CADONCE{% endblock %}
 
+{% block head_extra %}
+<style>
+  .pd-card {
+    background: linear-gradient(155deg, rgba(26, 25, 24, 0.88) 0%, rgba(15, 15, 16, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 18px 46px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(18px);
+  }
+  .pd-kpi {
+    background: linear-gradient(145deg, rgba(24, 24, 26, 0.88) 0%, rgba(14, 14, 16, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    transition: border-color 0.2s ease;
+  }
+  .pd-kpi:hover {
+    border-color: rgba(245, 158, 11, 0.28);
+  }
+  .pd-spec-tile {
+    background: rgba(8, 8, 10, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .pd-spec-tile:hover {
+    border-color: rgba(245, 158, 11, 0.25);
+    background: rgba(16, 15, 13, 0.88);
+  }
+  .pd-cert-card {
+    background: linear-gradient(145deg, rgba(20, 184, 166, 0.1) 0%, rgba(10, 14, 16, 0.92) 55%, rgba(245, 158, 11, 0.06) 100%);
+    border: 1px solid rgba(45, 212, 191, 0.28);
+    box-shadow: 0 18px 40px -20px rgba(20, 184, 166, 0.25);
+  }
+  @keyframes pd-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  .pd-rush-dot {
+    animation: pd-pulse 1.5s ease-in-out infinite;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="min-h-screen bg-background text-on-surface pb-28 pt-20 px-4 sm:px-8 xl:px-12">
+<div class="min-h-screen bg-background text-on-surface pb-28 pt-20 px-4 sm:px-8 xl:px-12 relative overflow-x-clip">
+  <!-- Subtle ambient glows -->
+  <div class="fixed top-[8%] left-[14%] w-[40vw] h-[40vw] bg-amber-500/[0.035] blur-[140px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
+  <div class="fixed bottom-[8%] right-[8%] w-[34vw] h-[34vw] bg-teal-400/[0.035] blur-[140px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
+
   {% if not project %}
-  <div class="min-h-[60vh] flex flex-col items-center justify-center text-center">
-    <h2 class="text-2xl font-bold text-white mb-4">Project Not Found</h2>
-    <a href="/projects" class="text-[#F59E0B] hover:underline text-sm">Return to Project Studio</a>
+  <div class="min-h-[60vh] flex flex-col items-center justify-center text-center space-y-4">
+    <div class="w-16 h-16 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-zinc-500">
+      <span class="material-symbols-outlined text-3xl">search_off</span>
+    </div>
+    <h2 class="font-headline text-2xl font-black uppercase text-white">Project Not Found</h2>
+    <a href="/projects" class="px-5 py-2.5 rounded-xl bg-[#F59E0B] text-black font-black text-xs uppercase tracking-widest">Return to Project Studio</a>
   </div>
   {% else %}
-  <div class="max-w-7xl mx-auto space-y-6">
-    <!-- Header Actions Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4">
-      <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-xs font-black">{{ invoice_no }}</span>
-          <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold uppercase text-stone-300">{{ source_label }}</span>
-          {% if source_ref %}
-          <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-neutral-400">Ref: {{ source_ref }}</span>
+  {% set prio = (brief_data.priority if brief_data and brief_data.is_structured else '') %}
+  {% set is_rush = 'rush' in (prio|lower) or 'urgent' in (prio|lower) %}
+  {% set is_high = 'high' in (prio|lower) %}
+
+  <div class="max-w-[1520px] mx-auto space-y-6">
+
+    <!-- Back breadcrumb + Header Command Bar -->
+    <div class="pd-card rounded-3xl p-5 sm:p-7 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-2.5 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <a href="/projects" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-300 transition">
+              <span class="material-symbols-outlined text-sm">arrow_back</span>
+              Projects
+            </a>
+            <span class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[11px] font-black">{{ invoice_no }}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-stone-300">{{ source_label }}</span>
+            {% if source_ref %}
+            <span class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-400">Ref: {{ source_ref }}</span>
+            {% endif %}
+            {% if is_rush %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-[10px] font-black uppercase tracking-wider text-red-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-400 pd-rush-dot"></span>
+              {{ prio }}
+            </span>
+            {% elif is_high %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[10px] font-black uppercase tracking-wider text-[#F59E0B]">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+              {{ prio }}
+            </span>
+            {% endif %}
+            {% if is_cancelled %}
+            <span class="px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/35 text-[10px] font-black uppercase tracking-wider text-red-300">Cancelled</span>
+            {% elif is_completed %}
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-black uppercase tracking-wider text-emerald-300">Completed</span>
+            {% else %}
+            <span class="px-2.5 py-1 rounded-full bg-amber-400/12 border border-amber-400/30 text-[10px] font-black uppercase tracking-wider text-amber-300">{{ project.status or 'Pending Review' }}</span>
+            {% endif %}
+          </div>
+
+          <h1 class="font-headline text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">{{ project.title }}</h1>
+
+          {% if display_tags %}
+          <div class="flex flex-wrap gap-1.5">
+            {% for tag in display_tags %}
+            <span class="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[10px] font-bold uppercase tracking-wider text-zinc-300">{{ tag }}</span>
+            {% endfor %}
+          </div>
           {% endif %}
         </div>
-        <h1 class="font-headline text-2xl sm:text-3xl font-black text-white mt-2">{{ project.title }}</h1>
+
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <a href="/projects/{{ project.id }}/edit"
+            class="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-[#F59E0B]/40 text-xs font-bold text-white flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-base text-[#F59E0B]">edit</span>
+            <span>Modify</span>
+          </a>
+          <a href="/api/projects/{{ project.id }}/invoice" target="_blank"
+            class="px-4 py-2.5 rounded-xl bg-[#F59E0B]/12 hover:bg-[#F59E0B]/20 border border-[#F59E0B]/30 text-xs font-bold text-[#F59E0B] flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-base">receipt_long</span>
+            <span>View Invoice</span>
+          </a>
+          <a href="/api/projects/{{ project.id }}/invoice?print=true" target="_blank"
+            class="px-4 py-2.5 rounded-xl bg-[#facc15] hover:brightness-105 text-black text-xs font-black flex items-center gap-1.5 transition shadow-lg shadow-amber-500/15">
+            <span class="material-symbols-outlined text-base">print</span>
+            <span>Print PDF</span>
+          </a>
+          {% if not is_cancelled %}
+          <button type="button" onclick="cancelThisInvoice()"
+            class="px-4 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+            <span class="material-symbols-outlined text-base">block</span>
+            <span>Cancel</span>
+          </button>
+          {% endif %}
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <a href="/projects/{{ project.id }}/edit" class="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-[#F59E0B]/40 text-xs font-bold text-white flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm text-[#F59E0B]">edit</span>
-          <span>Modify</span>
-        </a>
-        <a href="/api/projects/{{ project.id }}/invoice" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm">receipt_long</span>
-          <span>View Invoice</span>
-        </a>
-        <a href="/api/projects/{{ project.id }}/invoice?print=true" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#facc15] text-black text-xs font-black flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm">print</span>
-          <span>Print PDF</span>
-        </a>
-        {% if not is_cancelled %}
-        <button type="button" onclick="cancelThisInvoice()" class="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm">block</span>
-          <span>Cancel Invoice</span>
-        </button>
-        {% endif %}
+      <!-- KPI Telemetry Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 pt-4 border-t border-white/[0.06]">
+        <div class="pd-kpi rounded-2xl p-4 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[10px] font-black text-zinc-500 uppercase tracking-[0.18em]">Status</p>
+            <p class="text-sm sm:text-base font-black uppercase mt-1.5 truncate {{ 'text-red-400' if is_cancelled else 'text-emerald-400' if is_completed else 'text-[#F59E0B]' }}">
+              {{ project.status or 'Pending' }}
+            </p>
+            <p class="text-[11px] font-mono text-zinc-500 mt-0.5 truncate">{{ invoice_no }}</p>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] shrink-0">
+            <span class="material-symbols-outlined text-lg">flag</span>
+          </div>
+        </div>
+
+        <div class="pd-kpi rounded-2xl p-4 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[10px] font-black text-zinc-500 uppercase tracking-[0.18em]">Target Deadline</p>
+            <p class="text-sm sm:text-base font-mono font-black text-white mt-1.5">{{ project.deadlineDate or 'Not set' }}</p>
+            <p class="text-[11px] font-mono text-zinc-500 mt-0.5">Ordered: {{ project.orderDate or '--' }}</p>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-zinc-300 shrink-0">
+            <span class="material-symbols-outlined text-lg">calendar_month</span>
+          </div>
+        </div>
+
+        <div class="pd-kpi rounded-2xl p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-black text-zinc-500 uppercase tracking-[0.18em]">Settlement</p>
+              <p class="text-sm sm:text-base font-mono font-black text-white mt-1.5">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase {{ 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' if (project.paymentStatus or '')|lower == 'paid' else 'bg-amber-500/15 text-amber-300 border border-amber-500/30' }}">
+              {{ project.paymentStatus or 'Unpaid' }}
+            </span>
+          </div>
+          <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-emerald-400" style="width: {{ pay_pct }}%;"></div>
+          </div>
+        </div>
+
+        <div class="pd-kpi rounded-2xl p-4 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[10px] font-black text-zinc-500 uppercase tracking-[0.18em]">Assigned Designer</p>
+            <p class="text-sm sm:text-base font-black mt-1.5 truncate {{ 'text-amber-300' if not project.designer else 'text-white' }}">
+              {{ project.designer or 'Unassigned' }}
+            </p>
+            {% if not project.designer %}
+            <a href="/projects/{{ project.id }}/edit" class="text-[11px] font-bold text-[#F59E0B] hover:underline mt-0.5 inline-block">Assign Designer &rarr;</a>
+            {% else %}
+            <p class="text-[11px] font-bold {{ 'text-emerald-400' if is_paid_out else 'text-zinc-500' }} mt-0.5">Payout: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</p>
+            {% endif %}
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-teal-400/10 border border-teal-400/20 flex items-center justify-center text-teal-400 shrink-0">
+            <span class="material-symbols-outlined text-lg">badge</span>
+          </div>
+        </div>
       </div>
     </div>
 
     {% if saved_banner %}
-    <div class="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+    <div class="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-2">
+      <span class="material-symbols-outlined text-base">check_circle</span>
       Project updated successfully.
     </div>
     {% endif %}
     {% if error_banner %}
-    <div class="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">
+    <div class="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold flex items-center gap-2">
+      <span class="material-symbols-outlined text-base">error</span>
       {{ error_banner }}
     </div>
     {% endif %}
 
-    <!-- Tabs -->
-    <div class="flex p-1 bg-[#0c0a04] rounded-xl border border-white/5 w-fit gap-1">
-      <button type="button" onclick="switchProjTab('overview')" id="ptab-btn-overview" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'overview' else 'text-neutral-400 hover:text-white' }}">Overview</button>
-      <button type="button" onclick="switchProjTab('financials')" id="ptab-btn-financials" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'financials' else 'text-neutral-400 hover:text-white' }}">Financials</button>
-      <button type="button" onclick="switchProjTab('gallery')" id="ptab-btn-gallery" class="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest {{ 'electric-gradient text-black' if active_tab == 'gallery' else 'text-neutral-400 hover:text-white' }}">Gallery ({{ assets|length }})</button>
+    <!-- Tabs + Quick Copy -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex p-1 bg-black/50 rounded-2xl border border-white/10 w-fit gap-1">
+        <button type="button" onclick="switchProjTab('overview')" id="ptab-btn-overview"
+          class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer transition {{ 'electric-gradient text-black' if active_tab == 'overview' else 'text-neutral-400 hover:text-white' }}">Overview</button>
+        <button type="button" onclick="switchProjTab('financials')" id="ptab-btn-financials"
+          class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer transition {{ 'electric-gradient text-black' if active_tab == 'financials' else 'text-neutral-400 hover:text-white' }}">Financials</button>
+        <button type="button" onclick="switchProjTab('gallery')" id="ptab-btn-gallery"
+          class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer transition {{ 'electric-gradient text-black' if active_tab == 'gallery' else 'text-neutral-400 hover:text-white' }}">Gallery ({{ assets|length }})</button>
+      </div>
+
+      {% if clean_desc %}
+      <button type="button" id="copy-brief-btn" onclick="copyFullBrief()"
+        class="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold text-zinc-200 flex items-center gap-1.5 transition cursor-pointer">
+        <span class="material-symbols-outlined text-sm text-[#F59E0B]">content_copy</span>
+        <span>Copy Full Brief</span>
+      </button>
+      {% endif %}
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
       <!-- Main 8 Cols -->
       <div class="lg:col-span-8 space-y-6">
+
         <!-- OVERVIEW TAB -->
         <div id="ptab-panel-overview" class="space-y-6 {{ 'hidden' if active_tab != 'overview' else '' }}">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
-              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Invoice &amp; Status</span>
-              <p class="text-xs font-mono font-bold text-white mt-2 truncate">{{ invoice_no }}</p>
-              <span class="inline-block mt-1 text-[10px] font-black uppercase {{ 'text-red-400' if is_cancelled else 'text-emerald-400' if is_completed else 'text-[#fce003]' }}">{{ project.status or 'Active' }}</span>
-            </div>
-            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
-              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Deadline</span>
-              <p class="text-xs font-bold text-white mt-2">{{ project.deadlineDate or 'Not set' }}</p>
-              <span class="text-[10px] text-neutral-400">Ordered: {{ project.orderDate or '--' }}</span>
-            </div>
-            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
-              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Settlement</span>
-              <p class="text-sm font-black text-white mt-2">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
-              <span class="text-[10px] font-bold {{ 'text-emerald-400' if (project.paymentStatus or '')|lower == 'paid' else 'text-amber-400' }}">{{ project.paymentStatus or 'Unpaid' }} ({{ pay_pct }}%)</span>
-            </div>
-            <div class="bg-surface-container rounded-2xl p-4 border border-white/5">
-              <span class="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">Designer</span>
-              <p class="text-xs font-bold text-white mt-2 truncate">{{ project.designer or 'Unassigned' }}</p>
-              <span class="text-[10px] font-bold {{ 'text-emerald-400' if is_paid_out else 'text-neutral-400' }}">Payout: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</span>
-            </div>
-          </div>
 
-          <!-- Technical Brief -->
-          <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black uppercase tracking-wider text-white">Design Brief &amp; Specifications</h3>
-              <div class="flex flex-wrap gap-1.5">
-                {% for tag in display_tags %}
-                <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-amber-400 uppercase">{{ tag }}</span>
+          {% if brief_data and brief_data.is_structured %}
+
+            <!-- AI Gemstone Certificate Card (HIGHLIGHTED!) -->
+            {% if brief_data.certificate %}
+            {% set cert = brief_data.certificate %}
+            <section class="pd-cert-card rounded-3xl p-6 sm:p-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-teal-400/20">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-11 h-11 rounded-2xl bg-teal-400/15 border border-teal-400/35 flex items-center justify-center text-teal-300 shrink-0">
+                    <span class="material-symbols-outlined text-2xl">verified</span>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-[10px] font-black uppercase tracking-[0.22em] text-teal-300">Gemstone Certificate</span>
+                      <span class="px-2 py-0.5 rounded-full bg-teal-400/15 border border-teal-400/30 text-[9px] font-black uppercase tracking-widest text-teal-200">AI Verified</span>
+                    </div>
+                    <h3 class="font-headline text-lg sm:text-xl font-black text-white mt-0.5 flex items-center gap-2 flex-wrap">
+                      {% if cert.lab %}<span class="text-[#F59E0B]">{{ cert.lab }}</span>{% endif %}
+                      {% if cert.report_no %}<span id="cert-report-num" class="font-mono text-white tracking-wide">{{ cert.report_no }}</span>{% endif %}
+                    </h3>
+                  </div>
+                </div>
+                {% if cert.report_no %}
+                <button type="button" onclick="copyReportNum(this)"
+                  class="px-3.5 py-2 rounded-xl bg-black/40 hover:bg-black/60 border border-teal-400/30 text-[11px] font-bold text-teal-200 inline-flex items-center gap-1.5 cursor-pointer transition">
+                  <span class="material-symbols-outlined text-sm">content_copy</span>
+                  <span>Copy Report #</span>
+                </button>
+                {% endif %}
+              </div>
+
+              <!-- Key Grade Tiles -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {% if cert.color %}
+                <div class="rounded-2xl bg-black/45 border border-white/10 p-4">
+                  <p class="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Color Grade</p>
+                  <p class="text-xl sm:text-2xl font-mono font-black text-white mt-1">{{ cert.color }}</p>
+                </div>
+                {% endif %}
+                {% if cert.clarity %}
+                <div class="rounded-2xl bg-black/45 border border-white/10 p-4">
+                  <p class="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Clarity Grade</p>
+                  <p class="text-xl sm:text-2xl font-mono font-black text-teal-300 mt-1">{{ cert.clarity }}</p>
+                </div>
+                {% endif %}
+                {% if cert.cut %}
+                <div class="rounded-2xl bg-black/45 border border-white/10 p-4">
+                  <p class="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Cut / Polish / Sym</p>
+                  <p class="text-sm sm:text-base font-mono font-black text-[#F59E0B] mt-2 leading-snug">{{ cert.cut }}</p>
+                </div>
+                {% endif %}
+              </div>
+
+              {% if cert.pills %}
+              <div class="flex flex-wrap gap-2">
+                {% for pill in cert.pills %}
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/45 border border-white/10 text-xs">
+                  <span class="text-[9px] font-black uppercase tracking-widest text-zinc-500">{{ pill.label }}</span>
+                  <span class="font-mono font-bold text-white">{{ pill.value }}</span>
+                </div>
                 {% endfor %}
               </div>
+              {% endif %}
+            </section>
+            {% endif %}
+
+            <!-- Technical Specifications Grid -->
+            {% if brief_data.tech_cards %}
+            <section class="pd-card rounded-3xl p-6 sm:p-7 space-y-5">
+              <div class="flex items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                    <span class="material-symbols-outlined text-xl">precision_manufacturing</span>
+                  </div>
+                  <div>
+                    <h3 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Technical Specifications</h3>
+                    <p class="text-xs text-zinc-500">Production-ready dimensions, metals, stone settings &amp; tolerances</p>
+                  </div>
+                </div>
+                <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-zinc-400">{{ brief_data.tech_cards|length }} SPECS</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {% for spec in brief_data.tech_cards %}
+                <div class="pd-spec-tile rounded-2xl p-4 flex items-start gap-3.5 {{ 'sm:col-span-2' if spec.wide else '' }}">
+                  <div class="w-9 h-9 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] shrink-0 mt-0.5">
+                    <span class="material-symbols-outlined text-lg">{{ spec.icon }}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">{{ spec.label }}</p>
+                    <p class="text-sm sm:text-[15px] font-bold text-white mt-1 leading-snug break-words">{{ spec.value }}</p>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </section>
+            {% endif %}
+
+            <!-- Project Summary & Deliverables Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {% if brief_data.summary %}
+              <section class="pd-card rounded-3xl p-6 space-y-4">
+                <div class="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+                  <span class="material-symbols-outlined text-lg text-[#F59E0B]">summarize</span>
+                  <h3 class="text-xs font-black uppercase tracking-[0.2em] text-white">Order Summary</h3>
+                </div>
+                <div class="space-y-3">
+                  {% for item in brief_data.summary %}
+                  <div class="flex items-center justify-between gap-3 text-sm">
+                    <span class="text-zinc-500 text-xs font-semibold">{{ item.label }}</span>
+                    <span class="font-bold text-right {{ 'text-red-300' if ('rush' in item.value|lower or 'urgent' in item.value|lower) else 'text-white' }}">{{ item.value }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </section>
+              {% endif %}
+
+              {% if brief_data.deliverables %}
+              <section class="pd-card rounded-3xl p-6 space-y-4">
+                <div class="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+                  <span class="material-symbols-outlined text-lg text-teal-400">inventory_2</span>
+                  <h3 class="text-xs font-black uppercase tracking-[0.2em] text-white">Required Deliverables</h3>
+                </div>
+                <div class="flex flex-col gap-2.5">
+                  {% for d in brief_data.deliverables %}
+                  <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-teal-400/[0.08] border border-teal-400/25">
+                    <span class="material-symbols-outlined text-base text-teal-300" style="font-variation-settings:'FILL' 1;">check_circle</span>
+                    <span class="text-xs sm:text-sm font-bold text-white">{{ d }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </section>
+              {% endif %}
             </div>
-            <div class="text-sm text-neutral-200 whitespace-pre-line leading-relaxed">{{ clean_desc or 'No description provided.' }}</div>
-          </div>
+
+            <!-- Creative Brief / Notes -->
+            {% if brief_data.brief_text %}
+            <section class="pd-card rounded-3xl p-6 sm:p-7 space-y-3">
+              <div class="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+                <span class="material-symbols-outlined text-lg text-[#F59E0B]">notes</span>
+                <h3 class="text-xs font-black uppercase tracking-[0.2em] text-white">Client Design Brief &amp; Instructions</h3>
+              </div>
+              <p class="text-sm sm:text-[15px] text-zinc-200 whitespace-pre-line leading-relaxed">{{ brief_data.brief_text }}</p>
+            </section>
+            {% endif %}
+
+            <!-- External Reference Links -->
+            {% if brief_data.external_links %}
+            <section class="pd-card rounded-3xl p-6 space-y-3">
+              <div class="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+                <span class="material-symbols-outlined text-lg text-teal-400">link</span>
+                <h3 class="text-xs font-black uppercase tracking-[0.2em] text-white">External Reference Links</h3>
+              </div>
+              <div class="flex flex-col gap-2">
+                {% for link in brief_data.external_links %}
+                <a href="{{ link }}" target="_blank" rel="noopener noreferrer"
+                  class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-black/45 border border-white/10 hover:border-teal-400/40 text-xs font-mono text-teal-300 transition">
+                  <span class="truncate">{{ link }}</span>
+                  <span class="material-symbols-outlined text-base shrink-0">open_in_new</span>
+                </a>
+                {% endfor %}
+              </div>
+            </section>
+            {% endif %}
+
+          {% else %}
+            <!-- Fallback for freeform / manually created projects -->
+            <section class="pd-card rounded-3xl p-6 sm:p-7 space-y-4">
+              <div class="flex items-center gap-3 pb-3 border-b border-white/[0.06]">
+                <div class="w-10 h-10 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B]">
+                  <span class="material-symbols-outlined text-xl">description</span>
+                </div>
+                <h3 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Design Brief &amp; Specifications</h3>
+              </div>
+              <div class="text-sm sm:text-[15px] text-zinc-200 whitespace-pre-line leading-relaxed">{{ clean_desc or 'No description provided.' }}</div>
+            </section>
+          {% endif %}
+
+          <!-- Inline Reference Media Preview Strip -->
+          {% if assets %}
+          <section class="pd-card rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-lg text-[#F59E0B]">collections</span>
+                <h3 class="text-xs font-black uppercase tracking-[0.2em] text-white">Attached References &amp; Certificates ({{ assets|length }})</h3>
+              </div>
+              <button type="button" onclick="switchProjTab('gallery')" class="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B] hover:underline cursor-pointer">
+                View Gallery &rarr;
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {% for item in assets[:4] %}
+              {% if item.type == 'video' %}
+              <div class="aspect-square rounded-2xl overflow-hidden border border-white/10 bg-black">
+                <video src="{{ item.url }}" controls class="w-full h-full object-cover"></video>
+              </div>
+              {% elif item.type in ('cad', 'document') %}
+              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
+                class="aspect-square rounded-2xl border border-white/10 bg-black/55 hover:border-[#F59E0B]/50 transition flex flex-col items-center justify-center p-3 text-center group">
+                <span class="material-symbols-outlined text-3xl text-[#F59E0B] group-hover:scale-110 transition-transform">{{ 'view_in_ar' if item.type == 'cad' else 'description' }}</span>
+                <span class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mt-1.5">{{ item.type }}</span>
+                <span class="text-[11px] font-semibold text-white mt-0.5 truncate max-w-full">{{ item.name or 'Download' }}</span>
+              </a>
+              {% else %}
+              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
+                class="aspect-square rounded-2xl overflow-hidden border border-white/10 bg-black hover:border-[#F59E0B]/50 transition group relative">
+                <img src="{{ item.url }}" alt="{{ item.name or 'Reference' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                {% if item.name and 'certificate' in (item.name|lower) %}
+                <span class="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md bg-teal-500/90 text-black text-[9px] font-black uppercase">Cert</span>
+                {% endif %}
+              </a>
+              {% endif %}
+              {% endfor %}
+            </div>
+          </section>
+          {% endif %}
         </div>
 
         <!-- FINANCIALS TAB -->
         <div id="ptab-panel-financials" class="space-y-6 {{ 'hidden' if active_tab != 'financials' else '' }}">
-          <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-5">
-            <h3 class="text-sm font-black uppercase tracking-wider text-white">Client Billing &amp; Designer Payout</h3>
+          <div class="pd-card rounded-3xl p-6 sm:p-7 space-y-5">
+            <h3 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Client Billing &amp; Designer Payout</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
-                <p class="text-[10px] text-neutral-400 uppercase font-bold">Total Revenue</p>
-                <p class="text-xl font-black text-white font-mono mt-1">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
+              <div class="pd-spec-tile rounded-2xl p-5">
+                <p class="text-[10px] text-zinc-500 uppercase font-black tracking-widest">Total Revenue</p>
+                <p class="text-2xl font-black text-white font-mono mt-1.5">{{ rev_sym }}{{ "{:,.2f}".format(rev_num) }}</p>
               </div>
-              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
-                <p class="text-[10px] text-neutral-400 uppercase font-bold">Paid / Balance</p>
-                <p class="text-xl font-black text-emerald-400 font-mono mt-1">{{ rev_sym }}{{ "{:,.2f}".format(paid_num) }}</p>
-                <p class="text-[10px] text-neutral-400 mt-0.5">Balance: {{ rev_sym }}{{ "{:,.2f}".format(balance_due) }}</p>
+              <div class="pd-spec-tile rounded-2xl p-5">
+                <p class="text-[10px] text-zinc-500 uppercase font-black tracking-widest">Paid / Balance</p>
+                <p class="text-2xl font-black text-emerald-400 font-mono mt-1.5">{{ rev_sym }}{{ "{:,.2f}".format(paid_num) }}</p>
+                <p class="text-xs text-zinc-400 font-mono mt-1">Balance: {{ rev_sym }}{{ "{:,.2f}".format(balance_due) }}</p>
               </div>
-              <div class="p-4 rounded-xl bg-black/30 border border-white/5">
-                <p class="text-[10px] text-neutral-400 uppercase font-bold">Designer Expense</p>
-                <p class="text-xl font-black text-[#F59E0B] font-mono mt-1">{{ exp_sym }}{{ "{:,.2f}".format(exp_num) }}</p>
-                <p class="text-[10px] text-neutral-400 mt-0.5">Status: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</p>
+              <div class="pd-spec-tile rounded-2xl p-5">
+                <p class="text-[10px] text-zinc-500 uppercase font-black tracking-widest">Designer Expense</p>
+                <p class="text-2xl font-black text-[#F59E0B] font-mono mt-1.5">{{ exp_sym }}{{ "{:,.2f}".format(exp_num) }}</p>
+                <p class="text-xs text-zinc-400 mt-1">Status: {{ 'Paid' if is_paid_out else (project.payoutStatus or 'Pending') }}</p>
               </div>
             </div>
           </div>
@@ -130,26 +476,29 @@
 
         <!-- GALLERY TAB -->
         <div id="ptab-panel-gallery" class="space-y-6 {{ 'hidden' if active_tab != 'gallery' else '' }}">
-          <div class="bg-surface-container rounded-2xl p-6 border border-white/5">
+          <div class="pd-card rounded-3xl p-6 sm:p-7">
             {% if not assets %}
-            <p class="text-sm text-neutral-400 text-center py-10">No media assets attached to this project.</p>
+            <p class="text-sm text-neutral-400 text-center py-12">No media assets attached to this project.</p>
             {% else %}
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {% for item in assets %}
               {% if item.type == 'video' %}
-              <div class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black flex flex-col">
+              <div class="aspect-square rounded-2xl overflow-hidden border border-white/10 bg-black flex flex-col">
                 <video src="{{ item.url }}" controls class="w-full h-full object-cover"></video>
               </div>
               {% elif item.type in ('cad', 'document') %}
               <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
-                class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black/60 flex flex-col items-center justify-center p-4 text-center hover:border-[#F59E0B]/50 transition group">
+                class="aspect-square rounded-2xl overflow-hidden border border-white/10 bg-black/60 flex flex-col items-center justify-center p-4 text-center hover:border-[#F59E0B]/50 transition group">
                 <span class="material-symbols-outlined text-4xl text-[#F59E0B] group-hover:scale-110 transition-transform">{{ 'view_in_ar' if item.type == 'cad' else 'description' }}</span>
                 <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mt-2">{{ item.type }}</span>
                 <span class="text-xs font-semibold text-white mt-1 truncate max-w-full">{{ item.name or 'Download File' }}</span>
               </a>
               {% else %}
-              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black block hover:border-[#F59E0B]/50 transition">
-                <img src="{{ item.url }}" alt="{{ item.name or 'Project Asset' }}" class="w-full h-full object-cover" />
+              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="aspect-square rounded-2xl overflow-hidden border border-white/10 bg-black block hover:border-[#F59E0B]/50 transition group relative">
+                <img src="{{ item.url }}" alt="{{ item.name or 'Project Asset' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                {% if item.name %}
+                <span class="absolute inset-x-0 bottom-0 px-2.5 py-2 bg-gradient-to-t from-black/90 to-transparent text-[10px] font-semibold text-white truncate">{{ item.name }}</span>
+                {% endif %}
               </a>
               {% endif %}
               {% endfor %}
@@ -159,47 +508,62 @@
         </div>
       </div>
 
-      <!-- Right 4 Cols: Client & Quick Completion -->
-      <div class="lg:col-span-4 space-y-6">
-        <div class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
-          <h3 class="text-xs font-black uppercase tracking-widest text-neutral-400">Client Partner</h3>
+      <!-- Right 4 Cols: Sticky Client & Quick Completion -->
+      <div class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+        <div class="pd-card rounded-3xl p-6 space-y-4">
+          <h3 class="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500">Client Partner</h3>
+          {% set c_label = (client.companyName or client.name) if client else (project.client or 'Direct Client') %}
           {% if client %}
-          <a href="/clients/{{ client.id }}" class="block p-4 rounded-xl bg-black/30 border border-white/10 hover:border-[#F59E0B]/40 transition">
-            <p class="font-bold text-white text-sm">{{ client.companyName or client.name }}</p>
-            <p class="text-xs text-neutral-400 mt-0.5">{{ client.email or 'No email' }}</p>
-            <p class="text-[11px] text-[#F59E0B] mt-2 font-bold">Open Client Dossier &rarr;</p>
+          <a href="/clients/{{ client.id }}" class="flex items-center gap-3.5 p-4 rounded-2xl bg-black/45 border border-white/10 hover:border-[#F59E0B]/40 transition group">
+            <div class="w-11 h-11 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center font-black text-sm text-[#F59E0B] shrink-0">
+              {{ (c_label)[:2]|upper }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-white text-sm truncate">{{ c_label }}</p>
+              <p class="text-xs text-zinc-400 truncate mt-0.5">{{ client.email or 'No email on file' }}</p>
+              <p class="text-[11px] text-[#F59E0B] mt-1.5 font-bold group-hover:translate-x-0.5 transition-transform inline-block">Open Client Dossier &rarr;</p>
+            </div>
           </a>
           {% else %}
-          <p class="text-sm font-bold text-white">{{ project.client or 'Direct Client' }}</p>
+          <div class="flex items-center gap-3.5 p-4 rounded-2xl bg-black/45 border border-white/10">
+            <div class="w-11 h-11 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center font-black text-sm text-zinc-300 shrink-0">
+              {{ (c_label)[:2]|upper }}
+            </div>
+            <p class="text-sm font-bold text-white truncate">{{ c_label }}</p>
+          </div>
           {% endif %}
         </div>
 
         {% if not is_completed and not is_cancelled %}
-        <form action="/projects/{{ project.id }}/complete" method="post" class="bg-surface-container rounded-2xl p-6 border border-white/5 space-y-4">
-          <h3 class="text-xs font-black uppercase tracking-widest text-neutral-400">Complete Project</h3>
+        <form action="/projects/{{ project.id }}/complete" method="post" class="pd-card rounded-3xl p-6 space-y-4">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-base text-emerald-400">task_alt</span>
+            <h3 class="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-400">Complete Project</h3>
+          </div>
           <div>
-            <label class="text-[10px] font-bold text-neutral-400 uppercase block mb-1">Client Payment Status</label>
-            <select name="paymentStatus" class="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white">
+            <label class="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block mb-1.5">Client Payment Status</label>
+            <select name="paymentStatus" class="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-xs font-semibold text-white outline-none focus:border-[#F59E0B]">
               <option value="Paid">Paid</option>
               <option value="Unpaid">Unpaid</option>
               <option value="Partial Payment">Partial Payment</option>
             </select>
           </div>
           <div>
-            <label class="text-[10px] font-bold text-neutral-400 uppercase block mb-1">Designer Payout Status</label>
-            <select name="payoutStatus" class="w-full bg-black/40 border border-white/10 rounded-xl p-2.5 text-xs text-white">
+            <label class="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block mb-1.5">Designer Payout Status</label>
+            <select name="payoutStatus" class="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-xs font-semibold text-white outline-none focus:border-[#F59E0B]">
               <option value="PAID">PAID</option>
               <option value="PENDING">PENDING</option>
             </select>
           </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest transition cursor-pointer">
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest transition cursor-pointer shadow-lg shadow-emerald-500/15">
             Mark Completed
           </button>
         </form>
         {% endif %}
 
         <form action="/projects/{{ project.id }}/delete" method="post" onsubmit="return confirm('Delete this project permanently?')">
-          <button type="submit" class="w-full py-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-bold text-xs uppercase tracking-widest transition cursor-pointer">
+          <button type="submit" class="w-full py-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-bold text-xs uppercase tracking-widest transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-base">delete</span>
             Delete Project
           </button>
         </form>
@@ -213,21 +577,47 @@
 {% block scripts %}
 {% if project %}
 <script>
+var __RAW_BRIEF_TEXT = {{ (clean_desc or '') | tojson }};
+
 function switchProjTab(tab) {
   ["overview", "financials", "gallery"].forEach((t) => {
-    document.getElementById(`ptab-panel-${t}`).classList.toggle("hidden", t !== tab);
-    const btn = document.getElementById(`ptab-btn-${t}`);
-    btn.className = `px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest ${t === tab ? "electric-gradient text-black" : "text-neutral-400 hover:text-white"}`;
+    document.getElementById("ptab-panel-" + t).classList.toggle("hidden", t !== tab);
+    var btn = document.getElementById("ptab-btn-" + t);
+    btn.className = "px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer transition " + (t === tab ? "electric-gradient text-black" : "text-neutral-400 hover:text-white");
+  });
+}
+
+function copyFullBrief() {
+  var btn = document.getElementById("copy-brief-btn");
+  if (!__RAW_BRIEF_TEXT || !navigator.clipboard) return;
+  navigator.clipboard.writeText(__RAW_BRIEF_TEXT).then(function () {
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-sm text-emerald-400">check</span><span class="text-emerald-400">Copied!</span>';
+      setTimeout(function () { btn.innerHTML = orig; }, 1600);
+    }
+  });
+}
+
+function copyReportNum(btn) {
+  var el = document.getElementById("cert-report-num");
+  if (!el || !navigator.clipboard) return;
+  navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-sm text-emerald-400">check</span><span>Copied</span>';
+      setTimeout(function () { btn.innerHTML = orig; }, 1600);
+    }
   });
 }
 
 async function cancelThisInvoice() {
-  const reason = prompt("Enter cancellation reason for Invoice {{ invoice_no }}:", "Cancelled by client request");
+  var reason = prompt("Enter cancellation reason for Invoice {{ invoice_no }}:", "Cancelled by client request");
   if (!reason || !reason.trim()) return;
-  const body = new FormData();
+  var body = new FormData();
   body.append("reason", reason.trim());
-  const resp = await fetch("/api/projects/{{ project.id }}/cancel-invoice", { method: "POST", body });
-  const data = await resp.json();
+  var resp = await fetch("/api/projects/{{ project.id }}/cancel-invoice", { method: "POST", body });
+  var data = await resp.json();
   if (data.success) window.location.reload();
   else alert(data.error || "Failed to cancel invoice.");
 }

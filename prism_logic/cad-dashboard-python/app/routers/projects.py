@@ -79,6 +79,131 @@ def _extract_feedback_rating(desc: Optional[str]) -> Optional[float]:
     return None
 
 
+def _parse_structured_brief(raw_desc: str) -> Dict[str, Any]:
+    """Parse bracketed intake sections into structured UI cards, with plain-text fallback."""
+    text = (raw_desc or "").strip()
+    if not text:
+        return {"is_structured": False, "plain": ""}
+
+    pattern = re.compile(r"^\[([A-Z0-9 &()/.,_-]+)\]\s*$", re.M)
+    matches = list(pattern.finditer(text))
+    if not matches:
+        return {"is_structured": False, "plain": text}
+
+    sections: Dict[str, str] = {}
+    for idx, m in enumerate(matches):
+        heading = m.group(1).strip().upper()
+        start = m.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        body = text[start:end].strip()
+        if body:
+            sections[heading] = body
+
+    def _kv_list(heading: str) -> List[Dict[str, str]]:
+        body = sections.get(heading, "")
+        items: List[Dict[str, str]] = []
+        for line in body.splitlines():
+            clean = line.strip()
+            if clean.startswith("- ") and ":" in clean:
+                k, v = clean[2:].split(":", 1)
+                val = v.strip()
+                if val:
+                    items.append({"label": k.strip(), "value": val})
+        return items
+
+    summary_items = _kv_list("PROJECT SUMMARY")
+    tech_items = _kv_list("TECHNICAL SPECIFICATIONS")
+    deliverables_items = _kv_list("DELIVERABLES & STYLE")
+    cert_items = _kv_list("GEMSTONE CERTIFICATE (AI EXTRACTED)")
+    contact_items = _kv_list("CLIENT CONTACT")
+
+    # Map icons to spec labels for fast scanning by CAD designers
+    icon_map = {
+        "metal alloy": "toll",
+        "surface finish": "auto_fix_high",
+        "ring size": "straighten",
+        "overall dimensions": "aspect_ratio",
+        "target metal weight": "scale",
+        "band / shank": "line_weight",
+        "center stone": "diamond",
+        "setting style": "grain",
+        "accent / melee": "flare",
+        "engraving": "draw",
+        "casting & tolerance": "precision_manufacturing",
+    }
+    tech_cards: List[Dict[str, Any]] = []
+    for item in tech_items:
+        lbl_lower = item["label"].lower()
+        icon = next((ic for kw, ic in icon_map.items() if kw in lbl_lower), "tune")
+        is_wide = any(kw in lbl_lower for kw in ("center stone", "casting", "band / shank", "accent", "engraving"))
+        tech_cards.append({**item, "icon": icon, "wide": is_wide})
+
+    # Pull out priority for hero badge
+    priority = next((i["value"] for i in summary_items if "priority" in i["label"].lower()), "")
+
+    # Deliverables chips
+    deliverables: List[str] = []
+    style_tags: List[str] = []
+    for item in deliverables_items:
+        parts = [p.strip() for p in item["value"].split(",") if p.strip()]
+        if "deliverable" in item["label"].lower():
+            deliverables.extend(parts)
+        elif "style" in item["label"].lower():
+            style_tags.extend(parts)
+
+    # Structured gemstone certificate block
+    cert_map: Dict[str, str] = {i["label"]: i["value"] for i in cert_items}
+    cert_extra_pills: List[Dict[str, str]] = []
+    raw_extra = cert_map.get("Additional Lab Details", "")
+    if raw_extra:
+        for part in raw_extra.split("|"):
+            p = part.strip()
+            if ":" in p:
+                k, v = p.split(":", 1)
+                if v.strip():
+                    cert_extra_pills.append({"label": k.strip(), "value": v.strip()})
+            elif p:
+                cert_extra_pills.append({"label": "Note", "value": p})
+
+    certificate = None
+    if cert_map:
+        certificate = {
+            "lab": cert_map.get("Lab / Institute", ""),
+            "report_no": cert_map.get("Report / Certificate #", ""),
+            "color": cert_map.get("Color Grade", ""),
+            "clarity": cert_map.get("Clarity Grade", ""),
+            "cut": cert_map.get("Cut / Polish / Symmetry", ""),
+            "pills": cert_extra_pills,
+        }
+
+    # Clickable safe external reference links
+    ext_links: List[str] = []
+    for line in sections.get("EXTERNAL REFERENCE LINKS", "").splitlines():
+        u = line.strip()
+        if u and u.lower().startswith(("http://", "https://")):
+            ext_links.append(u)
+
+    # Any preamble before first [SECTION]
+    preamble = text[: matches[0].start()].strip()
+    brief_text = sections.get("DESIGN BRIEF", "").strip()
+    if preamble:
+        brief_text = f"{preamble}\n\n{brief_text}".strip()
+
+    return {
+        "is_structured": True,
+        "summary": summary_items,
+        "priority": priority,
+        "tech_cards": tech_cards,
+        "deliverables": deliverables,
+        "style_tags": style_tags,
+        "certificate": certificate,
+        "brief_text": brief_text,
+        "external_links": ext_links,
+        "contact": contact_items,
+        "plain": text,
+    }
+
+
 def _normalize_currency_code(curr: Optional[str], fallback: str = "USD") -> str:
     if not curr:
         return fallback
@@ -477,6 +602,7 @@ async def project_detail_page(
             "exp_sym": exp_sym,
             "exp_num": exp_num,
             "clean_desc": clean_desc,
+            "brief_data": _parse_structured_brief(clean_desc),
             "display_tags": display_tags,
             "invoice_no": get_invoice_number(project),
             "source_label": get_project_source(project),
