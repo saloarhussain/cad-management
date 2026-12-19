@@ -116,7 +116,9 @@ export default function DashboardPage() {
           }
         }
 
-        const projects = db.projects || [];
+        const projects = (db.projects || []).filter(
+          (p: any) => (p.status || '').trim().toLowerCase() !== 'direct message'
+        );
         const clients = db.clients || [];
         const designers = db.designers || [];
 

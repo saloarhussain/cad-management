@@ -5617,6 +5617,7 @@ export async function sendDirectMessageAction(data: {
     // 1. Create Thread in projects table
     const threadRecord = {
       id: threadId,
+      orderId: `DM-${threadId}`,
       title: subject,
       client: data.senderName,
       designer: designer.fullName,

@@ -162,6 +162,9 @@ export default function ProjectsPage() {
 
   const filteredProjects = useMemo(() => {
     return realProjects.filter((p: any) => {
+      const statusLower = (p.status || '').trim().toLowerCase();
+      if (statusLower === 'direct message') return false;
+
       const matchesTab = activeTab === 'completed' ? p.status === 'Completed' : p.status !== 'Completed';
       if (!matchesTab) return false;
 

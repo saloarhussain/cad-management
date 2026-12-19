@@ -94,9 +94,10 @@ export async function readDb(userId: string, customClient?: SupabaseClient): Pro
       }
       const fyString = `${fyStart.toString().slice(-2)}-${fyEnd.toString().slice(-2)}`;
 
+      const isDirectMessage = (p.status || '').trim().toLowerCase() === 'direct message';
       const isRandomOrEmpty = !p.orderId || p.orderId.startsWith('ORD-') || p.orderId.startsWith('CAD/') || p.orderId === 'Pending';
       
-      if (isRandomOrEmpty) {
+      if (!isDirectMessage && isRandomOrEmpty) {
         fyCounters[fyString] = (fyCounters[fyString] || 0) + 1;
         const serialNo = fyCounters[fyString].toString().padStart(4, '0');
         const correctOrderId = `MC/${fyString}/${serialNo}`;

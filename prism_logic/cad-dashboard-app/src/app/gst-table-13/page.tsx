@@ -109,9 +109,12 @@ function GstTable13Content() {
     return '';
   };
 
-  // Filter projects in the date range
+  // Filter projects in the date range (exclude non-GST Direct Message threads, keep MC/ series entries like cancelled numbers)
   const filteredProjects = useMemo(() => {
     return projects.filter((p: any) => {
+      if ((p.status || '').trim().toLowerCase() === 'direct message' && !parseGstInvoiceNumber(String(p.orderId || '').trim())) {
+        return false;
+      }
       const dateStr = p.orderDate || p.createdAt;
       if (!dateStr) return false;
       const d = new Date(dateStr);
