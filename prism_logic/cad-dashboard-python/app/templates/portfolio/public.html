@@ -4,7 +4,9 @@
 {% set first_name = ((designer.fullName if designer and designer.fullName else display_name).split(',')[0].strip().split(' ')[0]) %}
 {% set studio_label = (designer.organizationName if designer and designer.organizationName else 'Independent Studio') %}
 {% set avatar_src = (designer.avatarUrl if designer and designer.avatarUrl else '') %}
-{% set bio_text = (designer.bio if designer and designer.bio else (designer.specialty if designer and designer.specialty else 'Professional 3D CAD Designer crafting high-precision, production-ready models and photorealistic renders.')) %}
+{% set raw_bio = (designer.bio if designer and designer.bio else '')|trim %}
+{% set raw_spec = (designer.specialty if designer and designer.specialty else '')|trim %}
+{% set bio_text = raw_bio if raw_bio else (raw_spec if (raw_spec and not raw_spec.lower().endswith('portfolio') and raw_spec.lower() != display_name.lower()) else '') %}
 {% set skills_list = (designer.skills if designer and designer.skills else ['3D CAD Modeling', 'Jewelry Design', 'Rendering', 'Rhino 3D']) %}
 {% set loc_text = (designer.location if designer and designer.location else 'Global • Remote') %}
 {% set tz_text = (designer.timezone if designer and designer.timezone else 'UTC') %}
@@ -106,27 +108,19 @@
               <h2 class="text-base sm:text-xl text-white font-extrabold tracking-tight truncate">{{ display_name }}</h2>
               <span class="material-symbols-outlined text-[#ffb955] text-base shrink-0" style="font-variation-settings: 'FILL' 1">diamond</span>
             </div>
-            {% if designer and designer.organizationName and designer.fullName %}
-            <p class="text-[11px] text-white/50 truncate -mt-0.5">{{ designer.fullName }}</p>
+            {% if designer and designer.organizationName and designer.fullName and designer.fullName.strip().lower() != designer.organizationName.strip().lower() %}
+            <p class="text-[11px] text-white/60 truncate -mt-0.5">{{ designer.fullName }}</p>
             {% endif %}
-            <p class="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1 truncate">
-              <span class="truncate">Studio: {{ studio_label }}</span>
-            </p>
-            <div class="mt-1 flex items-center gap-1 text-[10px] text-[#4ffeb9] font-medium">
+            <div class="mt-1 flex items-center gap-1.5 text-[10px] text-[#4ffeb9] font-medium">
               <span class="w-1.5 h-1.5 rounded-full bg-[#4ffeb9] inline-block animate-pulse shrink-0"></span>
               <span>Available for Contract</span>
             </div>
           </div>
         </div>
 
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1E222D] border border-[#282D3C] w-fit">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#d9ee3c]"></span>
-          <span class="text-[10px] uppercase text-[#d9ee3c] font-bold tracking-wider">
-            {{ 'STUDIO & ORGANIZATION' if (designer and designer.organizationName) else 'PROFESSIONAL CAD DESIGNER' }}
-          </span>
-        </div>
-
+        {% if bio_text %}
         <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed text-left">{{ bio_text }}</p>
+        {% endif %}
 
         <div class="w-full grid grid-cols-4 gap-1.5 py-3 px-2 rounded-xl bg-[#0D0E12]/90 border border-[#1B1E28]">
           <div class="flex flex-col items-center">
@@ -307,28 +301,17 @@
               <h1 class="text-2xl text-white font-extrabold tracking-tight">{{ display_name }}</h1>
               <span class="material-symbols-outlined text-[#ffb955] text-lg" style="font-variation-settings: 'FILL' 1">diamond</span>
             </div>
-            {% if designer and designer.organizationName and designer.fullName %}
-            <p class="text-xs text-white/50 -mt-0.5 mb-1">{{ designer.fullName }}</p>
+            {% if designer and designer.organizationName and designer.fullName and designer.fullName.strip().lower() != designer.organizationName.strip().lower() %}
+            <p class="text-xs text-white/60 -mt-0.5 mb-1.5">{{ designer.fullName }}</p>
             {% endif %}
-            <p class="text-xs text-zinc-400 mb-3 flex items-center justify-center gap-1.5 flex-wrap">
-              <span>Studio: {{ studio_label }}</span>
-              <span>•</span>
-              <span class="text-[#4ffeb9] flex items-center gap-1 font-medium">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#4ffeb9] inline-block animate-pulse"></span>
-                Available for Contract
-              </span>
+            <p class="text-xs text-[#4ffeb9] mb-5 flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#4ffeb9] inline-block animate-pulse"></span>
+              <span>Available for Contract</span>
             </p>
 
-            <!-- Pro Badge Pill -->
-            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#1E222D] border border-[#282D3C] mb-4">
-              <span class="w-2 h-2 rounded-full bg-[#d9ee3c]"></span>
-              <span class="text-[11px] uppercase text-[#d9ee3c] font-bold tracking-wider">
-                {{ 'STUDIO & ORGANIZATION' if (designer and designer.organizationName) else 'PROFESSIONAL CAD DESIGNER' }}
-              </span>
-            </div>
-
-            <!-- Bio Narrative -->
+            {% if bio_text %}
             <p class="text-sm text-zinc-300 mb-6 text-left leading-relaxed w-full">{{ bio_text }}</p>
+            {% endif %}
 
             <!-- Metrics Quad Grid -->
             <div class="w-full grid grid-cols-4 gap-2 py-4 px-3 rounded-xl bg-[#0D0E12]/90 border border-[#1B1E28] mb-6">
