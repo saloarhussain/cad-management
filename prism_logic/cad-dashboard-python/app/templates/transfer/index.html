@@ -1,141 +1,440 @@
 {% extends "base.html" %}
-{% block title %}Secure Transfers | CADONCE{% endblock %}
+{% block title %}Secure File Transfers | CADONCE{% endblock %}
+
+{% block head_extra %}
+<style>
+  .xfer-card {
+    background: linear-gradient(155deg, rgba(26, 25, 24, 0.86) 0%, rgba(15, 15, 16, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(18px);
+  }
+  .xfer-kpi {
+    background: linear-gradient(145deg, rgba(24, 24, 26, 0.85) 0%, rgba(14, 14, 16, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .xfer-kpi:hover {
+    border-color: rgba(245, 158, 11, 0.3);
+    transform: translateY(-1px);
+  }
+  .xfer-dropzone.is-dragover {
+    border-color: #F59E0B !important;
+    background: rgba(245, 158, 11, 0.08) !important;
+    box-shadow: inset 0 0 30px rgba(245, 158, 11, 0.12);
+  }
+  .xfer-row {
+    background: rgba(10, 10, 12, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+  }
+  .xfer-row:hover {
+    border-color: rgba(245, 158, 11, 0.28);
+    background: rgba(18, 17, 15, 0.9);
+  }
+  .xfer-cta {
+    background: linear-gradient(95deg, #F59E0B 0%, #facc15 48%, #2DD4BF 100%);
+    color: #090806;
+    box-shadow: 0 12px 30px -10px rgba(245, 158, 11, 0.45);
+    transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .xfer-cta:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 16px 36px -8px rgba(245, 158, 11, 0.55);
+  }
+  .xfer-cta:active {
+    transform: scale(0.985);
+  }
+  .xfer-input {
+    background: rgba(8, 8, 10, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .xfer-input:focus {
+    border-color: #F59E0B;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+    outline: none;
+  }
+  .xfer-filter-btn.is-active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+  }
+  @keyframes xfer-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+  .xfer-live-dot {
+    animation: xfer-pulse 2.2s ease-in-out infinite;
+  }
+  .xfer-toggle:checked + .xfer-toggle-track {
+    background: #F59E0B;
+    border-color: #F59E0B;
+  }
+  .xfer-toggle:checked + .xfer-toggle-track .xfer-toggle-thumb {
+    transform: translateX(18px);
+    background: #090806;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="{{ 'pt-24' if show_chrome else 'pt-10' }} px-4 sm:px-8 pb-24 max-w-6xl mx-auto space-y-8">
-  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-    <div>
-      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Encrypted Cloud Delivery</p>
-      <h1 class="font-headline text-3xl sm:text-4xl font-black text-white uppercase tracking-tight mt-1">Secure File Transfers</h1>
-    </div>
-    <div class="grid grid-cols-3 gap-3">
-      <div class="bg-surface-container-low border border-white/10 rounded-2xl px-4 py-3 text-center">
-        <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Storage</p>
-        <p class="text-sm font-black font-mono text-white mt-0.5">{{ total_storage_gb }}</p>
-      </div>
-      <div class="bg-surface-container-low border border-white/10 rounded-2xl px-4 py-3 text-center">
-        <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Active Links</p>
-        <p id="stat-active-links" class="text-sm font-black font-mono text-[#F59E0B] mt-0.5">{{ active_links_count }}</p>
-      </div>
-      <div class="bg-surface-container-low border border-white/10 rounded-2xl px-4 py-3 text-center">
-        <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Downloads</p>
-        <p class="text-sm font-black font-mono text-cyan-400 mt-0.5">{{ total_clicks }}</p>
-      </div>
-    </div>
-  </div>
+<div class="relative {{ 'pt-20' if show_chrome else 'pt-10' }} pb-24 px-4 sm:px-8 xl:px-12 w-full min-h-screen overflow-x-clip">
+  <!-- Subtle ambient glows -->
+  <div class="fixed top-[8%] left-[12%] w-[42vw] h-[42vw] bg-amber-500/[0.04] blur-[140px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
+  <div class="fixed bottom-[8%] right-[8%] w-[36vw] h-[36vw] bg-teal-400/[0.04] blur-[140px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
 
-  <!-- Upload Card -->
-  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-    <div id="drop-zone" onclick="document.getElementById('transfer-file-input').click()"
-      class="border-2 border-dashed border-white/15 hover:border-[#F59E0B]/60 rounded-2xl p-10 text-center cursor-pointer transition bg-surface-container-lowest/50">
-      <span class="material-symbols-outlined text-4xl text-[#F59E0B] mb-2">cloud_upload</span>
-      <p class="text-sm font-black uppercase tracking-wider text-white">Drop CAD Files Here or Click to Browse</p>
-      <p id="selected-files-label" class="text-xs text-neutral-400 mt-2">Supports .3DM, .STL, .OBJ, .STEP, .ZIP, Renders &amp; Video (multi-file bundles auto-zipped)</p>
-      <button type="button" id="clear-files-btn" onclick="event.stopPropagation(); clearSelectedTransferFiles();"
-        class="hidden mt-3 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold uppercase tracking-widest text-neutral-300 cursor-pointer">
-        Clear Selection
-      </button>
-      <input id="transfer-file-input" type="file" multiple class="hidden" />
-    </div>
+  <div class="space-y-7 max-w-[1600px] mx-auto">
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div>
-        <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Recipient</label>
-        <select id="transfer-recipient" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#F59E0B]/60">
-          <option value="General Link">General Link</option>
-          {% for c in clients %}
-          <option value="{{ c.companyName or c.name }}" data-email="{{ c.email or '' }}">Client: {{ c.companyName or c.name }}</option>
-          {% endfor %}
-          {% for d in designers %}
-          <option value="{{ d.fullName }}" data-email="{{ d.email or '' }}">Team: {{ d.fullName }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div>
-        <label class="block text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1.5">Paywall Gate (USD)</label>
-        <div class="flex items-center gap-2">
-          <input type="checkbox" id="require-payment" class="accent-[#F59E0B] w-4 h-4 cursor-pointer" />
-          <input type="number" step="0.01" min="0" id="transfer-price" placeholder="0.00"
-            class="flex-1 bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-mono outline-none focus:border-[#F59E0B]/60" />
-        </div>
-      </div>
-
-      <div class="flex items-end">
-        <label class="flex items-center gap-2 text-xs text-neutral-300 font-bold mb-3 cursor-pointer">
-          <input type="checkbox" id="apply-watermark" checked class="accent-[#F59E0B] w-4 h-4" />
-          <span>Tag Preview Watermark</span>
-        </label>
-      </div>
-    </div>
-
-    <!-- Live Upload Progress -->
-    <div id="transfer-progress-wrap" class="hidden p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-      <div class="flex items-center justify-between text-xs">
-        <span id="transfer-progress-label" class="font-bold text-white truncate">Preparing upload...</span>
-        <span id="transfer-progress-meta" class="font-mono text-[#F59E0B] shrink-0">0%</span>
-      </div>
-      <div class="h-2 rounded-full bg-white/10 overflow-hidden">
-        <div id="transfer-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
-      </div>
-    </div>
-
-    <!-- Error Banner -->
-    <div id="transfer-error" class="hidden p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs font-bold text-red-300 flex items-start gap-2.5">
-      <span class="material-symbols-outlined text-base text-red-400 shrink-0">error</span>
-      <span id="transfer-error-text" class="break-words"></span>
-    </div>
-
-    <!-- Share Link Result -->
-    <div id="transfer-result" class="hidden p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row items-center justify-between gap-3">
-      <div class="min-w-0 w-full">
-        <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400 mb-0.5">Encrypted Link Ready</p>
-        <div class="text-xs text-emerald-200 font-mono truncate w-full" id="share-link-text"></div>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <a id="share-link-open" href="#" target="_blank" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-xs uppercase tracking-widest">Open</a>
-        <button type="button" id="copy-share-btn" onclick="copyShareLink()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-widest cursor-pointer">Copy Link</button>
-      </div>
-    </div>
-
-    <button type="button" onclick="uploadTransfer()" id="upload-btn"
-      class="w-full electric-gradient text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
-      Generate Encrypted Transfer Link
-    </button>
-  </div>
-
-  <!-- History -->
-  <div class="bg-surface-container-low border border-white/10 rounded-3xl p-6 sm:p-8 space-y-4">
-    <h2 class="text-sm font-black uppercase tracking-widest text-white">Recent Transfers</h2>
-    <div id="recent-transfers-list" class="space-y-3">
-      {% for t in transfers %}
-      <div data-transfer-id="{{ t.id }}" class="p-4 rounded-2xl bg-surface-container-lowest border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <p class="text-sm font-bold text-white truncate max-w-md">{{ t.file_name }}</p>
-            {% if t.is_expired %}
-            <span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-[9px] font-black uppercase tracking-wider text-red-400">Expired</span>
-            {% elif t.days_left %}
-            <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">{{ t.days_left }}d left</span>
-            {% endif %}
-            {% if t.price_val and t.price_val > 0 %}
-            <span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">${{ "%.2f"|format(t.price_val) }}</span>
-            {% endif %}
+    <!-- Command Header -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-white/[0.06]">
+      <div class="space-y-2">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F59E0B]/20 to-[#F59E0B]/5 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shadow-lg shadow-amber-500/10 shrink-0">
+            <span class="material-symbols-outlined text-2xl">cloud_upload</span>
           </div>
-          <p class="text-[11px] text-neutral-400 font-mono mt-1">
-            {{ "%.2f"|format((t.file_size or 0) / (1024*1024)) }} MB • {{ t.downloads or 0 }} downloads • {{ t.recipient_label }}
-          </p>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Encrypted Cloud Delivery</span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 xfer-live-dot"></span>
+                Direct Upload Ready
+              </span>
+            </div>
+            <h1 class="font-headline text-2xl sm:text-4xl font-black uppercase tracking-tight leading-none mt-1 text-white">
+              Secure File <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF]">Transfers</span>
+            </h1>
+          </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button type="button" onclick="copyRowLink('{{ origin }}/transfer/{{ t.id }}', this)"
-            class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-neutral-200 hover:bg-white/10 cursor-pointer">Copy</button>
-          <a href="/transfer/{{ t.id }}" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#F59E0B] hover:bg-white/10">Open</a>
-          <button type="button" onclick="deleteTransfer('{{ t.id }}')" class="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 hover:bg-red-500/20 cursor-pointer">Delete</button>
+        <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+          Send CAD models, archives, and photoreal renders with signed 7-day links, optional paywall gates, and real-time download tracking.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-sm text-teal-400">encrypted</span>
+          Signed Storage URLs
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-sm text-[#F59E0B]">schedule</span>
+          7-Day Auto Expiry
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-sm text-emerald-400">folder_zip</span>
+          Auto-ZIP Bundles
+        </span>
+      </div>
+    </div>
+
+    <!-- KPI Telemetry Strip -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="xfer-kpi rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500">Storage Used</p>
+          <p class="text-xl sm:text-2xl font-black font-mono text-white mt-1">{{ total_storage_gb }}</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-zinc-300 shrink-0">
+          <span class="material-symbols-outlined text-xl">hard_drive</span>
         </div>
       </div>
-      {% else %}
-      <p id="no-transfers-msg" class="text-xs text-neutral-500 py-8 text-center">No active transfers uploaded yet.</p>
-      {% endfor %}
+
+      <div class="xfer-kpi rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500">Active Links</p>
+          <p id="stat-active-links" class="text-xl sm:text-2xl font-black font-mono text-[#F59E0B] mt-1">{{ active_links_count }}</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+          <span class="material-symbols-outlined text-xl">link</span>
+        </div>
+      </div>
+
+      <div class="xfer-kpi rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500">Total Downloads</p>
+          <p class="text-xl sm:text-2xl font-black font-mono text-teal-400 mt-1">{{ total_clicks }}</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-teal-400/10 border border-teal-400/25 flex items-center justify-center text-teal-400 shrink-0">
+          <span class="material-symbols-outlined text-xl">download</span>
+        </div>
+      </div>
+
+      <div class="xfer-kpi rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500">Total Transfers</p>
+          <p id="stat-total-transfers" class="text-xl sm:text-2xl font-black font-mono text-white mt-1">{{ transfers|length }}</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+          <span class="material-symbols-outlined text-xl">inventory_2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 12-Col Bento Workspace -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+
+      <!-- RIGHT ON DESKTOP (FIRST ON MOBILE): Upload Studio (5 cols) -->
+      <section class="xl:col-span-5 xl:order-2 xl:sticky xl:top-24 space-y-5">
+        <div class="xfer-card rounded-3xl p-6 sm:p-7 space-y-5 border-[#F59E0B]/15">
+          <div class="flex items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.22em] text-[#F59E0B]">New Delivery</p>
+              <h2 class="font-headline text-lg font-black uppercase tracking-tight text-white">Create Transfer Link</h2>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold text-zinc-400">7D TTL</span>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <div>
+            <div id="drop-zone" onclick="document.getElementById('transfer-file-input').click()" role="button" tabindex="0"
+              class="xfer-dropzone border-2 border-dashed border-white/15 hover:border-[#F59E0B]/60 rounded-2xl px-6 py-9 text-center cursor-pointer transition bg-black/35">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] mb-3 shadow-lg shadow-amber-500/10">
+                <span class="material-symbols-outlined text-3xl">cloud_upload</span>
+              </div>
+              <p class="text-sm font-black uppercase tracking-wider text-white">Drop CAD Files Here</p>
+              <p class="text-xs text-zinc-400 mt-1">or <span class="text-[#F59E0B] font-semibold">click to browse your device</span></p>
+              <div class="flex flex-wrap justify-center gap-1.5 mt-4">
+                {% for ext in ['.3DM', '.STL', '.OBJ', '.STEP', '.ZIP', 'RENDERS', 'VIDEO'] %}
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[9px] font-bold text-zinc-400">{{ ext }}</span>
+                {% endfor %}
+              </div>
+              <input id="transfer-file-input" type="file" multiple class="hidden" />
+            </div>
+
+            <!-- Selected Files Queue -->
+            <div id="selected-files-queue" class="hidden mt-3 space-y-2"></div>
+            <p id="selected-files-meta" class="hidden mt-2 text-[11px] font-mono text-zinc-400 flex items-center justify-between"></p>
+          </div>
+
+          <!-- Recipient -->
+          <div>
+            <label for="transfer-recipient" class="block text-[10px] font-black text-zinc-400 uppercase tracking-[0.18em] mb-1.5">
+              Recipient
+            </label>
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 text-lg pointer-events-none">person</span>
+              <select id="transfer-recipient" class="xfer-input w-full rounded-xl pl-11 pr-4 py-3 text-sm text-white">
+                <option value="General Link">General Link (Anyone with link)</option>
+                {% for c in clients %}
+                <option value="{{ c.companyName or c.name }}" data-email="{{ c.email or '' }}">Client: {{ c.companyName or c.name }}</option>
+                {% endfor %}
+                {% for d in designers %}
+                <option value="{{ d.fullName }}" data-email="{{ d.email or '' }}">Team: {{ d.fullName }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <!-- Toggle Controls -->
+          <div class="space-y-2.5">
+            <!-- Paywall Toggle -->
+            <div class="rounded-2xl bg-black/45 border border-white/[0.08] p-3.5 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] shrink-0">
+                    <span class="material-symbols-outlined text-base">lock</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-white">Paywall Gate (USD)</p>
+                    <p class="text-[10px] text-zinc-500">Require payment before download</p>
+                  </div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input type="checkbox" id="require-payment" class="sr-only xfer-toggle" />
+                  <span class="xfer-toggle-track w-10 h-5.5 h-[22px] rounded-full bg-zinc-800 border border-white/15 relative transition-colors flex items-center px-0.5">
+                    <span class="xfer-toggle-thumb w-4 h-4 rounded-full bg-zinc-300 transition-transform"></span>
+                  </span>
+                </label>
+              </div>
+              <div id="paywall-amount-wrap" class="hidden relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[#F59E0B] pointer-events-none">$</span>
+                <input type="number" step="0.01" min="0" id="transfer-price" placeholder="0.00"
+                  class="xfer-input w-full rounded-xl pl-8 pr-14 py-2.5 text-sm text-white font-mono" />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-[10px] font-bold text-zinc-500">USD</span>
+              </div>
+            </div>
+
+            <!-- Watermark Tag Toggle -->
+            <div class="rounded-2xl bg-black/45 border border-white/[0.08] p-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-teal-400/10 border border-teal-400/20 flex items-center justify-center text-teal-400 shrink-0">
+                  <span class="material-symbols-outlined text-base">water_drop</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-white">Tag Preview Watermark</p>
+                  <p class="text-[10px] text-zinc-500">Labels file as a preview copy</p>
+                </div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="apply-watermark" checked class="sr-only xfer-toggle" />
+                <span class="xfer-toggle-track w-10 h-[22px] rounded-full bg-zinc-800 border border-white/15 relative transition-colors flex items-center px-0.5">
+                  <span class="xfer-toggle-thumb w-4 h-4 rounded-full bg-zinc-300 transition-transform"></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Upload Progress -->
+          <div id="transfer-progress-wrap" class="hidden p-4 rounded-2xl bg-black/50 border border-[#F59E0B]/25 space-y-2">
+            <div class="flex items-center justify-between text-xs gap-2">
+              <span id="transfer-progress-label" class="font-bold text-white truncate">Preparing upload...</span>
+              <span id="transfer-progress-meta" class="font-mono text-[#F59E0B] shrink-0">0%</span>
+            </div>
+            <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div id="transfer-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF] transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Error Banner -->
+          <div id="transfer-error" class="hidden p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs font-semibold text-red-300 flex items-start gap-2.5">
+            <span class="material-symbols-outlined text-base text-red-400 shrink-0 mt-0.5">error</span>
+            <span id="transfer-error-text" class="break-words"></span>
+          </div>
+
+          <!-- Share Link Result -->
+          <div id="transfer-result" class="hidden p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+            <div class="flex items-center gap-2 text-emerald-400">
+              <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1;">check_circle</span>
+              <p class="text-[10px] font-black uppercase tracking-[0.2em]">Encrypted Link Ready</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-emerald-200 truncate" id="share-link-text"></div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" id="copy-share-btn" onclick="copyShareLink()"
+                class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[10px] uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1">
+                <span class="material-symbols-outlined text-sm">content_copy</span>
+                Copy
+              </button>
+              <a id="share-link-open" href="#" target="_blank" rel="noopener noreferrer"
+                class="py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1">
+                <span class="material-symbols-outlined text-sm">open_in_new</span>
+                Open
+              </a>
+              <a id="share-link-wa" href="#" target="_blank" rel="noopener noreferrer"
+                class="py-2 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 border border-[#25D366]/35 text-[#4ade80] font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1">
+                <span class="material-symbols-outlined text-sm">chat</span>
+                Share
+              </a>
+            </div>
+          </div>
+
+          <button type="button" onclick="uploadTransfer()" id="upload-btn"
+            class="w-full xfer-cta py-4 rounded-2xl font-black text-xs uppercase tracking-[0.16em] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+            <span class="material-symbols-outlined text-lg" id="upload-btn-icon">bolt</span>
+            <span id="upload-btn-label">Generate Encrypted Transfer Link</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- LEFT ON DESKTOP: Recent Transfers Vault (7 cols) -->
+      <section class="xl:col-span-7 xl:order-1 xfer-card rounded-3xl p-6 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.06]">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500">Delivery Vault</p>
+            <h2 class="font-headline text-lg font-black uppercase tracking-tight text-white">Recent Transfers</h2>
+          </div>
+
+          <div class="relative w-full sm:w-64">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-base pointer-events-none">search</span>
+            <input id="transfer-search" type="text" placeholder="Search file or recipient..."
+              class="xfer-input w-full rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-zinc-500" />
+          </div>
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" data-filter="all" class="xfer-filter-btn is-active px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-300 cursor-pointer transition">All</button>
+          <button type="button" data-filter="active" class="xfer-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Active</button>
+          <button type="button" data-filter="expired" class="xfer-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Expired</button>
+          <button type="button" data-filter="paid" class="xfer-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Paid</button>
+          <span id="visible-count" class="ml-auto font-mono text-[10px] font-bold text-zinc-500 uppercase">{{ transfers|length }} shown</span>
+        </div>
+
+        <!-- Transfer List -->
+        <div id="recent-transfers-list" class="space-y-3">
+          {% for t in transfers %}
+          {% set raw_name = (t.file_name or 'file')|string %}
+          {% set is_preview = '[WATERMARKED]' in raw_name %}
+          {% set clean_name = raw_name.replace(' [WATERMARKED]', '').replace('[WATERMARKED]', '').strip() %}
+          {% set lower_name = clean_name.lower() %}
+          {% if lower_name.endswith('.stl') or lower_name.endswith('.3dm') or lower_name.endswith('.obj') or lower_name.endswith('.step') or lower_name.endswith('.stp') or lower_name.endswith('.igs') %}
+            {% set f_icon = 'view_in_ar' %}{% set f_cls = 'bg-[#F59E0B]/12 border-[#F59E0B]/25 text-[#F59E0B]' %}
+          {% elif lower_name.endswith('.zip') or lower_name.endswith('.rar') or lower_name.endswith('.7z') %}
+            {% set f_icon = 'folder_zip' %}{% set f_cls = 'bg-purple-500/12 border-purple-500/25 text-purple-300' %}
+          {% elif lower_name.endswith('.mp4') or lower_name.endswith('.mov') or lower_name.endswith('.webm') %}
+            {% set f_icon = 'videocam' %}{% set f_cls = 'bg-cyan-500/12 border-cyan-500/25 text-cyan-300' %}
+          {% elif lower_name.endswith('.jpg') or lower_name.endswith('.jpeg') or lower_name.endswith('.png') or lower_name.endswith('.webp') or lower_name.endswith('.gif') %}
+            {% set f_icon = 'image' %}{% set f_cls = 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300' %}
+          {% elif lower_name.endswith('.pdf') %}
+            {% set f_icon = 'picture_as_pdf' %}{% set f_cls = 'bg-red-500/12 border-red-500/25 text-red-300' %}
+          {% else %}
+            {% set f_icon = 'draft' %}{% set f_cls = 'bg-white/[0.05] border-white/10 text-zinc-300' %}
+          {% endif %}
+          <div data-transfer-id="{{ t.id }}"
+               data-search="{{ (clean_name ~ ' ' ~ (t.recipient_label or ''))|lower }}"
+               data-status="{{ 'expired' if t.is_expired else 'active' }}"
+               data-paid="{{ '1' if (t.price_val and t.price_val > 0) else '0' }}"
+               class="xfer-row rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 {{ f_cls }}">
+                <span class="material-symbols-outlined text-xl">{{ f_icon }}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-sm font-bold text-white truncate max-w-[260px] sm:max-w-[340px]" title="{{ clean_name }}">{{ clean_name }}</p>
+                  {% if is_preview %}
+                  <span class="px-2 py-0.5 rounded-md bg-teal-400/10 border border-teal-400/25 text-[9px] font-black uppercase tracking-wider text-teal-300">Preview</span>
+                  {% endif %}
+                  {% if t.is_expired %}
+                  <span class="px-2 py-0.5 rounded-full bg-red-500/12 border border-red-500/30 text-[9px] font-black uppercase tracking-wider text-red-400">Expired</span>
+                  {% elif t.days_left %}
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-[9px] font-black uppercase tracking-wider text-emerald-400">{{ t.days_left }}d left</span>
+                  {% endif %}
+                  {% if t.price_val and t.price_val > 0 %}
+                  <span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">${{ "%.2f"|format(t.price_val) }}</span>
+                  {% endif %}
+                </div>
+                <div class="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-[11px] font-mono text-zinc-400">
+                  <span>{{ "%.2f"|format((t.file_size or 0) / (1024*1024)) }} MB</span>
+                  <span class="text-zinc-600">•</span>
+                  <span>{{ t.downloads or 0 }} {{ 'download' if (t.downloads or 0) == 1 else 'downloads' }}</span>
+                  <span class="text-zinc-600">•</span>
+                  <span class="font-sans text-zinc-300 truncate max-w-[160px]">{{ t.recipient_label }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0 justify-end">
+              <button type="button" onclick="copyRowLink('{{ origin }}/transfer/{{ t.id }}', this)"
+                class="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-bold text-zinc-200 transition cursor-pointer inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">content_copy</span>
+                <span>Copy</span>
+              </button>
+              <a href="/transfer/{{ t.id }}"
+                class="px-3 py-2 rounded-xl bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 border border-[#F59E0B]/25 text-[11px] font-bold text-[#F59E0B] transition inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">open_in_new</span>
+                <span>Open</span>
+              </a>
+              <button type="button" onclick="deleteTransfer('{{ t.id }}')" title="Delete transfer"
+                class="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 transition cursor-pointer inline-flex items-center justify-center">
+                <span class="material-symbols-outlined text-base">delete</span>
+              </button>
+            </div>
+          </div>
+          {% else %}
+          <div id="no-transfers-msg" class="py-16 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-center text-zinc-500">
+              <span class="material-symbols-outlined text-3xl">cloud_off</span>
+            </div>
+            <p class="text-sm font-bold text-zinc-300">No transfers yet</p>
+            <p class="text-xs text-zinc-500">Drop a CAD file or render on the right to create your first encrypted link.</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div id="filter-empty-msg" class="hidden py-12 text-center text-xs font-semibold text-zinc-500">
+          No transfers match your current search or filter.
+        </div>
+      </section>
     </div>
   </div>
 </div>
@@ -144,8 +443,8 @@
 (function () {
   var fileInput = document.getElementById("transfer-file-input");
   var dropZone = document.getElementById("drop-zone");
-  var labelEl = document.getElementById("selected-files-label");
-  var clearBtn = document.getElementById("clear-files-btn");
+  var queueEl = document.getElementById("selected-files-queue");
+  var metaEl = document.getElementById("selected-files-meta");
   var errBox = document.getElementById("transfer-error");
   var errText = document.getElementById("transfer-error-text");
   var progWrap = document.getElementById("transfer-progress-wrap");
@@ -155,80 +454,172 @@
   var resultBox = document.getElementById("transfer-result");
   var shareLinkText = document.getElementById("share-link-text");
   var shareLinkOpen = document.getElementById("share-link-open");
+  var shareLinkWa = document.getElementById("share-link-wa");
   var priceInput = document.getElementById("transfer-price");
   var requirePayCb = document.getElementById("require-payment");
+  var paywallWrap = document.getElementById("paywall-amount-wrap");
+  var searchInput = document.getElementById("transfer-search");
+  var visibleCountEl = document.getElementById("visible-count");
+  var filterEmptyEl = document.getElementById("filter-empty-msg");
 
-  window.__cadonceTransferFiles = window.__cadonceTransferFiles || [];
   var selectedFiles = [];
-  window.__cadonceTransferFiles = selectedFiles;
+  var activeFilter = "all";
 
   function showError(msg) {
     errText.textContent = msg || "Upload failed. Please try again.";
     errBox.classList.remove("hidden");
   }
-
   function hideError() {
     errBox.classList.add("hidden");
     errText.textContent = "";
   }
-
   function formatBytes(bytes) {
     if (!bytes) return "0.00 MB";
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
     return (bytes / (1024 * 1024)).toFixed(2) + " MB";
   }
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+  function getFileBadge(name) {
+    var lower = String(name || "").toLowerCase();
+    if (/\.(stl|3dm|obj|step|stp|igs|iges)$/.test(lower)) return { icon: "view_in_ar", cls: "bg-[#F59E0B]/12 border-[#F59E0B]/25 text-[#F59E0B]" };
+    if (/\.(zip|rar|7z)$/.test(lower)) return { icon: "folder_zip", cls: "bg-purple-500/12 border-purple-500/25 text-purple-300" };
+    if (/\.(mp4|mov|webm)$/.test(lower)) return { icon: "videocam", cls: "bg-cyan-500/12 border-cyan-500/25 text-cyan-300" };
+    if (/\.(jpg|jpeg|png|webp|gif)$/.test(lower)) return { icon: "image", cls: "bg-emerald-500/12 border-emerald-500/25 text-emerald-300" };
+    if (/\.pdf$/.test(lower)) return { icon: "picture_as_pdf", cls: "bg-red-500/12 border-red-500/25 text-red-300" };
+    return { icon: "draft", cls: "bg-white/[0.05] border-white/10 text-zinc-300" };
+  }
 
-  function updateSelectionUI() {
-    if (selectedFiles.length) {
-      var total = selectedFiles.reduce(function (s, f) { return s + (f.size || 0); }, 0);
-      var names = selectedFiles.map(function (f) { return f.name; }).join(", ");
-      labelEl.textContent = selectedFiles.length + " file(s) selected (" + formatBytes(total) + "): " + names;
-      clearBtn.classList.remove("hidden");
-    } else {
-      labelEl.textContent = "Supports .3DM, .STL, .OBJ, .STEP, .ZIP, Renders & Video (multi-file bundles auto-zipped)";
-      clearBtn.classList.add("hidden");
+  function renderSelectedQueue() {
+    if (!selectedFiles.length) {
+      queueEl.classList.add("hidden");
+      queueEl.innerHTML = "";
+      metaEl.classList.add("hidden");
+      return;
     }
+    var total = 0;
+    queueEl.classList.remove("hidden");
+    queueEl.innerHTML = selectedFiles.map(function (f, idx) {
+      total += f.size || 0;
+      var badge = getFileBadge(f.name);
+      return (
+        '<div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-black/55 border border-white/10">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<div class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ' + badge.cls + '">' +
+              '<span class="material-symbols-outlined text-base">' + badge.icon + '</span>' +
+            '</div>' +
+            '<div class="min-w-0">' +
+              '<p class="text-xs font-bold text-white truncate">' + escapeHtml(f.name) + '</p>' +
+              '<p class="text-[10px] font-mono text-zinc-500">' + formatBytes(f.size) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" data-rm-file="' + idx + '" class="w-6 h-6 rounded-lg hover:bg-red-500/20 text-zinc-500 hover:text-red-400 flex items-center justify-center shrink-0 cursor-pointer transition">' +
+            '<span class="material-symbols-outlined text-sm">close</span>' +
+          '</button>' +
+        '</div>'
+      );
+    }).join("");
+
+    queueEl.querySelectorAll("[data-rm-file]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var i = parseInt(btn.getAttribute("data-rm-file"), 10);
+        selectedFiles.splice(i, 1);
+        renderSelectedQueue();
+      });
+    });
+
+    metaEl.classList.remove("hidden");
+    var bundleNote = selectedFiles.length > 1 ? '<span class="text-emerald-400 font-bold">Auto-ZIP bundle</span>' : '';
+    metaEl.innerHTML = '<span>' + selectedFiles.length + ' file' + (selectedFiles.length === 1 ? '' : 's') + ' • ' + formatBytes(total) + '</span>' + bundleNote;
+  }
+
+  function addFiles(fileList) {
+    var incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+    selectedFiles = selectedFiles.concat(incoming);
+    hideError();
+    renderSelectedQueue();
   }
 
   window.clearSelectedTransferFiles = function () {
     selectedFiles = [];
-    window.__cadonceTransferFiles = selectedFiles;
     if (fileInput) fileInput.value = "";
     hideError();
-    updateSelectionUI();
+    renderSelectedQueue();
   };
 
   if (fileInput) {
     fileInput.addEventListener("change", function (e) {
       selectedFiles = Array.from(e.target.files || []);
-      window.__cadonceTransferFiles = selectedFiles;
       hideError();
-      updateSelectionUI();
+      renderSelectedQueue();
+      fileInput.value = "";
     });
   }
-
   if (dropZone) {
+    dropZone.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
     dropZone.addEventListener("dragover", function (e) {
       e.preventDefault();
-      dropZone.classList.add("border-[#F59E0B]");
+      dropZone.classList.add("is-dragover");
     });
     dropZone.addEventListener("dragleave", function () {
-      dropZone.classList.remove("border-[#F59E0B]");
+      dropZone.classList.remove("is-dragover");
     });
     dropZone.addEventListener("drop", function (e) {
       e.preventDefault();
-      dropZone.classList.remove("border-[#F59E0B]");
-      selectedFiles = Array.from(e.dataTransfer.files || []);
-      window.__cadonceTransferFiles = selectedFiles;
-      hideError();
-      updateSelectionUI();
+      dropZone.classList.remove("is-dragover");
+      addFiles(e.dataTransfer.files);
     });
   }
 
-  if (priceInput && requirePayCb) {
-    priceInput.addEventListener("input", function () {
-      if (parseFloat(priceInput.value || "0") > 0) requirePayCb.checked = true;
-    });
+  if (requirePayCb && paywallWrap) {
+    var syncPaywall = function () {
+      paywallWrap.classList.toggle("hidden", !requirePayCb.checked);
+    };
+    requirePayCb.addEventListener("change", syncPaywall);
+    syncPaywall();
   }
+
+  // Search & Filter logic
+  function applyFilters() {
+    var q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    var rows = document.querySelectorAll("#recent-transfers-list [data-transfer-id]");
+    var shown = 0;
+    rows.forEach(function (row) {
+      var hay = row.getAttribute("data-search") || "";
+      var st = row.getAttribute("data-status") || "active";
+      var paid = row.getAttribute("data-paid") === "1";
+      var matchQ = !q || hay.indexOf(q) !== -1;
+      var matchF = activeFilter === "all"
+        || (activeFilter === "active" && st === "active")
+        || (activeFilter === "expired" && st === "expired")
+        || (activeFilter === "paid" && paid);
+      var show = matchQ && matchF;
+      row.classList.toggle("hidden", !show);
+      if (show) shown++;
+    });
+    if (visibleCountEl) visibleCountEl.textContent = shown + " shown";
+    if (filterEmptyEl) filterEmptyEl.classList.toggle("hidden", !(rows.length > 0 && shown === 0));
+  }
+
+  if (searchInput) searchInput.addEventListener("input", applyFilters);
+  document.querySelectorAll(".xfer-filter-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      activeFilter = btn.getAttribute("data-filter") || "all";
+      document.querySelectorAll(".xfer-filter-btn").forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+      });
+      applyFilters();
+    });
+  });
 
   function loadJSZip() {
     if (window.JSZip) return Promise.resolve(window.JSZip);
@@ -260,58 +651,14 @@
       };
 
       xhr.onload = function () {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-        } else {
-          reject(new Error("Storage upload failed (" + xhr.status + "): " + (xhr.responseText || xhr.statusText)));
-        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error("Storage upload failed (" + xhr.status + "): " + (xhr.responseText || xhr.statusText)));
       };
       xhr.onerror = function () {
         reject(new Error("Network error during storage upload. Please check your connection and try again."));
       };
       xhr.send(fileBlob);
     });
-  }
-
-  function escapeHtml(str) {
-    return String(str || "").replace(/[&<>"']/g, function (m) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
-    });
-  }
-
-  function prependTransferRow(transfer, shareUrl) {
-    var list = document.getElementById("recent-transfers-list");
-    if (!list) return;
-    var emptyMsg = document.getElementById("no-transfers-msg");
-    if (emptyMsg) emptyMsg.remove();
-
-    var row = document.createElement("div");
-    row.setAttribute("data-transfer-id", transfer.id || "");
-    row.className = "p-4 rounded-2xl bg-surface-container-lowest border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
-    var priceHtml = transfer.price && Number(transfer.price) > 0
-      ? '<span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">$' + Number(transfer.price).toFixed(2) + "</span>"
-      : "";
-    var recLabel = transfer.recipient || "General Link";
-    row.innerHTML =
-      '<div class="min-w-0">' +
-        '<div class="flex items-center gap-2 flex-wrap">' +
-          '<p class="text-sm font-bold text-white truncate max-w-md">' + escapeHtml(transfer.file_name || "Upload") + '</p>' +
-          '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">7d left</span>' +
-          priceHtml +
-        '</div>' +
-        '<p class="text-[11px] text-neutral-400 font-mono mt-1">' + formatBytes(transfer.file_size || 0) + ' • 0 downloads • ' + escapeHtml(recLabel) + '</p>' +
-      '</div>' +
-      '<div class="flex items-center gap-2 shrink-0">' +
-        '<button type="button" onclick="copyRowLink(\'' + escapeHtml(shareUrl) + '\', this)" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-neutral-200 hover:bg-white/10 cursor-pointer">Copy</button>' +
-        '<a href="/transfer/' + encodeURIComponent(transfer.id || "") + '" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[#F59E0B] hover:bg-white/10">Open</a>' +
-        '<button type="button" onclick="deleteTransfer(\'' + escapeHtml(transfer.id || "") + '\')" class="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 hover:bg-red-500/20 cursor-pointer">Delete</button>' +
-      '</div>';
-    list.prepend(row);
-
-    var activeStat = document.getElementById("stat-active-links");
-    if (activeStat) {
-      activeStat.textContent = String((parseInt(activeStat.textContent || "0", 10) || 0) + 1);
-    }
   }
 
   async function parseJsonSafe(res) {
@@ -323,6 +670,67 @@
     }
   }
 
+  function prependTransferRow(transfer, shareUrl) {
+    var list = document.getElementById("recent-transfers-list");
+    if (!list) return;
+    var emptyMsg = document.getElementById("no-transfers-msg");
+    if (emptyMsg) emptyMsg.remove();
+
+    var rawName = String(transfer.file_name || "Upload");
+    var isPreview = rawName.indexOf("[WATERMARKED]") !== -1;
+    var cleanName = rawName.replace(" [WATERMARKED]", "").replace("[WATERMARKED]", "").trim();
+    var badge = getFileBadge(cleanName);
+    var recLabel = transfer.recipient || "General Link";
+    var isPaid = transfer.price && Number(transfer.price) > 0;
+
+    var row = document.createElement("div");
+    row.setAttribute("data-transfer-id", transfer.id || "");
+    row.setAttribute("data-search", (cleanName + " " + recLabel).toLowerCase());
+    row.setAttribute("data-status", "active");
+    row.setAttribute("data-paid", isPaid ? "1" : "0");
+    row.className = "xfer-row rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-500/35";
+
+    row.innerHTML =
+      '<div class="flex items-center gap-3.5 min-w-0">' +
+        '<div class="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ' + badge.cls + '">' +
+          '<span class="material-symbols-outlined text-xl">' + badge.icon + '</span>' +
+        '</div>' +
+        '<div class="min-w-0">' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<p class="text-sm font-bold text-white truncate max-w-[260px] sm:max-w-[340px]" title="' + escapeHtml(cleanName) + '">' + escapeHtml(cleanName) + '</p>' +
+            (isPreview ? '<span class="px-2 py-0.5 rounded-md bg-teal-400/10 border border-teal-400/25 text-[9px] font-black uppercase tracking-wider text-teal-300">Preview</span>' : '') +
+            '<span class="px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-[9px] font-black uppercase tracking-wider text-emerald-400">7d left</span>' +
+            (isPaid ? '<span class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[9px] font-mono font-bold text-[#F59E0B]">$' + Number(transfer.price).toFixed(2) + '</span>' : '') +
+          '</div>' +
+          '<div class="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-[11px] font-mono text-zinc-400">' +
+            '<span>' + formatBytes(transfer.file_size || 0) + '</span>' +
+            '<span class="text-zinc-600">•</span>' +
+            '<span>0 downloads</span>' +
+            '<span class="text-zinc-600">•</span>' +
+            '<span class="font-sans text-zinc-300 truncate max-w-[160px]">' + escapeHtml(recLabel) + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex items-center gap-2 shrink-0 justify-end">' +
+        '<button type="button" onclick="copyRowLink(\'' + escapeHtml(shareUrl) + '\', this)" class="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-bold text-zinc-200 transition cursor-pointer inline-flex items-center gap-1.5">' +
+          '<span class="material-symbols-outlined text-sm">content_copy</span><span>Copy</span>' +
+        '</button>' +
+        '<a href="/transfer/' + encodeURIComponent(transfer.id || "") + '" class="px-3 py-2 rounded-xl bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 border border-[#F59E0B]/25 text-[11px] font-bold text-[#F59E0B] transition inline-flex items-center gap-1.5">' +
+          '<span class="material-symbols-outlined text-sm">open_in_new</span><span>Open</span>' +
+        '</a>' +
+        '<button type="button" onclick="deleteTransfer(\'' + escapeHtml(transfer.id || "") + '\')" class="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 transition cursor-pointer inline-flex items-center justify-center">' +
+          '<span class="material-symbols-outlined text-base">delete</span>' +
+        '</button>' +
+      '</div>';
+
+    list.prepend(row);
+    var activeStat = document.getElementById("stat-active-links");
+    if (activeStat) activeStat.textContent = String((parseInt(activeStat.textContent || "0", 10) || 0) + 1);
+    var totalStat = document.getElementById("stat-total-transfers");
+    if (totalStat) totalStat.textContent = String((parseInt(totalStat.textContent || "0", 10) || 0) + 1);
+    applyFilters();
+  }
+
   window.uploadTransfer = async function () {
     hideError();
     resultBox.classList.add("hidden");
@@ -332,13 +740,17 @@
     }
 
     var btn = document.getElementById("upload-btn");
+    var btnIcon = document.getElementById("upload-btn-icon");
+    var btnLabel = document.getElementById("upload-btn-label");
     var recipient = document.getElementById("transfer-recipient").value;
     var price = parseFloat(priceInput.value || "0") || 0;
     var requirePayment = Boolean(requirePayCb.checked);
     var applyWatermark = Boolean(document.getElementById("apply-watermark").checked);
 
     btn.disabled = true;
-    btn.textContent = "Uploading...";
+    btnIcon.textContent = "progress_activity";
+    btnIcon.classList.add("animate-spin");
+    btnLabel.textContent = "Uploading...";
     progWrap.classList.remove("hidden");
     progBar.style.width = "0%";
     progMeta.textContent = "0%";
@@ -369,7 +781,6 @@
 
       var data;
       try {
-        // Primary path: direct-to-Supabase upload (no 4.5 MB serverless body limit)
         progLabel.textContent = "Initializing encrypted upload...";
         var initRes = await fetch("/api/transfer/create-upload-url", {
           method: "POST",
@@ -409,7 +820,6 @@
           throw new Error(data.error || "Could not save transfer record.");
         }
       } catch (directErr) {
-        // Fallback path for small files (<= 4 MB) through the backend API
         if ((fileBlob.size || 0) <= 4 * 1024 * 1024) {
           progLabel.textContent = "Uploading via secure fallback...";
           progBar.style.width = "50%";
@@ -434,18 +844,22 @@
       progMeta.textContent = "100%";
       shareLinkText.textContent = data.shareUrl;
       shareLinkOpen.setAttribute("href", data.shareUrl);
+      shareLinkWa.setAttribute(
+        "href",
+        "https://wa.me/?text=" + encodeURIComponent("Here is your secure CADONCE file download link: " + data.shareUrl)
+      );
       resultBox.classList.remove("hidden");
 
-      if (data.transfer) {
-        prependTransferRow(data.transfer, data.shareUrl);
-      }
+      if (data.transfer) prependTransferRow(data.transfer, data.shareUrl);
       window.clearSelectedTransferFiles();
     } catch (err) {
       showError(err && err.message ? err.message : "Upload failed. Please try again.");
     } finally {
       setTimeout(function () { progWrap.classList.add("hidden"); }, 800);
       btn.disabled = false;
-      btn.textContent = "Generate Encrypted Transfer Link";
+      btnIcon.textContent = "bolt";
+      btnIcon.classList.remove("animate-spin");
+      btnLabel.textContent = "Generate Encrypted Transfer Link";
     }
   };
 
@@ -455,8 +869,9 @@
     if (!txt || !navigator.clipboard) return;
     navigator.clipboard.writeText(txt).then(function () {
       if (btn) {
-        btn.textContent = "Copied!";
-        setTimeout(function () { btn.textContent = "Copy Link"; }, 1800);
+        var orig = btn.innerHTML;
+        btn.innerHTML = '<span class="material-symbols-outlined text-sm">check</span>Copied!';
+        setTimeout(function () { btn.innerHTML = orig; }, 1800);
       }
     });
   };
@@ -465,8 +880,9 @@
     if (!url || !navigator.clipboard) return;
     navigator.clipboard.writeText(url).then(function () {
       if (btnEl) {
-        btnEl.textContent = "Copied!";
-        setTimeout(function () { btnEl.textContent = "Copy"; }, 1600);
+        var orig = btnEl.innerHTML;
+        btnEl.innerHTML = '<span class="material-symbols-outlined text-sm text-emerald-400">check</span><span class="text-emerald-400">Copied</span>';
+        setTimeout(function () { btnEl.innerHTML = orig; }, 1600);
       }
     });
   };
@@ -481,11 +897,17 @@
         return;
       }
       var row = document.querySelector('[data-transfer-id="' + id + '"]');
+      var wasActive = row && row.getAttribute("data-status") === "active";
       if (row) row.remove();
       var activeStat = document.getElementById("stat-active-links");
-      if (activeStat) {
+      if (activeStat && wasActive) {
         activeStat.textContent = String(Math.max(0, (parseInt(activeStat.textContent || "0", 10) || 0) - 1));
       }
+      var totalStat = document.getElementById("stat-total-transfers");
+      if (totalStat) {
+        totalStat.textContent = String(Math.max(0, (parseInt(totalStat.textContent || "0", 10) || 0) - 1));
+      }
+      applyFilters();
     } catch (err) {
       showError(err && err.message ? err.message : "Failed to delete transfer.");
     }
