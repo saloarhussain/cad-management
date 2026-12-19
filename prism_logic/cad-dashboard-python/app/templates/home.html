@@ -362,13 +362,15 @@
     var pLabel = IS_AUTHENTICATED ? "Open Dashboard" : (h.primaryCtaLabel || "Launch Organization");
     var pUrl = IS_AUTHENTICATED ? "/" : safeUrl(h.primaryCtaUrl || "/auth/signup");
     var hl = secLayout("hero");
-    var heroMediaH = hl.mediaHeight > 0 ? parseInt(hl.mediaHeight, 10) : 520;
+    var heroFrameStyle = (hl.mediaHeight > 0 && hl.mediaHeight !== 520 && hl.mediaHeight !== 340)
+      ? "height:" + parseInt(hl.mediaHeight, 10) + "px"
+      : "aspect-ratio:1/1";
 
     return (
       '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 home-section-pad' + sectionVisClass("hero") + '" style="' + sectionStyle("hero") + '">' +
         '<div class="hp-container" style="' + containerStyle("hero") + '">' +
-          '<div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">' +
-            '<div class="lg:col-span-6 space-y-6">' +
+          '<div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">' +
+            '<div class="lg:col-span-7 space-y-6">' +
               (h.badge ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.22em]" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full home-live-dot" style="background:var(--hp-primary)"></span>' + esc(h.badge) + '</div>' : '') +
               '<h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">' +
                 esc(h.headlineStart) + ' <span class="home-gradient-text">' + esc(h.headlineHighlight) + '</span> ' + esc(h.headlineEnd) +
@@ -382,19 +384,19 @@
               '</div>' +
               '<div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
             '</div>' +
-            '<div class="lg:col-span-6">' +
-              '<div class="home-card p-4 sm:p-5 space-y-4">' +
+            '<div class="lg:col-span-5 flex lg:justify-end">' +
+              '<div class="home-card w-full max-w-[490px] p-4 space-y-3.5">' +
                 '<div class="flex flex-wrap gap-2">' + tabsHtml + '</div>' +
-                '<div class="relative rounded-2xl overflow-hidden border border-white/10 bg-[#050505] flex items-center justify-center" style="height:' + heroMediaH + 'px">' +
-                  '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-contain object-center" />' +
-                  '<div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/95 via-black/55 to-transparent pointer-events-none"></div>' +
-                  '<div class="absolute inset-x-0 bottom-0 p-5 text-left">' +
+                '<div class="relative rounded-2xl overflow-hidden border border-white/10 bg-[#050505] w-full" style="' + heroFrameStyle + '">' +
+                  '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-cover object-center" />' +
+                  '<div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none"></div>' +
+                  '<div class="absolute inset-x-0 bottom-0 p-4 text-left">' +
                     '<p class="text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
-                    '<p class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
-                    '<p class="text-xs text-zinc-300 mt-1">' + esc(activeDisc.subtitle) + '</p>' +
+                    '<p class="font-headline text-base sm:text-lg font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
+                    '<p class="text-[11px] text-zinc-300 mt-0.5">' + esc(activeDisc.subtitle) + '</p>' +
                   '</div>' +
                 '</div>' +
-                '<div class="grid grid-cols-3 gap-2.5">' + statsHtml + '</div>' +
+                '<div class="grid grid-cols-3 gap-2">' + statsHtml + '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
