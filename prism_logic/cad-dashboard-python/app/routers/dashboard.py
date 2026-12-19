@@ -3,7 +3,7 @@ import io
 from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Body, Depends, Form, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from app.auth import get_current_user, require_user_or_redirect
 from app.config import BASE_DIR
@@ -26,6 +26,15 @@ from app.supabase_client import SupabaseError, sb
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+@router.get("/dashboard")
+async def dashboard_redirect(request: Request):
+    user = get_current_user(request)
+    role = str(((user or {}).get("user_metadata") or {}).get("role") or "").lower()
+    if user and role == "designer":
+        return RedirectResponse(url="/designer", status_code=302)
+    return RedirectResponse(url="/", status_code=302)
 
 
 @router.get("/")
