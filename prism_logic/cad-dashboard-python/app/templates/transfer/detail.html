@@ -35,6 +35,29 @@
         <button type="button" onclick="payWith('stripe')" class="px-6 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-black text-xs uppercase tracking-widest cursor-pointer">Pay with Stripe</button>
       </div>
     </div>
+    {% elif is_chunked and chunk_urls %}
+    <div class="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-4">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <p class="text-xs text-emerald-300 font-bold uppercase tracking-widest">Ready for Instant Download</p>
+          <p class="text-[11px] text-neutral-400 font-mono mt-0.5">{{ chunk_urls|length }}-part high-speed stream • {{ file_size_mb }} MB</p>
+        </div>
+        <button type="button" id="chunked-dl-btn" onclick="downloadChunkedFile()"
+          class="electric-gradient text-black px-8 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl cursor-pointer disabled:opacity-60">
+          Download File
+        </button>
+      </div>
+      <div id="chunked-dl-progress" class="hidden space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span id="chunked-dl-label" class="text-emerald-300">Downloading...</span>
+          <span id="chunked-dl-pct" class="text-white font-bold">0%</span>
+        </div>
+        <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+          <div id="chunked-dl-bar" class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+        </div>
+      </div>
+      <p id="chunked-dl-error" class="hidden text-xs font-bold text-red-400"></p>
+    </div>
     {% elif download_url %}
     <div class="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
       <p class="text-xs text-emerald-300 font-bold uppercase tracking-widest">Ready for Instant Download</p>
@@ -54,6 +77,80 @@
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+const CHUNK_URLS = {{ (chunk_urls or []) | tojson }};
+const CHUNK_FILE_NAME = {{ (display_name or 'download') | tojson }};
+const CHUNK_MIME_TYPE = {{ (chunk_mime_type or 'application/octet-stream') | tojson }};
+const TRANSFER_ID = {{ (transfer.id if transfer else '') | tojson }};
+
+async function downloadChunkedFile() {
+  const btn = document.getElementById("chunked-dl-btn");
+  const wrap = document.getElementById("chunked-dl-progress");
+  const lbl = document.getElementById("chunked-dl-label");
+  const pctEl = document.getElementById("chunked-dl-pct");
+  const bar = document.getElementById("chunked-dl-bar");
+  const errEl = document.getElementById("chunked-dl-error");
+  if (!CHUNK_URLS.length) return;
+
+  btn.disabled = true;
+  btn.textContent = "Downloading...";
+  errEl.classList.add("hidden");
+  wrap.classList.remove("hidden");
+
+  try {
+    const totalBytes = CHUNK_URLS.reduce((s, c) => s + (Number(c.size) || 0), 0);
+    let receivedBytes = 0;
+    const parts = [];
+
+    for (let i = 0; i < CHUNK_URLS.length; i++) {
+      lbl.textContent = `Downloading part ${i + 1}/${CHUNK_URLS.length}...`;
+      const resp = await fetch(CHUNK_URLS[i].url);
+      if (!resp.ok) throw new Error(`Failed to fetch part ${i + 1} (${resp.status})`);
+      const reader = resp.body ? resp.body.getReader() : null;
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+          receivedBytes += value.byteLength;
+          if (totalBytes > 0) {
+            const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
+            bar.style.width = `${pct}%`;
+            pctEl.textContent = `${pct}%`;
+          }
+        }
+      } else {
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        parts.push(buf);
+        receivedBytes += buf.byteLength;
+        const pct = Math.round(((i + 1) / CHUNK_URLS.length) * 100);
+        bar.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+      }
+    }
+
+    lbl.textContent = "Reassembling file...";
+    bar.style.width = "100%";
+    pctEl.textContent = "100%";
+    const blob = new Blob(parts, { type: CHUNK_MIME_TYPE });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = CHUNK_FILE_NAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+
+    fetch(`/api/transfer/${encodeURIComponent(TRANSFER_ID)}/track-download`, { method: "POST" }).catch(() => {});
+    lbl.textContent = "Download complete!";
+  } catch (err) {
+    errEl.textContent = err?.message || "Download failed. Please refresh and try again.";
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Download File";
+  }
+}
+
 async function payWith(method) {
   const res = await fetch("/api/checkout-transfer", {
     method: "POST",

@@ -346,6 +346,18 @@ class SupabaseClient:
             "path": clean_path,
         }
 
+    def download_storage_file(self, bucket: str, path: str) -> bytes:
+        clean_path = path.lstrip("/")
+        encoded = self._encode_storage_path(clean_path)
+        resp = requests.get(
+            f"{self.url}/storage/v1/object/{bucket}/{encoded}",
+            headers=self._auth_headers(use_admin=True),
+            timeout=30,
+        )
+        if not resp.ok:
+            raise SupabaseError(f"Storage download {bucket}/{clean_path} failed: {resp.text}")
+        return resp.content
+
     def delete_storage_file(self, bucket: str, path: str) -> None:
         if not path:
             return

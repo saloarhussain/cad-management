@@ -632,7 +632,10 @@
     });
   }
 
-  function putDirectWithProgress(uploadUrl, fileBlob, contentType) {
+  var CHUNK_SIZE = 25 * 1024 * 1024; // 25 MB per chunk (safely under Supabase 50 MB limit)
+  var CHUNK_THRESHOLD = 35 * 1024 * 1024; // Automatically chunk files larger than 35 MB
+
+  function putDirectWithProgress(uploadUrl, fileBlob, contentType, onProgress) {
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
       var startTs = Date.now();
@@ -642,11 +645,15 @@
 
       xhr.upload.onprogress = function (ev) {
         if (ev.lengthComputable) {
-          var pct = Math.round((ev.loaded / ev.total) * 100);
           var elapsed = Math.max(0.1, (Date.now() - startTs) / 1000);
           var speed = (ev.loaded / (1024 * 1024) / elapsed).toFixed(1);
-          progBar.style.width = pct + "%";
-          progMeta.textContent = pct + "% • " + speed + " MB/s";
+          if (onProgress) {
+            onProgress(ev.loaded, ev.total, speed);
+          } else {
+            var pct = Math.round((ev.loaded / ev.total) * 100);
+            progBar.style.width = pct + "%";
+            progMeta.textContent = pct + "% • " + speed + " MB/s";
+          }
         }
       };
 
@@ -781,34 +788,99 @@
 
       var data;
       try {
-        progLabel.textContent = "Initializing encrypted upload...";
-        var initRes = await fetch("/api/transfer/create-upload-url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: finalName,
-            price: price,
-            requirePayment: requirePayment,
-            applyWatermark: applyWatermark
-          })
-        });
-        var initData = await parseJsonSafe(initRes);
-        if (!initRes.ok || !initData.success) {
-          throw new Error(initData.error || "Could not initialize upload.");
-        }
+        var totalSize = fileBlob.size || 0;
+        var finalTransferId, finalPath, finalStoredName;
 
-        progLabel.textContent = "Uploading " + finalName + "...";
-        await putDirectWithProgress(initData.uploadUrl, fileBlob, contentType);
+        if (totalSize > CHUNK_THRESHOLD) {
+          var chunkCount = Math.ceil(totalSize / CHUNK_SIZE);
+          progLabel.textContent = "Preparing " + chunkCount + "-part encrypted upload...";
+          var cInitRes = await fetch("/api/transfer/create-chunked-upload-urls", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fileName: finalName,
+              fileSize: totalSize,
+              chunkCount: chunkCount,
+              price: price,
+              requirePayment: requirePayment,
+              applyWatermark: applyWatermark
+            })
+          });
+          var cInitData = await parseJsonSafe(cInitRes);
+          if (!cInitRes.ok || !cInitData.success) {
+            throw new Error(cInitData.error || "Could not initialize large-file upload.");
+          }
+
+          var uploadedBytesBefore = 0;
+          var manifestChunks = [];
+          var overallStartTs = Date.now();
+          for (var ci = 0; ci < cInitData.chunks.length; ci++) {
+            var partInfo = cInitData.chunks[ci];
+            var startByte = ci * CHUNK_SIZE;
+            var endByte = Math.min(totalSize, startByte + CHUNK_SIZE);
+            var sliceBlob = fileBlob.slice(startByte, endByte);
+
+            progLabel.textContent = "Uploading part " + (ci + 1) + "/" + chunkCount + " • " + finalName;
+            await putDirectWithProgress(partInfo.uploadUrl, sliceBlob, "application/octet-stream", function (loaded) {
+              var sent = uploadedBytesBefore + loaded;
+              var pct = Math.min(99, Math.round((sent / totalSize) * 100));
+              var elapsedAll = Math.max(0.1, (Date.now() - overallStartTs) / 1000);
+              var avgSpeed = (sent / (1024 * 1024) / elapsedAll).toFixed(1);
+              progBar.style.width = pct + "%";
+              progMeta.textContent = pct + "% • " + avgSpeed + " MB/s";
+            });
+            uploadedBytesBefore += sliceBlob.size;
+            manifestChunks.push({ path: partInfo.path, size: sliceBlob.size });
+          }
+
+          progLabel.textContent = "Writing transfer manifest...";
+          var manifestPayload = JSON.stringify({
+            version: 1,
+            fileName: finalName,
+            mimeType: contentType,
+            totalSize: totalSize,
+            chunks: manifestChunks
+          });
+          var manifestBlob = new Blob([manifestPayload], { type: "application/json" });
+          await putDirectWithProgress(cInitData.manifestUploadUrl, manifestBlob, "application/json");
+
+          finalTransferId = cInitData.transferId;
+          finalPath = cInitData.manifestPath;
+          finalStoredName = cInitData.storedName;
+        } else {
+          progLabel.textContent = "Initializing encrypted upload...";
+          var initRes = await fetch("/api/transfer/create-upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fileName: finalName,
+              price: price,
+              requirePayment: requirePayment,
+              applyWatermark: applyWatermark
+            })
+          });
+          var initData = await parseJsonSafe(initRes);
+          if (!initRes.ok || !initData.success) {
+            throw new Error(initData.error || "Could not initialize upload.");
+          }
+
+          progLabel.textContent = "Uploading " + finalName + "...";
+          await putDirectWithProgress(initData.uploadUrl, fileBlob, contentType);
+
+          finalTransferId = initData.transferId;
+          finalPath = initData.path;
+          finalStoredName = initData.storedName;
+        }
 
         progLabel.textContent = "Finalizing encrypted link...";
         var doneRes = await fetch("/api/transfer/complete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            transferId: initData.transferId,
-            path: initData.path,
-            storedName: initData.storedName,
-            fileSize: fileBlob.size || 0,
+            transferId: finalTransferId,
+            path: finalPath,
+            storedName: finalStoredName,
+            fileSize: totalSize,
             contentType: contentType,
             recipient: recipient,
             price: price,

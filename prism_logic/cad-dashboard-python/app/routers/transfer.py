@@ -189,6 +189,53 @@ async def create_transfer_upload_url(request: Request, payload: dict = Body(...)
         return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
 
 
+@router.post("/api/transfer/create-chunked-upload-urls")
+async def create_chunked_transfer_upload_urls(request: Request, payload: dict = Body(...)):
+    user = get_current_user(request)
+    raw_name = str(payload.get("fileName") or "upload").strip()
+    chunk_count = int(payload.get("chunkCount") or 0)
+    require_payment = bool(payload.get("requirePayment"))
+    try:
+        price = float(payload.get("price") or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    apply_watermark = bool(payload.get("applyWatermark", True))
+
+    if require_payment and price > 0 and not user:
+        return JSONResponse({"success": False, "error": "Login required for paid transfers."}, status_code=401)
+    if chunk_count < 1 or chunk_count > 40:
+        return JSONResponse({"success": False, "error": "Invalid chunk count (must be 1–40, up to 1 GB)."}, status_code=400)
+
+    safe_name = _sanitize_storage_filename(raw_name)
+    stored_name = f"{raw_name} [WATERMARKED]" if apply_watermark and not raw_name.endswith("[WATERMARKED]") else raw_name
+    transfer_id = str(uuid.uuid4())
+    folder = user["id"] if user else "public"
+    base_path = f"{folder}/{transfer_id}_{safe_name}"
+
+    try:
+        chunks: List[Dict[str, str]] = []
+        for idx in range(chunk_count):
+            part_path = f"{base_path}.part{idx:03d}"
+            signed_part = sb.create_signed_upload_url("file-transfers", part_path)
+            chunks.append({
+                "index": str(idx),
+                "path": signed_part["path"],
+                "uploadUrl": signed_part["upload_url"],
+            })
+        manifest_path = f"{base_path}.manifest.json"
+        signed_manifest = sb.create_signed_upload_url("file-transfers", manifest_path)
+        return JSONResponse({
+            "success": True,
+            "transferId": transfer_id,
+            "storedName": stored_name,
+            "chunks": chunks,
+            "manifestPath": signed_manifest["path"],
+            "manifestUploadUrl": signed_manifest["upload_url"],
+        })
+    except Exception as exc:
+        return JSONResponse({"success": False, "error": str(exc)}, status_code=500)
+
+
 @router.post("/api/transfer/complete")
 async def complete_transfer(request: Request, payload: dict = Body(...)):
     user = get_current_user(request)
@@ -296,8 +343,21 @@ async def delete_transfer(transfer_id: str, user: dict = Depends(require_user_or
         )
         sb.delete("file_transfers", filters={"id": f"eq.{transfer_id}", "uploader_id": f"eq.{user['id']}"})
         if rows and rows[0].get("file_path"):
+            fp = str(rows[0]["file_path"])
+            if fp.endswith(".manifest.json"):
+                try:
+                    raw_manifest = sb.download_storage_file("file-transfers", fp)
+                    manifest = json.loads(raw_manifest.decode("utf-8"))
+                    for ch in manifest.get("chunks") or []:
+                        if isinstance(ch, dict) and ch.get("path"):
+                            try:
+                                sb.delete_storage_file("file-transfers", str(ch["path"]))
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
             try:
-                sb.delete_storage_file("file-transfers", str(rows[0]["file_path"]))
+                sb.delete_storage_file("file-transfers", fp)
             except Exception:
                 pass
         return JSONResponse({"success": True})
@@ -328,8 +388,32 @@ async def transfer_download_page(
     price = float(transfer.get("price") or 0)
     is_paid = success == "true"
     requires_payment = price > 0 and not is_paid
-    display_name = str(transfer.get("file_name") or "file").replace(" [WATERMARKED]", "")
-    signed_url = sb.create_signed_url("file-transfers", str(transfer.get("file_path") or ""), expires_in=3600)
+    display_name = str(transfer.get("file_name") or "file").replace(" [WATERMARKED]", "").replace("[WATERMARKED]", "").strip()
+    file_path = str(transfer.get("file_path") or "")
+    is_chunked = False
+    chunk_urls: List[Dict[str, Any]] = []
+    chunk_mime_type = str(transfer.get("mime_type") or "application/octet-stream")
+    signed_url = ""
+
+    if file_path.endswith(".manifest.json"):
+        try:
+            raw_manifest = sb.download_storage_file("file-transfers", file_path)
+            manifest = json.loads(raw_manifest.decode("utf-8"))
+            chunk_mime_type = str(manifest.get("mimeType") or chunk_mime_type)
+            for ch in manifest.get("chunks") or []:
+                if isinstance(ch, dict) and ch.get("path"):
+                    c_url = sb.create_signed_url("file-transfers", str(ch["path"]), expires_in=3600)
+                    if c_url:
+                        chunk_urls.append({
+                            "url": c_url,
+                            "size": int(ch.get("size") or 0),
+                        })
+            is_chunked = bool(chunk_urls)
+        except Exception:
+            is_chunked = False
+            chunk_urls = []
+    else:
+        signed_url = sb.create_signed_url("file-transfers", file_path, expires_in=3600)
 
     uploader_methods: List[Dict[str, Any]] = []
     if transfer.get("uploader_id"):
@@ -357,6 +441,9 @@ async def transfer_download_page(
             "requires_payment": requires_payment,
             "price": price,
             "download_url": signed_url,
+            "is_chunked": is_chunked,
+            "chunk_urls": chunk_urls,
+            "chunk_mime_type": chunk_mime_type,
             "uploader_methods": uploader_methods,
             "error_title": "Link Expired" if is_expired else None,
         },
