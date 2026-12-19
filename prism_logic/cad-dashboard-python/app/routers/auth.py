@@ -341,6 +341,6 @@ async def auth_callback(
 @router.post("/auth/logout")
 @router.get("/auth/logout")
 async def logout():
-    resp = RedirectResponse(url="/auth/login", status_code=303)
+    resp = RedirectResponse(url="/", status_code=303)
     clear_session_cookie(resp)
     return resp

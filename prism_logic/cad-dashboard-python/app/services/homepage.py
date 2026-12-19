@@ -57,10 +57,10 @@ DEFAULT_HOMEPAGE_CONFIG: Dict[str, Any] = {
     },
     "layout": {
         "brand": {**DEFAULT_SECTION_LAYOUT},
-        "hero": {**DEFAULT_SECTION_LAYOUT, "mediaHeight": 340},
+        "hero": {**DEFAULT_SECTION_LAYOUT, "mediaHeight": 520},
         "software": {**DEFAULT_SECTION_LAYOUT},
         "features": {**DEFAULT_SECTION_LAYOUT, "columns": 3},
-        "industries": {**DEFAULT_SECTION_LAYOUT, "columns": 4, "mediaHeight": 176},
+        "industries": {**DEFAULT_SECTION_LAYOUT, "columns": 4, "mediaHeight": 220},
         "workflow": {**DEFAULT_SECTION_LAYOUT, "columns": 4},
         "spotlight": {**DEFAULT_SECTION_LAYOUT, "mediaHeight": 340},
         "footer": {**DEFAULT_SECTION_LAYOUT},
