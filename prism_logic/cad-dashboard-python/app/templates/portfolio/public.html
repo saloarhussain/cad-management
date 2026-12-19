@@ -11,7 +11,7 @@
 {% set loc_text = (designer.location if designer and designer.location else 'Global • Remote') %}
 {% set tz_text = (designer.timezone if designer and designer.timezone else 'UTC') %}
 
-{% block title %}{{ display_name }} | CADONCE Studio Archive{% endblock %}
+{% block title %}{{ display_name }} | CADONCE{% endblock %}
 
 {% block head_extra %}
 <style>
@@ -47,18 +47,13 @@
     <div class="w-full px-3 sm:px-8 xl:px-12 py-4 sm:py-6 flex flex-col gap-4 sm:gap-6 relative z-10">
       <!-- Top Navigation Bar -->
       <div class="flex items-center justify-between gap-2 sm:gap-4 border-b border-[#282D3C]/80 pb-3.5 sm:pb-4">
-        <a href="/" class="flex items-center gap-2 sm:gap-3 group shrink-0">
-          <div class="size-8 sm:size-9 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_16px_rgba(245,158,11,0.35)] shrink-0 group-hover:scale-105 transition-transform">
-            <span class="material-symbols-outlined text-black font-black text-lg sm:text-xl leading-none">architecture</span>
+        <a href="/" class="flex items-center gap-3 group shrink-0">
+          <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0 group-hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
           </div>
-          <div class="flex flex-col">
-            <span class="font-headline font-black text-base sm:text-lg text-white tracking-tighter uppercase italic leading-none">
-              CAD<span class="text-[#F59E0B]">ONCE</span>
-            </span>
-            <span class="text-[8px] sm:text-[9px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">
-              Studio Archive
-            </span>
-          </div>
+          <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+            CAD<span class="text-[#F59E0B]">ONCE</span>
+          </span>
         </a>
 
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -443,16 +438,13 @@
 <div id="pf-lightbox" class="hidden fixed inset-0 z-50 bg-[#08090C] text-[#e3e2e7] font-sans antialiased overflow-hidden flex-col h-screen max-h-screen">
   <header class="shrink-0 w-full z-40 bg-[#14161E]/95 backdrop-blur-xl border-b border-[#282D3C]">
     <div class="h-16 md:h-20 w-full px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-6">
-      <button type="button" onclick="window.pfCloseLightbox()" class="flex items-center gap-2 sm:gap-3 group shrink-0 cursor-pointer text-left">
-        <div class="size-8 sm:size-9 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_16px_rgba(245,158,11,0.35)] shrink-0 group-hover:scale-105 transition-transform">
-          <span class="material-symbols-outlined text-black font-black text-lg sm:text-xl leading-none">architecture</span>
+      <button type="button" onclick="window.pfCloseLightbox()" class="flex items-center gap-3 group shrink-0 cursor-pointer text-left">
+        <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0 group-hover:scale-105 transition-transform">
+          <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
-        <div class="flex flex-col">
-          <span class="font-headline font-black text-base sm:text-lg text-white tracking-tighter uppercase italic leading-none">
-            CAD<span class="text-[#F59E0B]">ONCE</span>
-          </span>
-          <span class="text-[8px] sm:text-[9px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">Studio Archive</span>
-        </div>
+        <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </span>
       </button>
 
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">

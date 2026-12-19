@@ -19,18 +19,13 @@
     <div class="md:hidden flex items-center gap-1.5 sm:gap-3">
       <a href="{{ '/designer' if _is_designer else '/' }}" class="flex items-center gap-2.5 active:scale-95 transition-transform">
         {% if active_nav == 'home' %}
-        <div class="size-9 bg-[#F59E0B] rounded-[10px] flex items-center justify-center text-black shadow-[0_0_15px_rgba(252,224,3,0.3)] shrink-0">
-          <span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
+        <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0">
+          <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
         {% endif %}
-        <div class="flex flex-col">
-          <span class="font-headline font-black tracking-tighter uppercase text-white text-sm sm:text-base italic leading-none">
-            CAD<span class="text-[#F59E0B]">ONCE</span>
-          </span>
-          <span class="text-[#F59E0B] text-[8px] font-bold mt-0.5 drop-shadow-[0_0_100px_rgba(252,224,3,0.5)] leading-none">
-            {{ 'For Designers' if _is_designer else 'For Organizations' }}
-          </span>
-        </div>
+        <span class="font-headline font-black tracking-tighter uppercase text-white text-lg italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </span>
       </a>
     </div>
     </div>
