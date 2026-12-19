@@ -166,7 +166,10 @@ def compute_dashboard_context(
     earnings_view: str = "MONTHLY",
     earnings_year: Optional[int] = None,
 ) -> Dict[str, Any]:
-    projects = db.get("projects") or []
+    projects = [
+        p for p in (db.get("projects") or [])
+        if str(p.get("status") or "").strip().lower() != "direct message"
+    ]
     clients = db.get("clients") or []
     designers = db.get("designers") or []
     products = db.get("products") or []

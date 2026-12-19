@@ -133,6 +133,8 @@ async def projects_list_page(
     enriched: List[Dict[str, Any]] = []
     for p in projects:
         status_str = str(p.get("status") or "Pending")
+        if status_str.strip().lower() == "direct message":
+            continue
         is_comp = status_str == "Completed"
         if active_tab == "completed" and not is_comp:
             continue
