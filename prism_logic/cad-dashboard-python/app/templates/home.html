@@ -21,7 +21,9 @@
 </style>
 <style id="hp-custom-css">{{ (_theme.customCss or '') | safe }}</style>
 <style>
-  html { scroll-behavior: smooth; }
+  html, body { scroll-behavior: smooth; overflow-x: hidden; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   .home-canvas {
     background-color: var(--hp-bg);
     background-image:
@@ -51,6 +53,23 @@
     margin-right: auto;
     padding-left: var(--hp-side-pad);
     padding-right: var(--hp-side-pad);
+  }
+  @media (max-width: 639px) {
+    .hp-container {
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+    }
+    .home-section-pad {
+      padding-top: 2.25rem !important;
+      padding-bottom: 2.25rem !important;
+    }
+    .hp-hero-pad {
+      padding-top: 1.75rem !important;
+      padding-bottom: 2.25rem !important;
+    }
+    .hp-spotlight-media {
+      min-height: 220px !important;
+    }
   }
   .hp-scale-root {
     font-size: calc(16px * var(--hp-font-scale));
@@ -165,16 +184,16 @@
 
   <!-- Sticky Navigation Bar -->
   <header id="hp-header" data-hp-section="brand" data-hp-label="Edit Header & Brand" class="sticky top-0 z-50 backdrop-blur-xl border-b border-white/[0.06]" style="background-color: color-mix(in srgb, var(--hp-bg) 85%, transparent);">
-    <div id="hp-header-inner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-3 shrink-0">
+    <div id="hp-header-inner" class="hp-container py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
+      <a href="/" class="flex items-center gap-2 sm:gap-3 shrink-0">
         {% if _brand.logoUrl %}
-        <img src="{{ _brand.logoUrl }}" alt="{{ (_brand.prefix or '') ~ (_brand.accent or '') }}" class="size-10 rounded-xl object-cover border border-white/15" />
+        <img src="{{ _brand.logoUrl }}" alt="{{ (_brand.prefix or '') ~ (_brand.accent or '') }}" class="size-8 sm:size-10 rounded-xl object-cover border border-white/15" />
         {% else %}
-        <div class="size-10 rounded-xl flex items-center justify-center text-black shadow-lg" style="background-color: var(--hp-primary);">
-          <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
+        <div class="size-8 sm:size-10 rounded-xl flex items-center justify-center text-black shadow-lg" style="background-color: var(--hp-primary);">
+          <span class="material-symbols-outlined text-black font-black text-lg sm:text-xl leading-none">architecture</span>
         </div>
         {% endif %}
-        <span class="font-headline font-black text-lg text-white tracking-tighter uppercase italic leading-none">
+        <span class="font-headline font-black text-base sm:text-lg text-white tracking-tighter uppercase italic leading-none">
           {{ _brand.prefix or 'CAD' }}<span class="home-accent-text">{{ _brand.accent or 'ONCE' }}</span>
         </span>
       </a>
@@ -185,15 +204,16 @@
         {% endfor %}
       </nav>
 
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {% if is_authenticated %}
-        <a href="/" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-widest">Dashboard</a>
+        <a href="/" class="home-cta-primary px-3 sm:px-5 py-2 sm:py-2.5 font-black text-[10px] sm:text-xs uppercase tracking-wider whitespace-nowrap">Dashboard</a>
         {% else %}
-        <a href="/auth/login" class="home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">Sign In</a>
-        <a href="/auth/signup" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-wider">Get Started</a>
+        <a href="/auth/login" class="hidden sm:inline-flex home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition whitespace-nowrap">Sign In</a>
+        <a href="/auth/signup" class="home-cta-primary px-3 sm:px-5 py-2 sm:py-2.5 font-black text-[10px] sm:text-xs uppercase tracking-wider whitespace-nowrap">Get Started</a>
         {% endif %}
       </div>
     </div>
+    <div id="hp-mobile-nav" class="hidden lg:hidden border-t border-white/[0.06] bg-[#090806]/95 backdrop-blur-xl px-4 py-3"></div>
   </header>
 
   <!-- Dynamic Section Stack -->
@@ -308,28 +328,56 @@
       if (bl.minHeight > 0) hdr.style.minHeight = parseInt(bl.minHeight, 10) + "px";
       else hdr.style.minHeight = "";
     }
-    el.className = "hp-container py-3.5 flex items-center justify-between gap-4";
+    el.className = "hp-container py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4";
     el.setAttribute("style", containerStyle("brand"));
     if (b.pageTitle) document.title = b.pageTitle;
     var logoHtml = b.logoUrl
-      ? '<img src="' + esc(safeUrl(b.logoUrl)) + '" alt="' + esc((b.prefix || "") + (b.accent || "")) + '" class="size-10 rounded-xl object-cover border border-white/15" />'
-      : '<div class="size-10 rounded-xl flex items-center justify-center text-black shadow-lg" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span></div>';
-    var navHtml = (b.navLinks || []).map(function (l) {
-      return '<a href="' + esc(safeUrl(l.url)) + '" class="hover:text-white transition">' + esc(l.label) + '</a>';
+      ? '<img src="' + esc(safeUrl(b.logoUrl)) + '" alt="' + esc((b.prefix || "") + (b.accent || "")) + '" class="size-8 sm:size-10 rounded-xl object-cover border border-white/15 shrink-0" />'
+      : '<div class="size-8 sm:size-10 rounded-xl flex items-center justify-center text-black shadow-lg shrink-0" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-lg sm:text-xl leading-none">architecture</span></div>';
+    var navLinks = Array.isArray(b.navLinks) ? b.navLinks : [];
+    var navHtml = navLinks.map(function (l) {
+      return '<a href="' + esc(safeUrl(l.url)) + '" class="hover:text-white transition whitespace-nowrap">' + esc(l.label) + '</a>';
     }).join("");
     var authHtml = IS_AUTHENTICATED
-      ? '<a href="/" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-widest">Dashboard</a>'
-      : '<a href="/auth/login" class="home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">Sign In</a>' +
-        '<a href="/auth/signup" class="home-cta-primary px-5 py-2.5 font-black text-xs uppercase tracking-wider">Get Started</a>';
+      ? '<a href="/" class="home-cta-primary px-3 sm:px-5 py-2 sm:py-2.5 font-black text-[10px] sm:text-xs uppercase tracking-wider whitespace-nowrap">Dashboard</a>'
+      : '<a href="/auth/login" class="hidden sm:inline-flex home-btn-secondary px-4 py-2.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition whitespace-nowrap">Sign In</a>' +
+        '<a href="/auth/signup" class="home-cta-primary px-3 sm:px-5 py-2 sm:py-2.5 font-black text-[10px] sm:text-xs uppercase tracking-wider whitespace-nowrap">Get Started</a>';
+    var menuBtnHtml = (navLinks.length || !IS_AUTHENTICATED)
+      ? '<button type="button" id="hp-menu-toggle" aria-label="Toggle Menu" class="lg:hidden inline-flex items-center justify-center size-8 rounded-lg bg-white/[0.05] border border-white/10 text-zinc-200 shrink-0 cursor-pointer"><span class="material-symbols-outlined text-[18px] leading-none">menu</span></button>'
+      : '';
 
     el.innerHTML =
-      '<a href="/" class="flex items-center gap-3 shrink-0">' + logoHtml +
-        '<span class="font-headline font-black text-xl text-white tracking-tighter uppercase italic leading-none">' +
+      '<a href="/" class="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">' + logoHtml +
+        '<span class="font-headline font-black text-base sm:text-lg text-white tracking-tighter uppercase italic leading-none">' +
           esc(b.prefix || "CAD") + '<span class="home-accent-text">' + esc(b.accent || "ONCE") + '</span>' +
         '</span>' +
       '</a>' +
       '<nav class="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">' + navHtml + '</nav>' +
-      '<div class="flex items-center gap-2.5 shrink-0">' + authHtml + '</div>';
+      '<div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">' + authHtml + menuBtnHtml + '</div>';
+
+    var mobileNav = document.getElementById("hp-mobile-nav");
+    if (mobileNav) {
+      var mobAuth = IS_AUTHENTICATED
+        ? ''
+        : '<div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-white/[0.07]">' +
+            '<a href="/auth/login" class="hp-mob-link px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-200 text-center">Sign In</a>' +
+            '<a href="/auth/signup" class="hp-mob-link home-cta-primary px-3 py-2.5 text-[11px] font-black uppercase tracking-wider text-center">Get Started</a>' +
+          '</div>';
+      mobileNav.innerHTML = '<nav class="grid grid-cols-2 gap-2">' + navLinks.map(function (l) {
+        return '<a href="' + esc(safeUrl(l.url)) + '" class="hp-mob-link px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07] text-[11px] font-bold uppercase tracking-wider text-zinc-200 text-center hover:text-white transition">' + esc(l.label) + '</a>';
+      }).join("") + '</nav>' + mobAuth;
+      mobileNav.classList.add("hidden");
+      mobileNav.querySelectorAll(".hp-mob-link").forEach(function (a) {
+        a.addEventListener("click", function () { mobileNav.classList.add("hidden"); });
+      });
+    }
+    var menuToggle = document.getElementById("hp-menu-toggle");
+    if (menuToggle && mobileNav) {
+      menuToggle.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        mobileNav.classList.toggle("hidden");
+      });
+    }
   }
 
   function renderHero(hero) {
@@ -343,20 +391,20 @@
 
     var metricsHtml = (h.metrics || []).map(function (m) {
       var cls = m.color === "primary" ? "home-accent-text" : (m.color === "secondary" ? "home-secondary-text" : "text-white");
-      return '<div><p class="font-mono text-xl sm:text-2xl font-black ' + cls + '">' + esc(m.value) + '</p>' +
-        '<p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">' + esc(m.label) + '</p></div>';
+      return '<div class="text-center sm:text-left"><p class="font-mono text-lg sm:text-2xl font-black ' + cls + '">' + esc(m.value) + '</p>' +
+        '<p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5 leading-tight">' + esc(m.label) + '</p></div>';
     }).join("");
 
     var tabsHtml = discs.map(function (d) {
       var active = d.key === activeDisc.key ? " is-active" : " text-zinc-400 hover:text-white";
-      return '<button type="button" data-disc="' + esc(d.key) + '" class="disc-tab' + active + ' px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition">' + esc(d.tabLabel || d.kicker) + '</button>';
+      return '<button type="button" data-disc="' + esc(d.key) + '" class="disc-tab' + active + ' shrink-0 whitespace-nowrap px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer transition">' + esc(d.tabLabel || d.kicker) + '</button>';
     }).join("");
 
     var statsHtml = (activeDisc.stats || []).map(function (s, idx) {
       var cls = idx === 0 ? "home-accent-text" : (idx === 2 ? "home-secondary-text" : "text-white");
-      return '<div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">' +
-        '<p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">' + esc(s.label) + '</p>' +
-        '<p class="font-mono text-xs sm:text-sm font-black mt-0.5 ' + cls + '">' + esc(s.value) + '</p></div>';
+      return '<div class="rounded-xl bg-black/50 border border-white/[0.07] p-2 sm:p-3 text-center">' +
+        '<p class="text-[8px] sm:text-[9px] font-bold uppercase tracking-widest text-zinc-500">' + esc(s.label) + '</p>' +
+        '<p class="font-mono text-[11px] sm:text-sm font-black mt-0.5 ' + cls + '">' + esc(s.value) + '</p></div>';
     }).join("");
 
     var pLabel = IS_AUTHENTICATED ? "Open Dashboard" : (h.primaryCtaLabel || "Launch Organization");
@@ -367,36 +415,36 @@
       : "aspect-ratio:1/1";
 
     return (
-      '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 home-section-pad' + sectionVisClass("hero") + '" style="' + sectionStyle("hero") + '">' +
+      '<section data-hp-section="hero" data-hp-label="Edit Hero" class="relative z-10 home-section-pad hp-hero-pad' + sectionVisClass("hero") + '" style="' + sectionStyle("hero") + '">' +
         '<div class="hp-container" style="' + containerStyle("hero") + '">' +
-          '<div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">' +
-            '<div class="lg:col-span-7 space-y-6">' +
-              (h.badge ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.22em]" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full home-live-dot" style="background:var(--hp-primary)"></span>' + esc(h.badge) + '</div>' : '') +
-              '<h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">' +
+          '<div class="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">' +
+            '<div class="lg:col-span-7 space-y-4 sm:space-y-6 min-w-0">' +
+              (h.badge ? '<div class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.22em] max-w-full" style="background:color-mix(in srgb,var(--hp-primary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-primary) 30%,transparent);color:var(--hp-primary)"><span class="w-1.5 h-1.5 rounded-full shrink-0 home-live-dot" style="background:var(--hp-primary)"></span><span class="truncate">' + esc(h.badge) + '</span></div>' : '') +
+              '<h1 class="font-headline text-[2rem] sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.06] sm:leading-[1.02]">' +
                 esc(h.headlineStart) + ' <span class="home-gradient-text">' + esc(h.headlineHighlight) + '</span> ' + esc(h.headlineEnd) +
               '</h1>' +
-              '<p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">' + esc(h.subtitle) + '</p>' +
-              '<div class="flex flex-wrap gap-3.5 pt-1">' +
-                '<a href="' + esc(pUrl) + '" class="home-cta-primary px-7 py-4 font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">' +
+              '<p class="text-zinc-400 text-sm sm:text-lg leading-relaxed max-w-xl">' + esc(h.subtitle) + '</p>' +
+              '<div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3.5 pt-1">' +
+                '<a href="' + esc(pUrl) + '" class="home-cta-primary w-full sm:w-auto justify-center px-5 sm:px-7 py-3.5 sm:py-4 font-black text-xs uppercase tracking-[0.14em] sm:tracking-[0.16em] inline-flex items-center gap-2 whitespace-nowrap">' +
                   '<span class="material-symbols-outlined text-lg">' + (IS_AUTHENTICATED ? "dashboard" : "rocket_launch") + '</span>' + esc(pLabel) +
                 '</a>' +
-                (h.secondaryCtaLabel ? '<a href="' + esc(safeUrl(h.secondaryCtaUrl || "/explore")) + '" class="home-btn-secondary px-7 py-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition"><span class="material-symbols-outlined text-lg home-accent-text">explore</span>' + esc(h.secondaryCtaLabel) + '</a>' : '') +
+                (h.secondaryCtaLabel ? '<a href="' + esc(safeUrl(h.secondaryCtaUrl || "/explore")) + '" class="home-btn-secondary w-full sm:w-auto justify-center px-5 sm:px-7 py-3.5 sm:py-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.12em] sm:tracking-[0.14em] inline-flex items-center gap-2 transition whitespace-nowrap"><span class="material-symbols-outlined text-lg home-accent-text">explore</span>' + esc(h.secondaryCtaLabel) + '</a>' : '') +
               '</div>' +
-              '<div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
+              '<div class="grid grid-cols-3 gap-2 sm:gap-4 pt-4 sm:pt-5 border-t border-white/[0.07] max-w-lg">' + metricsHtml + '</div>' +
             '</div>' +
-            '<div class="lg:col-span-5 flex lg:justify-end">' +
-              '<div class="home-card w-full max-w-[490px] p-4 space-y-3.5">' +
-                '<div class="flex flex-wrap gap-2">' + tabsHtml + '</div>' +
+            '<div class="lg:col-span-5 flex lg:justify-end min-w-0">' +
+              '<div class="home-card w-full max-w-[490px] p-3 sm:p-4 space-y-3 sm:space-y-3.5">' +
+                '<div class="flex flex-nowrap sm:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">' + tabsHtml + '</div>' +
                 '<div class="relative rounded-2xl overflow-hidden border border-white/10 bg-[#050505] w-full" style="' + heroFrameStyle + '">' +
                   '<img src="' + esc(safeUrl(activeDisc.image)) + '" alt="' + esc(activeDisc.kicker) + '" class="w-full h-full object-cover object-center" />' +
                   '<div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none"></div>' +
-                  '<div class="absolute inset-x-0 bottom-0 p-4 text-left">' +
-                    '<p class="text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
-                    '<p class="font-headline text-base sm:text-lg font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
-                    '<p class="text-[11px] text-zinc-300 mt-0.5">' + esc(activeDisc.subtitle) + '</p>' +
+                  '<div class="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 text-left">' +
+                    '<p class="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.22em] home-accent-text">' + esc(activeDisc.kicker) + '</p>' +
+                    '<p class="font-headline text-sm sm:text-lg font-black text-white mt-0.5">' + esc(activeDisc.title) + '</p>' +
+                    '<p class="text-[10px] sm:text-[11px] text-zinc-300 mt-0.5 line-clamp-2">' + esc(activeDisc.subtitle) + '</p>' +
                   '</div>' +
                 '</div>' +
-                '<div class="grid grid-cols-3 gap-2">' + statsHtml + '</div>' +
+                '<div class="grid grid-cols-3 gap-1.5 sm:gap-2">' + statsHtml + '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -414,10 +462,10 @@
       '</div>';
     }).join("");
     return (
-      '<section data-hp-section="software" data-hp-label="Edit Software Strip" class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7' + sectionVisClass("software") + '" style="' + sectionStyle("software") + '">' +
-        '<div class="hp-container flex flex-col md:flex-row items-center justify-between gap-6" style="' + containerStyle("software") + '">' +
-          '<p class="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-500 shrink-0">' + esc(s.heading || "Built For Industry Workflows") + '</p>' +
-          '<div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9 opacity-80">' + itemsHtml + '</div>' +
+      '<section data-hp-section="software" data-hp-label="Edit Software Strip" class="relative z-10 border-y border-white/[0.06] bg-black/35 py-5 sm:py-7' + sectionVisClass("software") + '" style="' + sectionStyle("software") + '">' +
+        '<div class="hp-container flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6" style="' + containerStyle("software") + '">' +
+          '<p class="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.22em] sm:tracking-[0.26em] text-zinc-500 shrink-0 text-center">' + esc(s.heading || "Built For Industry Workflows") + '</p>' +
+          '<div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:gap-9 opacity-80">' + itemsHtml + '</div>' +
         '</div>' +
       '</section>'
     );
@@ -430,25 +478,25 @@
     var cardsHtml = (ft.items || []).map(function (item) {
       var cc = colorClasses(item.color);
       return (
-        '<div class="home-card p-6 sm:p-7 space-y-4">' +
+        '<div class="home-card p-5 sm:p-7 space-y-3.5 sm:space-y-4">' +
           '<div class="flex items-start justify-between gap-3">' +
-            '<div class="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ' + cc.ic + '">' +
-              '<span class="material-symbols-outlined text-2xl">' + esc(item.icon || "star") + '</span>' +
+            '<div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center shrink-0 ' + cc.ic + '">' +
+              '<span class="material-symbols-outlined text-xl sm:text-2xl">' + esc(item.icon || "star") + '</span>' +
             '</div>' +
             (item.badge ? '<span class="px-2.5 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-widest ' + cc.b + '">' + esc(item.badge) + '</span>' : '') +
           '</div>' +
-          '<h3 class="font-headline text-lg font-black text-white tracking-tight">' + esc(item.title) + '</h3>' +
-          '<p class="text-sm text-zinc-400 leading-relaxed">' + esc(item.description) + '</p>' +
+          '<h3 class="font-headline text-base sm:text-lg font-black text-white tracking-tight">' + esc(item.title) + '</h3>' +
+          '<p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">' + esc(item.description) + '</p>' +
         '</div>'
       );
     }).join("");
     return (
       '<section id="features" data-hp-section="features" data-hp-label="Edit Features Grid" class="relative z-10 home-section-pad' + sectionVisClass("features") + '" style="' + sectionStyle("features") + '">' +
-        '<div class="hp-container space-y-12" style="' + containerStyle("features") + '">' +
-          '<div class="text-center max-w-2xl mx-auto space-y-3">' +
-            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(ft.eyebrow) + '</p>' +
-            '<h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">' + esc(ft.titleStart) + ' <span class="home-accent-text">' + esc(ft.titleHighlight) + '</span></h2>' +
-            '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(ft.subtitle) + '</p>' +
+        '<div class="hp-container space-y-8 sm:space-y-12" style="' + containerStyle("features") + '">' +
+          '<div class="text-center max-w-2xl mx-auto space-y-2.5 sm:space-y-3">' +
+            '<p class="text-[10px] font-black uppercase tracking-[0.22em] sm:tracking-[0.26em] home-accent-text">' + esc(ft.eyebrow) + '</p>' +
+            '<h2 class="font-headline text-2xl sm:text-5xl font-black uppercase tracking-tight leading-tight">' + esc(ft.titleStart) + ' <span class="home-accent-text">' + esc(ft.titleHighlight) + '</span></h2>' +
+            '<p class="text-xs sm:text-base text-zinc-400 leading-relaxed">' + esc(ft.subtitle) + '</p>' +
           '</div>' +
           '<div class="hp-dyn-grid text-left" style="--hp-cols:' + cols + '">' + cardsHtml + '</div>' +
         '</div>' +
@@ -470,7 +518,7 @@
           '<div class="w-full overflow-hidden bg-[#050505]" style="' + indFrameStyle + '">' +
             '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full h-full object-cover object-center" />' +
           '</div>' +
-          '<div class="p-5">' +
+          '<div class="p-4 sm:p-5">' +
             '<p class="text-xs font-black uppercase tracking-wider ' + cc.txt + '">' + esc(item.label) + '</p>' +
             '<p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">' + esc(item.description) + '</p>' +
           '</div>' +
@@ -479,11 +527,11 @@
     }).join("");
     return (
       '<section id="industries" data-hp-section="industries" data-hp-label="Edit Industries" class="relative z-10 home-section-pad' + sectionVisClass("industries") + '" style="' + sectionStyle("industries") + '">' +
-        '<div class="hp-container space-y-10" style="' + containerStyle("industries") + '">' +
-          '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">' +
+        '<div class="hp-container space-y-7 sm:space-y-10" style="' + containerStyle("industries") + '">' +
+          '<div class="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">' +
             '<div>' +
-              '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-accent-text">' + esc(d.eyebrow) + '</p>' +
-              '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">' + esc(d.title) + '</h2>' +
+              '<p class="text-[10px] font-black uppercase tracking-[0.22em] sm:tracking-[0.26em] home-accent-text">' + esc(d.eyebrow) + '</p>' +
+              '<h2 class="font-headline text-2xl sm:text-4xl font-black uppercase tracking-tight mt-1">' + esc(d.title) + '</h2>' +
             '</div>' +
             (d.ctaLabel ? '<a href="' + esc(safeUrl(d.ctaUrl || "/explore")) + '" class="text-xs font-black uppercase tracking-widest home-accent-text hover:underline inline-flex items-center gap-1">' + esc(d.ctaLabel) + ' <span class="material-symbols-outlined text-sm">arrow_forward</span></a>' : '') +
           '</div>' +
@@ -499,19 +547,19 @@
     var cols = wl.columns > 0 ? parseInt(wl.columns, 10) : 4;
     var cardsHtml = (w.items || []).map(function (st) {
       return (
-        '<div class="home-card p-6 space-y-3 text-left">' +
-          '<span class="font-mono text-2xl font-black home-accent-text">' + esc(st.step) + '</span>' +
-          '<h3 class="font-headline text-base font-black uppercase tracking-tight text-white">' + esc(st.title) + '</h3>' +
+        '<div class="home-card p-5 sm:p-6 space-y-2.5 sm:space-y-3 text-left">' +
+          '<span class="font-mono text-xl sm:text-2xl font-black home-accent-text">' + esc(st.step) + '</span>' +
+          '<h3 class="font-headline text-sm sm:text-base font-black uppercase tracking-tight text-white">' + esc(st.title) + '</h3>' +
           '<p class="text-xs text-zinc-400 leading-relaxed">' + esc(st.description) + '</p>' +
         '</div>'
       );
     }).join("");
     return (
       '<section id="workflow" data-hp-section="workflow" data-hp-label="Edit Workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 home-section-pad' + sectionVisClass("workflow") + '" style="' + sectionStyle("workflow") + '">' +
-        '<div class="hp-container space-y-12" style="' + containerStyle("workflow") + '">' +
-          '<div class="text-center max-w-2xl mx-auto space-y-3">' +
-            '<p class="text-[10px] font-black uppercase tracking-[0.26em] home-secondary-text">' + esc(w.eyebrow) + '</p>' +
-            '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight">' + esc(w.title) + '</h2>' +
+        '<div class="hp-container space-y-8 sm:space-y-12" style="' + containerStyle("workflow") + '">' +
+          '<div class="text-center max-w-2xl mx-auto space-y-2.5 sm:space-y-3">' +
+            '<p class="text-[10px] font-black uppercase tracking-[0.22em] sm:tracking-[0.26em] home-secondary-text">' + esc(w.eyebrow) + '</p>' +
+            '<h2 class="font-headline text-2xl sm:text-4xl font-black uppercase tracking-tight">' + esc(w.title) + '</h2>' +
           '</div>' +
           '<div class="hp-dyn-grid" style="--hp-cols:' + cols + '">' + cardsHtml + '</div>' +
         '</div>' +
@@ -527,16 +575,16 @@
       '<section data-hp-section="spotlight" data-hp-label="Edit Spotlight CTA" class="relative z-10 home-section-pad' + sectionVisClass("spotlight") + '" style="' + sectionStyle("spotlight") + '">' +
         '<div class="hp-container" style="' + containerStyle("spotlight") + '">' +
           '<div class="home-card overflow-hidden grid lg:grid-cols-12" style="border-color:color-mix(in srgb,var(--hp-primary) 25%,transparent)">' +
-            '<div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">' +
-              (s.badge ? '<div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em]" style="background:color-mix(in srgb,var(--hp-secondary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-secondary) 30%,transparent);color:var(--hp-secondary)"><span class="material-symbols-outlined text-sm">auto_awesome</span>' + esc(s.badge) + '</div>' : '') +
-              '<h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">' + esc(s.title) + '</h2>' +
-              '<p class="text-sm sm:text-base text-zinc-400 leading-relaxed">' + esc(s.description) + '</p>' +
-              '<div class="flex flex-wrap gap-3 pt-1">' +
-                (s.primaryLabel ? '<a href="' + esc(safeUrl(s.primaryUrl || "/auth/signup")) + '" class="home-cta-primary px-7 py-3.5 font-black text-xs uppercase tracking-widest">' + esc(s.primaryLabel) + '</a>' : '') +
-                (s.secondaryLabel ? '<a href="' + esc(safeUrl(s.secondaryUrl || "/pricing")) + '" class="home-btn-secondary px-7 py-3.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">' + esc(s.secondaryLabel) + '</a>' : '') +
+            '<div class="lg:col-span-6 p-6 sm:p-12 flex flex-col justify-center space-y-4 sm:space-y-6">' +
+              (s.badge ? '<div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-[0.16em] sm:tracking-[0.2em]" style="background:color-mix(in srgb,var(--hp-secondary) 12%,transparent);border:1px solid color-mix(in srgb,var(--hp-secondary) 30%,transparent);color:var(--hp-secondary)"><span class="material-symbols-outlined text-sm">auto_awesome</span>' + esc(s.badge) + '</div>' : '') +
+              '<h2 class="font-headline text-2xl sm:text-4xl font-black uppercase tracking-tight leading-tight">' + esc(s.title) + '</h2>' +
+              '<p class="text-xs sm:text-base text-zinc-400 leading-relaxed">' + esc(s.description) + '</p>' +
+              '<div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-1">' +
+                (s.primaryLabel ? '<a href="' + esc(safeUrl(s.primaryUrl || "/auth/signup")) + '" class="home-cta-primary w-full sm:w-auto text-center px-6 sm:px-7 py-3.5 font-black text-xs uppercase tracking-widest">' + esc(s.primaryLabel) + '</a>' : '') +
+                (s.secondaryLabel ? '<a href="' + esc(safeUrl(s.secondaryUrl || "/pricing")) + '" class="home-btn-secondary w-full sm:w-auto text-center px-6 sm:px-7 py-3.5 bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">' + esc(s.secondaryLabel) + '</a>' : '') +
               '</div>' +
             '</div>' +
-            '<div class="lg:col-span-6 relative bg-black" style="min-height:' + imgH + 'px">' +
+            '<div class="hp-spotlight-media lg:col-span-6 relative bg-black" style="min-height:' + imgH + 'px">' +
               '<img src="' + esc(safeUrl(s.image)) + '" alt="Showcase" class="w-full h-full object-cover" />' +
               '<div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>' +
             '</div>' +
@@ -555,15 +603,15 @@
     }).join("");
     return (
       '<footer data-hp-section="footer" data-hp-label="Edit Footer" class="relative z-10 border-t border-white/[0.06] bg-black/50' + sectionVisClass("footer") + '" style="' + sectionStyle("footer") + '">' +
-        '<div class="hp-container py-12 flex flex-col md:flex-row items-center justify-between gap-6" style="' + containerStyle("footer") + '">' +
+        '<div class="hp-container py-8 sm:py-12 flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 text-center md:text-left" style="' + containerStyle("footer") + '">' +
           '<div class="flex items-center gap-3">' +
-            '<div class="size-9 rounded-xl flex items-center justify-center text-black" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span></div>' +
-            '<div>' +
+            '<div class="size-9 rounded-xl flex items-center justify-center text-black shrink-0" style="background-color:var(--hp-primary)"><span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span></div>' +
+            '<div class="text-left">' +
               '<span class="font-headline font-black text-base text-white tracking-tighter uppercase italic">' + esc(b.prefix || "CAD") + '<span class="home-accent-text">' + esc(b.accent || "ONCE") + '</span></span>' +
               '<p class="text-[10px] text-zinc-500">' + esc(b.tagline || "Precision CAD Management Platform") + '</p>' +
             '</div>' +
           '</div>' +
-          '<div class="flex flex-wrap items-center justify-center gap-6 text-xs font-bold uppercase tracking-wider text-zinc-400">' + linksHtml + '</div>' +
+          '<div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:gap-6 text-xs font-bold uppercase tracking-wider text-zinc-400">' + linksHtml + '</div>' +
           '<p class="text-[11px] text-zinc-500">' + esc(f.copyright || "© 2026 CADONCE. All rights reserved.") + '</p>' +
         '</div>' +
       '</footer>'
