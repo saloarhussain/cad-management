@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, Form, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
-from app.auth import require_user_or_redirect
+from app.auth import get_current_user, require_user_or_redirect
 from app.config import BASE_DIR
 from app.services.currency import (
     convert_currency,
@@ -37,8 +37,14 @@ async def dashboard_page(
     currency: str = "₹",
     earnings_view: str = "MONTHLY",
     earnings_year: Optional[int] = None,
-    user: dict = Depends(require_user_or_redirect),
 ):
+    user = get_current_user(request)
+    if not user:
+        return templates.TemplateResponse(
+            request,
+            "home.html",
+            {"user": None, "is_authenticated": False},
+        )
     db = sb.read_db(user["id"])
     org = normalize_seller_org_settings(db.get("settings"))
     notifications = db.get("notifications") or []

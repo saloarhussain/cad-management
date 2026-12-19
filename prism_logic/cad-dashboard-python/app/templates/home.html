@@ -2,88 +2,467 @@
 {% set show_chrome = False %}
 {% block title %}CADONCE | Precision CAD Management Platform{% endblock %}
 
+{% block head_extra %}
+<style>
+  html { scroll-behavior: smooth; }
+  .home-canvas {
+    background-color: #090806;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 12% 0%, rgba(245, 158, 11, 0.14), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 92% 18%, rgba(45, 212, 191, 0.08), transparent 60%),
+      radial-gradient(ellipse 55% 45% at 50% 95%, rgba(245, 158, 11, 0.07), transparent 65%);
+  }
+  .home-grid-bg {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 45%);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 45%);
+  }
+  .home-card {
+    background: linear-gradient(155deg, rgba(26, 25, 24, 0.85) 0%, rgba(14, 14, 15, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: border-color 0.25s ease, transform 0.25s ease;
+  }
+  .home-card:hover {
+    border-color: rgba(245, 158, 11, 0.35);
+    transform: translateY(-2px);
+  }
+  .home-cta-primary {
+    background: linear-gradient(95deg, #F59E0B 0%, #facc15 48%, #2DD4BF 100%);
+    color: #090806;
+    box-shadow: 0 14px 36px -10px rgba(245, 158, 11, 0.5);
+    transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .home-cta-primary:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 18px 42px -8px rgba(245, 158, 11, 0.65);
+  }
+  .home-cta-primary:active {
+    transform: scale(0.985);
+  }
+  .disc-tab.is-active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.65);
+    color: #fde68a;
+  }
+  @keyframes home-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+  .home-live-dot {
+    animation: home-pulse 2s ease-in-out infinite;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="min-h-screen bg-[#0c0a04] text-white selection:bg-[#F59E0B] selection:text-black">
-  <header class="sticky top-0 z-50 bg-[#0c0a04]/85 backdrop-blur-xl border-b border-white/5">
-    <div class="max-w-7xl mx-auto px-6 h-18 py-4 flex items-center justify-between">
-      <a href="/home" class="flex items-center gap-3">
+<div class="home-canvas min-h-screen text-white relative overflow-x-clip selection:bg-[#F59E0B] selection:text-black">
+  <div class="home-grid-bg fixed inset-0 pointer-events-none" aria-hidden="true"></div>
+
+  <!-- Sticky Navigation Bar -->
+  <header class="sticky top-0 z-50 bg-[#090806]/82 backdrop-blur-xl border-b border-white/[0.06]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-3 shrink-0">
         <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)]">
-          <span class="material-symbols-outlined font-black text-xl">architecture</span>
+          <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
-        <div>
-          <span class="font-headline font-black text-xl tracking-tighter uppercase italic">CAD<span class="text-[#F59E0B]">ONCE</span></span>
-          <p class="text-[9px] font-bold text-[#F59E0B] uppercase tracking-widest">Precision CAD Platform</p>
-        </div>
+        <span class="font-headline font-black text-xl text-white tracking-tighter uppercase italic leading-none">
+          CAD<span class="text-[#F59E0B]">ONCE</span>
+        </span>
       </a>
-      <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-widest text-neutral-400">
+
+      <nav class="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">
+        <a href="#features" class="hover:text-white transition">Features</a>
+        <a href="#industries" class="hover:text-white transition">Industries</a>
+        <a href="#workflow" class="hover:text-white transition">Workflow</a>
         <a href="/explore" class="hover:text-white transition">Explore</a>
         <a href="/pricing" class="hover:text-white transition">Pricing</a>
         <a href="/transfer" class="hover:text-white transition">Transfers</a>
-        <a href="/render" class="hover:text-white transition">Render</a>
       </nav>
-      <div class="flex items-center gap-3">
+
+      <div class="flex items-center gap-2.5 shrink-0">
         {% if is_authenticated %}
-        <a href="/" class="electric-gradient text-black px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest">Dashboard</a>
+        <a href="/" class="home-cta-primary px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest">
+          Dashboard
+        </a>
         {% else %}
-        <a href="/auth/login" class="px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold uppercase tracking-widest hover:bg-white/5">Sign In</a>
-        <a href="/auth/signup" class="electric-gradient text-black px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest">Get Started</a>
+        <a href="/auth/login" class="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-wider text-zinc-200 transition">
+          Sign In
+        </a>
+        <a href="/auth/signup" class="home-cta-primary px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider">
+          Get Started
+        </a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  <section class="max-w-7xl mx-auto px-6 pt-16 pb-20 grid lg:grid-cols-12 gap-12 items-center">
-    <div class="lg:col-span-6 space-y-6">
-      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/20 text-[#F59E0B] text-[10px] font-black uppercase tracking-widest">
-        <span class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></span>
-        0% Commission • Python FastAPI Engine
-      </div>
-      <h1 class="font-headline text-4xl sm:text-6xl font-black tracking-tight uppercase italic leading-[0.95]">
-        Command Your <span class="text-[#F59E0B]">CAD Studio</span> &amp; 3D Pipeline
-      </h1>
-      <p class="text-neutral-400 text-base sm:text-lg leading-relaxed max-w-xl">
-        The all-in-one workspace for Jewelry, Mechanical, Civil, and Interior CAD studios. Inspect 3D viewports, manage client CRM, issue GST Table 13 invoices, and send encrypted file transfers.
-      </p>
-      <div class="flex flex-wrap gap-4 pt-2">
-        <a href="/auth/signup" class="electric-gradient text-black px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-yellow-400/20">
-          Launch Organization
-        </a>
-        <a href="/explore" class="px-8 py-4 rounded-2xl bg-surface-container-low border border-white/10 text-white font-bold text-xs uppercase tracking-widest hover:border-[#F59E0B]/40">
-          Explore 3D Marketplace
-        </a>
-      </div>
-    </div>
+  <!-- HERO SECTION -->
+  <section class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-16 sm:pb-24">
+    <div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+      <div class="lg:col-span-6 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[10px] font-black uppercase tracking-[0.22em]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B] home-live-dot"></span>
+          0% Commission • All-in-One CAD Studio OS
+        </div>
 
-    <div class="lg:col-span-6 grid grid-cols-2 gap-4">
-      <div class="rounded-3xl overflow-hidden border border-white/10 bg-surface-container-low">
-        <img src="/static/images/jewelry_clean.png" alt="Jewelry CAD" class="w-full h-48 object-cover" />
-        <div class="p-4">
-          <p class="text-xs font-black uppercase tracking-wider text-[#F59E0B]">Jewelry CAD</p>
-          <p class="text-[11px] text-neutral-400 mt-1">0.01mm tolerance &amp; wax print ready</p>
+        <h1 class="font-headline text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight uppercase leading-[1.02]">
+          Command Your
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF]">CAD Studio</span>
+          &amp; 3D Pipeline
+        </h1>
+
+        <p class="text-zinc-400 text-base sm:text-lg leading-relaxed max-w-xl">
+          Built for Jewelry, Mechanical, Civil, and Interior CAD teams. Collect AI-parsed client briefs &amp; gem certificates, inspect 3D models, issue GST Table 13 invoices, manage designers, and deliver large CAD files securely.
+        </p>
+
+        <div class="flex flex-wrap gap-3.5 pt-1">
+          {% if is_authenticated %}
+          <a href="/" class="home-cta-primary px-7 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-lg">dashboard</span>
+            Open Dashboard
+          </a>
+          {% else %}
+          <a href="/auth/signup" class="home-cta-primary px-7 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.16em] inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-lg">rocket_launch</span>
+            Launch Organization
+          </a>
+          {% endif %}
+          <a href="/explore" class="px-7 py-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2 transition">
+            <span class="material-symbols-outlined text-lg text-[#F59E0B]">explore</span>
+            Explore Marketplace
+          </a>
+        </div>
+
+        <!-- Hero Trust Metrics -->
+        <div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07] max-w-lg">
+          <div>
+            <p class="font-mono text-xl sm:text-2xl font-black text-[#F59E0B]">0%</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">Platform Cut</p>
+          </div>
+          <div>
+            <p class="font-mono text-xl sm:text-2xl font-black text-teal-400">1 GB</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">Chunked Transfers</p>
+          </div>
+          <div>
+            <p class="font-mono text-xl sm:text-2xl font-black text-white">0.01mm</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mt-0.5">CAD Precision</p>
+          </div>
         </div>
       </div>
-      <div class="rounded-3xl overflow-hidden border border-white/10 bg-surface-container-low">
-        <img src="/static/images/mechanical_hybrid.png" alt="Mechanical CAD" class="w-full h-48 object-cover" />
-        <div class="p-4">
-          <p class="text-xs font-black uppercase tracking-wider text-cyan-400">Mechanical</p>
-          <p class="text-[11px] text-neutral-400 mt-1">1:1 assembly &amp; tooling specs</p>
-        </div>
-      </div>
-      <div class="rounded-3xl overflow-hidden border border-white/10 bg-surface-container-low">
-        <img src="/static/images/civil_hybrid.png" alt="Civil &amp; BIM" class="w-full h-48 object-cover" />
-        <div class="p-4">
-          <p class="text-xs font-black uppercase tracking-wider text-emerald-400">Civil &amp; BIM</p>
-          <p class="text-[11px] text-neutral-400 mt-1">Structural coordination &amp; versioning</p>
-        </div>
-      </div>
-      <div class="rounded-3xl overflow-hidden border border-white/10 bg-surface-container-low">
-        <img src="/static/images/interior_hybrid.png" alt="Interior Architecture" class="w-full h-48 object-cover" />
-        <div class="p-4">
-          <p class="text-xs font-black uppercase tracking-wider text-amber-300">Interior Design</p>
-          <p class="text-[11px] text-neutral-400 mt-1">Bespoke millwork &amp; real-time review</p>
+
+      <!-- Interactive 4-Discipline Preview Card -->
+      <div class="lg:col-span-6">
+        <div class="home-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-disc="jewelry" class="disc-tab is-active px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-300 cursor-pointer transition">Jewelry</button>
+            <button type="button" data-disc="mechanical" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Mechanical</button>
+            <button type="button" data-disc="civil" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Civil &amp; BIM</button>
+            <button type="button" data-disc="interior" class="disc-tab px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white cursor-pointer transition">Interior</button>
+          </div>
+
+          <div class="relative rounded-2xl overflow-hidden border border-white/10 aspect-[16/10] bg-black">
+            <img id="disc-img" src="/static/images/jewelry_clean.png" alt="Jewelry CAD" class="w-full h-full object-cover transition-opacity duration-300" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+            <div class="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-4">
+              <div>
+                <p id="disc-kicker" class="text-[10px] font-black uppercase tracking-[0.22em] text-[#F59E0B]">Jewelry CAD</p>
+                <p id="disc-title" class="font-headline text-lg sm:text-xl font-black text-white mt-0.5">High-Fidelity Jewelry Modeling</p>
+                <p id="disc-sub" class="text-xs text-zinc-300 mt-1">Micro-pavé settings, AI gem cert parsing &amp; casting-ready exports</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="disc-stats" class="grid grid-cols-3 gap-2.5">
+            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
+              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">Tolerance</p>
+              <p class="font-mono text-xs sm:text-sm font-black text-[#F59E0B] mt-0.5">0.01mm</p>
+            </div>
+            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
+              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">Formats</p>
+              <p class="font-mono text-xs sm:text-sm font-black text-white mt-0.5">3DM / STL</p>
+            </div>
+            <div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">
+              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">AI Intake</p>
+              <p class="font-mono text-xs sm:text-sm font-black text-teal-400 mt-0.5">GIA / IGI</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
+
+  <!-- SUPPORTED CAD SOFTWARE STRIP -->
+  <section class="relative z-10 border-y border-white/[0.06] bg-black/35 py-7">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+      <p class="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-500 shrink-0">Built For Industry Workflows</p>
+      <div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9 opacity-80">
+        {% set tools = [
+          ('Rhino 3D', '/static/images/rhino-logo.png'),
+          ('MatrixGold', '/static/images/matrixgold-logo.png'),
+          ('JewelCAD', '/static/images/jewelcad-logo.webp'),
+          ('SolidWorks', '/static/images/solidworks-logo.png'),
+          ('Blender', '/static/images/blender-logo.png'),
+          ('ZBrush', '/static/images/zbrush-logo.jpg'),
+          ('KeyShot', '/static/images/keyshot-logo.jpg')
+        ] %}
+        {% for name, src in tools %}
+        <div class="flex items-center gap-2 grayscale hover:grayscale-0 transition">
+          <img src="{{ src }}" alt="{{ name }}" class="w-6 h-6 rounded object-contain" />
+          <span class="text-xs font-bold text-zinc-400">{{ name }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPLETE FEATURE SUITE -->
+  <section id="features" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24 space-y-12">
+    <div class="text-center max-w-2xl mx-auto space-y-3">
+      <p class="text-[10px] font-black uppercase tracking-[0.26em] text-[#F59E0B]">Everything Your Studio Needs</p>
+      <h2 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight">
+        One Platform. <span class="text-[#F59E0B]">Every Tool.</span>
+      </h2>
+      <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+        Replace spreadsheets, scattered chat threads, and expiring download links with a purpose-built operating system for CAD studios.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% set features = [
+        ('auto_awesome', 'teal', 'AI Gem Certificate Intake', 'NEW', 'Share private client links. Clients upload GIA, IGI, HRD, or GRS certificates and AI automatically extracts shape, carat, mm size, clarity, and girdle specs.'),
+        ('view_in_ar', 'amber', 'Interactive 3D CAD Viewport', '', 'Inspect Rhino .3DM, .STL, .OBJ, and glTF geometry directly inside the browser with lighting, rotation, and rapid client review.'),
+        ('cloud_upload', 'cyan', 'Large-File Encrypted Transfers', '1 GB', 'Direct-to-cloud chunked uploads for heavy .3DM/.STL/.ZIP files with 7-day signed links, optional USD paywall gates, and download tracking.'),
+        ('space_dashboard', 'amber', 'Studio Operations Dashboard', '', 'Real-time visibility into active jobs, deadlines, multi-currency revenue (USD/INR/EUR/GBP), expenses, net profit, and designer payouts.'),
+        ('engineering', 'emerald', 'Master Designer Workstation', '', 'Give in-house and freelance designers a distraction-free workstation showing assigned specs, references, deadlines, and payout status.'),
+        ('receipt_long', 'amber', 'GST Table 13 & Smart Invoicing', '', 'Auto-numbered GST invoices, one-click PDF printing, multi-currency conversion, and export-ready Table 13 compliance reports.'),
+        ('badge', 'teal', 'Client CRM & Private Portals', '', 'Centralized client dossiers with order history, custom intake links, instant notifications, and structured production spec cards.'),
+        ('chat', 'emerald', 'Integrated Inbox & Chat', '', 'Keep project updates, revisions, and client feedback tied to your studio workflow—plus AI Banglish/Hinglish message translation.'),
+        ('photo_camera', 'purple', 'Render Studio & Marketplace', '', 'Launch renders, publish your portfolio, and explore/showcase 3D CAD assets across the CADONCE marketplace with 0% commission.')
+      ] %}
+      {% for icon, color, title, badge, desc in features %}
+      {% if color == 'teal' %}
+        {% set ic_cls = 'bg-teal-400/12 border-teal-400/25 text-teal-300' %}
+        {% set b_cls = 'bg-teal-400/15 border-teal-400/30 text-teal-300' %}
+      {% elif color == 'cyan' %}
+        {% set ic_cls = 'bg-cyan-400/12 border-cyan-400/25 text-cyan-300' %}
+        {% set b_cls = 'bg-cyan-400/15 border-cyan-400/30 text-cyan-300' %}
+      {% elif color == 'emerald' %}
+        {% set ic_cls = 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300' %}
+        {% set b_cls = 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' %}
+      {% elif color == 'purple' %}
+        {% set ic_cls = 'bg-purple-500/12 border-purple-500/25 text-purple-300' %}
+        {% set b_cls = 'bg-purple-500/15 border-purple-500/30 text-purple-300' %}
+      {% else %}
+        {% set ic_cls = 'bg-[#F59E0B]/12 border-[#F59E0B]/25 text-[#F59E0B]' %}
+        {% set b_cls = 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]' %}
+      {% endif %}
+      <div class="home-card rounded-3xl p-6 sm:p-7 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 {{ ic_cls }}">
+            <span class="material-symbols-outlined text-2xl">{{ icon }}</span>
+          </div>
+          {% if badge %}
+          <span class="px-2.5 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-widest {{ b_cls }}">{{ badge }}</span>
+          {% endif %}
+        </div>
+        <h3 class="font-headline text-lg font-black text-white tracking-tight">{{ title }}</h3>
+        <p class="text-sm text-zinc-400 leading-relaxed">{{ desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- INDUSTRIES GRID -->
+  <section id="industries" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-24 space-y-10">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.26em] text-[#F59E0B]">Multi-Discipline Ready</p>
+        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight mt-1">Crafted For Every CAD Team</h2>
+      </div>
+      <a href="/explore" class="text-xs font-black uppercase tracking-widest text-[#F59E0B] hover:underline inline-flex items-center gap-1">
+        Browse 3D Assets <span class="material-symbols-outlined text-sm">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="home-card rounded-3xl overflow-hidden">
+        <img src="/static/images/jewelry_hybrid_v2.png" alt="Jewelry CAD" class="w-full h-44 object-cover" />
+        <div class="p-5">
+          <p class="text-xs font-black uppercase tracking-wider text-[#F59E0B]">Jewelry CAD</p>
+          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Ring specs, stone sizing, wax-print tolerances, and AI lab cert extraction.</p>
+        </div>
+      </div>
+      <div class="home-card rounded-3xl overflow-hidden">
+        <img src="/static/images/mechanical_hybrid.png" alt="Mechanical CAD" class="w-full h-44 object-cover" />
+        <div class="p-5">
+          <p class="text-xs font-black uppercase tracking-wider text-cyan-400">Mechanical &amp; Tooling</p>
+          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">1:1 assemblies, STEP/IGES exchange, and strict revision control.</p>
+        </div>
+      </div>
+      <div class="home-card rounded-3xl overflow-hidden">
+        <img src="/static/images/civil_hybrid.png" alt="Civil & BIM" class="w-full h-44 object-cover" />
+        <div class="p-5">
+          <p class="text-xs font-black uppercase tracking-wider text-emerald-400">Civil &amp; Architecture</p>
+          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Structural coordination, large blueprint packages, and client approvals.</p>
+        </div>
+      </div>
+      <div class="home-card rounded-3xl overflow-hidden">
+        <img src="/static/images/interior_hybrid.png" alt="Interior Design" class="w-full h-44 object-cover" />
+        <div class="p-5">
+          <p class="text-xs font-black uppercase tracking-wider text-amber-300">Interior Design</p>
+          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">Bespoke millwork, lighting layouts, and photorealistic client walkthroughs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-STEP WORKFLOW -->
+  <section id="workflow" class="relative z-10 border-y border-white/[0.06] bg-black/30 py-20 sm:py-24">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+      <div class="text-center max-w-2xl mx-auto space-y-3">
+        <p class="text-[10px] font-black uppercase tracking-[0.26em] text-teal-400">How It Works</p>
+        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight">From Client Brief To Payout</h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {% set steps = [
+          ('01', 'Client Submits Brief', 'Send a private intake link. Clients enter specs, upload references, or scan a gem certificate with AI.'),
+          ('02', 'Review & Assign', 'Receive instant notification, inspect structured spec cards, and assign the job to a CAD designer.'),
+          ('03', '3D Viewport Review', 'Share interactive 3D previews and track revisions until dimensions and stone seats are approved.'),
+          ('04', 'Deliver & Invoice', 'Send up to 1 GB files via signed encrypted link (optional paywall) and generate a GST-ready invoice.')
+        ] %}
+        {% for num, title, desc in steps %}
+        <div class="home-card rounded-3xl p-6 space-y-3">
+          <span class="font-mono text-2xl font-black text-[#F59E0B]">{{ num }}</span>
+          <h3 class="font-headline text-base font-black uppercase tracking-tight text-white">{{ title }}</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">{{ desc }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- SPOTLIGHT BANNER -->
+  <section class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+    <div class="home-card rounded-[2rem] overflow-hidden grid lg:grid-cols-12 border-[#F59E0B]/20">
+      <div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">
+        <div class="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-teal-400/10 border border-teal-400/25 text-[10px] font-black uppercase tracking-[0.2em] text-teal-300">
+          <span class="material-symbols-outlined text-sm">auto_awesome</span>
+          Built For Speed &amp; Accuracy
+        </div>
+        <h2 class="font-headline text-3xl sm:text-4xl font-black uppercase tracking-tight leading-tight">
+          Stop Re-Typing Client Briefs &amp; Chasing Large Files
+        </h2>
+        <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+          Every project request converts automatically into a clean production spec sheet complete with AI-extracted gemstone grades, reference attachments, and direct designer assignment—keeping 100% of your revenue.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-1">
+          <a href="/auth/signup" class="home-cta-primary px-7 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest">
+            Create Free Account
+          </a>
+          <a href="/pricing" class="px-7 py-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold uppercase tracking-widest text-white transition">
+            View Pricing
+          </a>
+        </div>
+      </div>
+      <div class="lg:col-span-6 relative min-h-[280px] bg-black">
+        <img src="/static/images/cad_masterpiece_visual_1777626555943.png" alt="CADONCE Studio Showcase" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-r from-[#141312] via-transparent to-transparent hidden lg:block"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="relative z-10 border-t border-white/[0.06] bg-black/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <div class="size-9 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black">
+          <span class="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
+        </div>
+        <div>
+          <span class="font-headline font-black text-base text-white tracking-tighter uppercase italic">CAD<span class="text-[#F59E0B]">ONCE</span></span>
+          <p class="text-[10px] text-zinc-500">Precision CAD Management Platform</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-6 text-xs font-bold uppercase tracking-wider text-zinc-400">
+        <a href="/explore" class="hover:text-white transition">Explore</a>
+        <a href="/pricing" class="hover:text-white transition">Pricing</a>
+        <a href="/transfer" class="hover:text-white transition">Transfers</a>
+        <a href="/render" class="hover:text-white transition">Render</a>
+        <a href="/auth/login" class="hover:text-white transition">Sign In</a>
+        <a href="/auth/signup" class="text-[#F59E0B] hover:text-amber-300 transition">Sign Up</a>
+      </div>
+
+      <p class="text-[11px] text-zinc-500">© 2026 CADONCE. All rights reserved.</p>
+    </div>
+  </footer>
 </div>
+
+<script>
+(function () {
+  var DISCS = {
+    jewelry: {
+      img: "/static/images/jewelry_clean.png",
+      kicker: "Jewelry CAD",
+      title: "High-Fidelity Jewelry Modeling",
+      sub: "Micro-pavé settings, AI gem cert parsing & casting-ready exports",
+      stats: [["Tolerance", "0.01mm", "text-[#F59E0B]"], ["Formats", "3DM / STL", "text-white"], ["AI Intake", "GIA / IGI", "text-teal-400"]]
+    },
+    mechanical: {
+      img: "/static/images/mechanical_hybrid.png",
+      kicker: "Mechanical & Tooling",
+      title: "Precision Industrial Engineering",
+      sub: "Complex assemblies, tight tolerances & encrypted blueprint handoff",
+      stats: [["Accuracy", "1:1", "text-cyan-400"], ["Transfers", "Chunked 1GB", "text-white"], ["Platform Cut", "0%", "text-emerald-400"]]
+    },
+    civil: {
+      img: "/static/images/civil_hybrid.png",
+      kicker: "Civil & BIM",
+      title: "Structural Drafting & Coordination",
+      sub: "Link architects, engineers, and drafting teams in one shared workspace",
+      stats: [["Workflow", "Multi-Team", "text-emerald-400"], ["Client CRM", "Built-In", "text-white"], ["Invoicing", "GST T-13", "text-[#F59E0B]"]]
+    },
+    interior: {
+      img: "/static/images/interior_hybrid.png",
+      kicker: "Interior Architecture",
+      title: "Custom Millwork & Lighting Plans",
+      sub: "Accelerate client approvals with 3D previews and structured briefs",
+      stats: [["Reviews", "2× Faster", "text-amber-300"], ["Collab", "Real-Time", "text-white"], ["Commission", "0%", "text-teal-400"]]
+    }
+  };
+
+  var imgEl = document.getElementById("disc-img");
+  var kickerEl = document.getElementById("disc-kicker");
+  var titleEl = document.getElementById("disc-title");
+  var subEl = document.getElementById("disc-sub");
+  var statsEl = document.getElementById("disc-stats");
+
+  document.querySelectorAll(".disc-tab").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-disc");
+      var d = DISCS[key];
+      if (!d) return;
+      document.querySelectorAll(".disc-tab").forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+      });
+      imgEl.src = d.img;
+      imgEl.alt = d.kicker;
+      kickerEl.textContent = d.kicker;
+      titleEl.textContent = d.title;
+      subEl.textContent = d.sub;
+      statsEl.innerHTML = d.stats.map(function (s) {
+        return '<div class="rounded-xl bg-black/50 border border-white/[0.07] p-3 text-center">' +
+          '<p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500">' + s[0] + '</p>' +
+          '<p class="font-mono text-xs sm:text-sm font-black mt-0.5 ' + s[2] + '">' + s[1] + '</p>' +
+        '</div>';
+      }).join("");
+    });
+  });
+})();
+</script>
 {% endblock %}
