@@ -460,12 +460,16 @@
     var d = ind || {};
     var il = secLayout("industries");
     var cols = il.columns > 0 ? parseInt(il.columns, 10) : 4;
-    var imgH = il.mediaHeight > 0 ? parseInt(il.mediaHeight, 10) : 176;
+    var indFrameStyle = (il.mediaHeight > 0 && il.mediaHeight !== 176 && il.mediaHeight !== 220)
+      ? "height:" + parseInt(il.mediaHeight, 10) + "px"
+      : "aspect-ratio:1/1";
     var cardsHtml = (d.items || []).map(function (item) {
       var cc = colorClasses(item.color);
       return (
         '<div class="home-card overflow-hidden text-left">' +
-          '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full object-cover bg-black" style="height:' + imgH + 'px" />' +
+          '<div class="w-full overflow-hidden bg-[#050505]" style="' + indFrameStyle + '">' +
+            '<img src="' + esc(safeUrl(item.image)) + '" alt="' + esc(item.label) + '" class="w-full h-full object-cover object-center" />' +
+          '</div>' +
           '<div class="p-5">' +
             '<p class="text-xs font-black uppercase tracking-wider ' + cc.txt + '">' + esc(item.label) + '</p>' +
             '<p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">' + esc(item.description) + '</p>' +
