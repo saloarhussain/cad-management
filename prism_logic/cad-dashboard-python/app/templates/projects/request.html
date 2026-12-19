@@ -1,75 +1,1262 @@
 {% extends "base.html" %}
 {% set show_chrome = False %}
-{% block title %}Start New Project | CADONCE{% endblock %}
+{% block title %}Start New Project{% if client_name %} • {{ client_name }}{% endif %} | {{ studio_name or 'CADONCE' }}{% endblock %}
+
+{% block head_extra %}
+<style>
+  .intake-canvas {
+    background-color: #090806;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 10% -5%, rgba(245, 158, 11, 0.12), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 95% 15%, rgba(45, 212, 191, 0.06), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 50% 105%, rgba(245, 158, 11, 0.06), transparent 60%);
+  }
+  .intake-grid {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 65%);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 65%);
+  }
+  .intake-card {
+    background: linear-gradient(155deg, rgba(26, 25, 23, 0.88) 0%, rgba(16, 15, 14, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(18px);
+  }
+  .intake-card:hover {
+    border-color: rgba(245, 158, 11, 0.18);
+  }
+  .intake-input {
+    width: 100%;
+    background: rgba(8, 8, 9, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.75rem;
+    padding: 0.78rem 0.95rem;
+    font-size: 0.875rem;
+    color: #f4f4f5;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+  .intake-input::placeholder {
+    color: #52525b;
+  }
+  .intake-input:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .intake-input:focus {
+    border-color: #F59E0B;
+    background: rgba(12, 11, 9, 0.92);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+  }
+  input[type="date"].intake-input {
+    color-scheme: dark;
+  }
+  select.intake-input option {
+    background: #141312;
+    color: #f4f4f5;
+  }
+  .intake-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #a1a1aa;
+    margin-bottom: 0.45rem;
+  }
+  .intake-chip input:checked + label {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.75);
+    color: #fde68a;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2), 0 6px 18px -8px rgba(245, 158, 11, 0.45);
+  }
+  .intake-chip-rush input:checked + label {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.75);
+    color: #fecaca;
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.22);
+  }
+  .intake-chip-teal input:checked + label {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.7);
+    color: #99f6e4;
+    box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.2);
+  }
+  .intake-submit-btn {
+    background: linear-gradient(100deg, #F59E0B 0%, #facc15 55%, #2DD4BF 100%);
+    color: #090806;
+    transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 12px 30px -10px rgba(245, 158, 11, 0.55);
+  }
+  .intake-submit-btn:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 14px 36px -8px rgba(245, 158, 11, 0.65);
+  }
+  .intake-submit-btn:active {
+    transform: scale(0.985);
+  }
+  .intake-dropzone.is-dragover {
+    border-color: #F59E0B;
+    background: rgba(245, 158, 11, 0.08);
+  }
+  @keyframes intake-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.88); }
+  }
+  .intake-live-dot {
+    animation: intake-pulse 2.2s ease-in-out infinite;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-[#0c0a04] text-white px-6 py-16">
+<div class="intake-canvas min-h-screen text-white relative overflow-x-clip selection:bg-[#F59E0B] selection:text-black">
+  <!-- Subtle architectural grid backdrop -->
+  <div class="intake-grid fixed inset-0 pointer-events-none" aria-hidden="true"></div>
+
   {% if not client_id or not client_name %}
-  <div class="max-w-md mx-auto bg-surface-container-low border border-white/10 rounded-3xl p-8 text-center space-y-3">
-    <span class="material-symbols-outlined text-4xl text-red-400">error</span>
-    <h1 class="text-xl font-black uppercase">Invalid Request Link</h1>
-    <p class="text-xs text-neutral-400">Missing client credentials. Please request a valid intake link from your studio.</p>
+  <!-- INVALID LINK STATE -->
+  <div class="relative z-10 min-h-screen flex items-center justify-center p-6">
+    <div class="intake-card max-w-md w-full rounded-3xl p-10 text-center space-y-5">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400">
+        <span class="material-symbols-outlined text-3xl">link_off</span>
+      </div>
+      <div class="space-y-2">
+        <p class="text-[10px] font-black uppercase tracking-[0.25em] text-red-400">Access Error</p>
+        <h1 class="font-headline text-2xl font-black uppercase tracking-tight">Invalid Request Link</h1>
+        <p class="text-sm text-zinc-400 leading-relaxed">
+          This intake URL is missing valid client credentials. Please contact your CAD studio to receive an updated private link.
+        </p>
+      </div>
+    </div>
   </div>
+
   {% elif submitted %}
-  <div class="max-w-md mx-auto bg-surface-container-low border border-[#F59E0B]/30 rounded-3xl p-10 text-center space-y-4">
-    <span class="material-symbols-outlined text-5xl text-[#F59E0B]">check_circle</span>
-    <h1 class="text-2xl font-black uppercase">Request Received</h1>
-    <p class="text-sm text-neutral-400">Your project request for <strong class="text-white">{{ client_name }}</strong> has been submitted.</p>
+  <!-- CONFIRMATION RECEIPT STATE -->
+  <div class="relative z-10 min-h-screen flex items-center justify-center p-6 py-16">
+    <div class="intake-card max-w-xl w-full rounded-3xl p-8 sm:p-11 border-[#F59E0B]/25 space-y-8">
+      <div class="text-center space-y-4">
+        <div class="relative w-20 h-20 mx-auto">
+          <div class="absolute inset-0 rounded-full bg-[#F59E0B]/20 blur-xl"></div>
+          <div class="relative w-20 h-20 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center">
+            <span class="material-symbols-outlined text-4xl text-[#F59E0B]" style="font-variation-settings:'FILL' 1;">check_circle</span>
+          </div>
+        </div>
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.28em] text-[#F59E0B]">Submission Confirmed</p>
+          <h1 class="font-headline text-3xl font-black uppercase tracking-tight mt-1">Request Received</h1>
+          <p class="text-sm text-zinc-400 mt-2 max-w-md mx-auto leading-relaxed">
+            Thank you! Your project brief for <strong class="text-white">{{ client_name }}</strong> has been securely synced to <strong class="text-white">{{ studio_name or 'our studio' }}</strong>.
+          </p>
+        </div>
+      </div>
+
+      {% if receipt.ref or receipt.title %}
+      <div class="rounded-2xl bg-black/50 border border-white/10 p-5 space-y-4">
+        {% if receipt.ref %}
+        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Reference ID</span>
+          <div class="flex items-center gap-2">
+            <span id="receipt-ref" class="font-mono text-sm font-bold text-[#F59E0B] tracking-wide">{{ receipt.ref }}</span>
+            <button type="button" onclick="copyReceiptRef()" id="copy-ref-btn"
+              class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-300 transition cursor-pointer">
+              Copy
+            </button>
+          </div>
+        </div>
+        {% endif %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+          {% if receipt.title %}
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Project Title</p>
+            <p class="text-sm font-bold text-white mt-0.5">{{ receipt.title }}</p>
+          </div>
+          {% endif %}
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Client Account</p>
+            <p class="text-sm font-bold text-white mt-0.5">{{ client_name }}</p>
+          </div>
+          {% if receipt.budget and receipt.budget != '0' %}
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Target Budget</p>
+            <p class="font-mono text-sm font-bold text-emerald-400 mt-0.5">{{ receipt.currency_symbol }}{{ receipt.budget }} <span class="text-zinc-500 text-xs">{{ receipt.currency }}</span></p>
+          </div>
+          {% endif %}
+          {% if receipt.deadline %}
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Target Deadline</p>
+            <p class="font-mono text-sm font-bold text-white mt-0.5">{{ receipt.deadline }}</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Next Steps Timeline -->
+      <div class="space-y-3">
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500 text-center">What Happens Next</p>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3.5 rounded-xl bg-white/[0.03] border border-[#F59E0B]/25">
+            <span class="material-symbols-outlined text-lg text-[#F59E0B]">cloud_done</span>
+            <p class="text-[11px] font-bold text-white mt-1">1. Brief Logged</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">Synced to studio</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+            <span class="material-symbols-outlined text-lg text-zinc-400">fact_check</span>
+            <p class="text-[11px] font-bold text-white mt-1">2. Review &amp; Quote</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">Spec verification</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+            <span class="material-symbols-outlined text-lg text-zinc-400">view_in_ar</span>
+            <p class="text-[11px] font-bold text-white mt-1">3. CAD Kickoff</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">3D modeling begins</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <a href="/projects/request?clientId={{ client_id | urlencode }}&clientName={{ client_name | urlencode }}"
+          class="flex-1 intake-submit-btn py-3.5 rounded-xl font-black text-xs uppercase tracking-widest text-center flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-base">add_circle</span>
+          Submit Another Project
+        </a>
+        <a href="/projects/sample-brief" target="_blank"
+          class="px-5 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold uppercase tracking-widest text-center transition">
+          Reference Guide
+        </a>
+      </div>
+    </div>
   </div>
+
+  <script>
+    function copyReceiptRef() {
+      const refEl = document.getElementById('receipt-ref');
+      const btn = document.getElementById('copy-ref-btn');
+      if (!refEl || !navigator.clipboard) return;
+      navigator.clipboard.writeText(refEl.textContent.trim()).then(() => {
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+      });
+    }
+  </script>
+
   {% else %}
-  <div class="max-w-2xl mx-auto space-y-8">
-    <div>
-      <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#F59E0B]">Secure Studio Intake • {{ client_name }}</p>
-      <h1 class="font-headline text-3xl font-black uppercase mt-1">Start Your New Project</h1>
+  <!-- MAIN INTAKE FORM -->
+
+  <!-- Sticky Frosted Header -->
+  <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#090806]/80 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-18 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        {% if studio_logo %}
+        <img src="{{ studio_logo }}" alt="{{ studio_name }}" class="w-10 h-10 rounded-xl object-cover border border-white/15 shrink-0" />
+        {% else %}
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F59E0B]/25 to-[#F59E0B]/5 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shrink-0">
+          <span class="material-symbols-outlined text-xl">diamond</span>
+        </div>
+        {% endif %}
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate">{{ studio_name or 'CADONCE Studio' }}</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 intake-live-dot"></span>
+              Accepting Briefs
+            </span>
+          </div>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">Private Client CAD Intake Portal</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="/projects/sample-brief" target="_blank"
+          class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-bold uppercase tracking-wider text-zinc-300 transition">
+          <span class="material-symbols-outlined text-sm text-[#F59E0B]">menu_book</span>
+          Sample Brief
+        </a>
+        <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10">
+          <span class="material-symbols-outlined text-sm text-emerald-400" style="font-variation-settings:'FILL' 1;">verified</span>
+          <div class="text-left leading-tight">
+            <p class="text-[8px] font-bold uppercase tracking-widest text-zinc-500">Verified Client</p>
+            <p class="text-[11px] font-bold text-white max-w-[140px] sm:max-w-[200px] truncate">{{ client_name }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 pt-10 pb-24">
+    <!-- Hero Header -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+      <div class="space-y-3 max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25">
+          <span class="material-symbols-outlined text-xs text-[#F59E0B]">lock</span>
+          <span class="text-[10px] font-black uppercase tracking-[0.22em] text-[#F59E0B]">Secure Studio Intake • {{ client_name }}</span>
+        </div>
+        <h1 class="font-headline text-3xl sm:text-5xl font-black uppercase tracking-tight leading-[1.03]">
+          Start Your <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF]">New Project</span>
+        </h1>
+        <p class="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+          Share your piece specifications, stone measurements, deliverables, and reference files below. Complete briefs help us quote accurately and minimize CAD revisions.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-base text-[#F59E0B]">sync</span>
+          Direct Studio Sync
+        </div>
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-base text-teal-400">shield</span>
+          NDA Protected
+        </div>
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] font-semibold text-zinc-300">
+          <span class="material-symbols-outlined text-base text-amber-300">schedule</span>
+          ~3 Min Form
+        </div>
+      </div>
     </div>
 
     {% if error %}
-    <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">{{ error }}</div>
+    <div class="mb-6 p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold flex items-center gap-2.5">
+      <span class="material-symbols-outlined text-lg text-red-400">error</span>
+      <span>{{ error }}</span>
+    </div>
     {% endif %}
 
-    <form action="/projects/request" method="post" class="bg-surface-container-low border border-white/10 rounded-3xl p-8 space-y-5">
+    <form id="intake-form" action="/projects/request" method="post" class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
       <input type="hidden" name="clientId" value="{{ client_id }}" />
       <input type="hidden" name="clientName" value="{{ client_name }}" />
+      <input type="hidden" name="images_json" id="images_json" value="[]" />
 
-      <div>
-        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Project Title</label>
-        <input type="text" name="title" required placeholder="e.g., Bespoke Emerald Pendant"
-          class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+      <!-- LEFT COLUMN (8 cols): Structured Intake Sections -->
+      <div class="lg:col-span-8 space-y-6">
+
+        <!-- SECTION 01: Core Project Identity & Timeline -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined">edit_document</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Core Project Details</h2>
+                <p class="text-xs text-zinc-500">Model name, piece category, urgency, budget &amp; target delivery date</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">01</span>
+          </div>
+
+          <!-- Title + Client SKU/Ref -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="intake-label" for="title">
+                <span>Project Title / Model Name <span class="text-[#F59E0B]">*</span></span>
+              </label>
+              <input id="title" type="text" name="title" required placeholder="e.g., Bespoke Emerald Halo Pendant"
+                class="intake-input font-semibold" />
+            </div>
+            <div>
+              <label class="intake-label" for="clientRef">
+                <span>SKU / Ref / PO #</span>
+                <span class="text-zinc-600 font-normal normal-case tracking-normal">Optional</span>
+              </label>
+              <input id="clientRef" type="text" name="clientRef" placeholder="e.g., BJ-2026-042"
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <!-- Category Selector -->
+          <div>
+            <label class="intake-label">
+              <span>Piece Category</span>
+              <span class="text-zinc-600 font-normal normal-case tracking-normal">Select one</span>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              {% set categories = [
+                ('Ring', 'radio_button_unchecked'),
+                ('Engagement Ring', 'diamond'),
+                ('Pendant', 'workspace_premium'),
+                ('Necklace', 'all_inclusive'),
+                ('Earrings', 'flare'),
+                ('Bracelet / Bangle', 'donut_large'),
+                ('Brooch / Charm', 'star'),
+                ('Custom / Other', 'category')
+              ] %}
+              {% for cat, icon in categories %}
+              <div class="intake-chip">
+                <input type="radio" id="cat-{{ loop.index }}" name="category" value="{{ cat }}" class="sr-only" {% if loop.first %}checked{% endif %} />
+                <label for="cat-{{ loop.index }}"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-semibold text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer transition select-none">
+                  <span class="material-symbols-outlined text-sm opacity-80">{{ icon }}</span>
+                  {{ cat }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Priority + Quantity -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="intake-label"><span>Priority / Turnaround Urgency</span></label>
+              <div class="grid grid-cols-3 gap-2.5">
+                <div class="intake-chip">
+                  <input type="radio" id="prio-std" name="priority" value="Standard" class="sr-only" checked />
+                  <label for="prio-std" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    Standard
+                  </label>
+                </div>
+                <div class="intake-chip">
+                  <input type="radio" id="prio-high" name="priority" value="High Priority" class="sr-only" />
+                  <label for="prio-high" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+                    High Priority
+                  </label>
+                </div>
+                <div class="intake-chip intake-chip-rush">
+                  <input type="radio" id="prio-rush" name="priority" value="Rush / Urgent" class="sr-only" />
+                  <label for="prio-rush" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                    Rush
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="intake-label" for="quantity"><span>Quantity / Variations</span></label>
+              <input id="quantity" type="text" name="quantity" placeholder="e.g., 1 piece / 3 sizes" value="1"
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <!-- Currency, Budget, Deadline -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+            <div>
+              <label class="intake-label" for="currency"><span>Currency</span></label>
+              <select id="currency" name="currency" class="intake-input">
+                <option value="USD" data-symbol="$">USD ($) — US Dollar</option>
+                <option value="INR" data-symbol="₹">INR (₹) — Indian Rupee</option>
+                <option value="EUR" data-symbol="€">EUR (€) — Euro</option>
+                <option value="GBP" data-symbol="£">GBP (£) — British Pound</option>
+                <option value="AED" data-symbol="AED ">AED — UAE Dirham</option>
+                <option value="CAD" data-symbol="C$">CAD (C$) — Canadian</option>
+                <option value="AUD" data-symbol="A$">AUD (A$) — Australian</option>
+              </select>
+            </div>
+            <div>
+              <label class="intake-label" for="budget">
+                <span>Target Budget</span>
+                <span class="text-zinc-600 font-normal normal-case tracking-normal">Optional</span>
+              </label>
+              <div class="relative">
+                <span id="budget-symbol" class="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-[#F59E0B] pointer-events-none">$</span>
+                <input id="budget" type="number" step="0.01" min="0" name="budget" placeholder="250"
+                  class="intake-input font-mono pl-9" />
+              </div>
+            </div>
+            <div>
+              <label class="intake-label" for="deadlineDate">
+                <span>Target Deadline <span class="text-[#F59E0B]">*</span></span>
+              </label>
+              <input id="deadlineDate" type="date" name="deadlineDate" min="{{ today_iso }}" required
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 02: Metal, Sizing & Dimensions -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined">straighten</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Metal &amp; Dimensions</h2>
+                <p class="text-xs text-zinc-500">Alloy purity, surface finish, ring size, measurements &amp; target weight</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">02</span>
+          </div>
+
+          <!-- Metal Alloy Chips -->
+          <div>
+            <label class="intake-label">
+              <span>Metal Alloy / Karat</span>
+              <span class="text-zinc-600 font-normal normal-case tracking-normal">Or type custom below</span>
+            </label>
+            <div class="flex flex-wrap gap-2 mb-3">
+              {% set metals = [
+                ('18K Yellow Gold', '#eab308'),
+                ('18K White Gold', '#e4e4e7'),
+                ('18K Rose Gold', '#f4a28c'),
+                ('14K Yellow Gold', '#d4a017'),
+                ('14K White Gold', '#d4d4d8'),
+                ('14K Rose Gold', '#e59882'),
+                ('Platinum 950', '#cbd5e1'),
+                ('925 Sterling Silver', '#94a3b8')
+              ] %}
+              {% for m, swatch in metals %}
+              <button type="button" data-fill-metal="{{ m }}"
+                class="metal-preset inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/50 border border-white/10 text-xs font-semibold text-zinc-300 hover:border-[#F59E0B]/50 hover:text-white transition cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20" style="background: {{ swatch }};"></span>
+                {{ m }}
+              </button>
+              {% endfor %}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input id="metalAlloy" type="text" name="metalAlloy" placeholder="e.g., 18K Yellow Gold, Two-Tone 14K/Plat..."
+                class="intake-input" />
+              <select id="metalFinish" name="metalFinish" class="intake-input">
+                <option value="">Surface Finish (Select)</option>
+                <option value="High Polish">High Polish / Mirror</option>
+                <option value="Matte / Satin">Matte / Satin</option>
+                <option value="Brushed">Brushed</option>
+                <option value="Hammered">Hammered Texture</option>
+                <option value="Rhodium Plated">Rhodium Plated</option>
+                <option value="Sandblasted">Sandblasted</option>
+                <option value="Two-Tone Mixed">Two-Tone / Mixed Finish</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Ring Size / Dimensions / Weight -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="intake-label" for="ringSize"><span>Ring Size / Chain Length</span></label>
+              <div class="flex gap-2">
+                <select id="sizeSystem" name="sizeSystem" class="intake-input w-24 shrink-0 px-2.5 text-xs">
+                  <option value="US">US</option>
+                  <option value="UK">UK</option>
+                  <option value="EU">EU</option>
+                  <option value="IN">IN</option>
+                  <option value="cm">cm</option>
+                  <option value="in">in</option>
+                </select>
+                <input id="ringSize" type="text" name="ringSize" placeholder="e.g., 6.5"
+                  class="intake-input font-mono text-xs" />
+              </div>
+            </div>
+            <div>
+              <label class="intake-label" for="dimensions"><span>Overall Dimensions (L×W×H)</span></label>
+              <div class="flex gap-2">
+                <input id="dimensions" type="text" name="dimensions" placeholder="e.g., 18 × 12 × 6"
+                  class="intake-input font-mono text-xs" />
+                <select id="dimensionUnit" name="dimensionUnit" class="intake-input w-20 shrink-0 px-2.5 text-xs">
+                  <option value="mm">mm</option>
+                  <option value="cm">cm</option>
+                  <option value="in">in</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="intake-label" for="targetWeight"><span>Target Weight</span></label>
+              <input id="targetWeight" type="text" name="targetWeight" placeholder="e.g., 4.5 g"
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <!-- Band Specs & Engraving -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="intake-label" for="bandSpecs"><span>Band / Shank / Wall Thickness</span></label>
+              <input id="bandSpecs" type="text" name="bandSpecs" placeholder="e.g., Width 2.2mm tapering to 1.8mm, 1.6mm thick"
+                class="intake-input" />
+            </div>
+            <div>
+              <label class="intake-label" for="engraving"><span>Engraving / Hallmarking / Stamp</span></label>
+              <input id="engraving" type="text" name="engraving" placeholder='e.g., Inside shank "B.J. 18K" or hallmark pad'
+                class="intake-input" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 03: Gemstones & Setting -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-teal-400/10 border border-teal-400/25 flex items-center justify-center text-teal-400 shrink-0">
+                <span class="material-symbols-outlined">diamond</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Gemstones &amp; Setting</h2>
+                <p class="text-xs text-zinc-500">Center stone specs, accent melee stones, prong/setting style &amp; casting tolerances</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-teal-400">03</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="intake-label" for="centerStoneType"><span>Center Stone</span></label>
+              <input id="centerStoneType" type="text" name="centerStoneType" placeholder="Diamond, Emerald..."
+                class="intake-input" />
+            </div>
+            <div>
+              <label class="intake-label" for="centerStoneShape"><span>Cut / Shape</span></label>
+              <select id="centerStoneShape" name="centerStoneShape" class="intake-input">
+                <option value="">Select Shape</option>
+                <option value="Round Brilliant">Round Brilliant</option>
+                <option value="Emerald Cut">Emerald Cut</option>
+                <option value="Oval">Oval</option>
+                <option value="Cushion">Cushion</option>
+                <option value="Pear">Pear</option>
+                <option value="Princess">Princess</option>
+                <option value="Marquise">Marquise</option>
+                <option value="Radiant">Radiant</option>
+                <option value="Asscher">Asscher</option>
+                <option value="Heart">Heart</option>
+                <option value="Cabochon">Cabochon</option>
+                <option value="No Center Stone">No Center Stone</option>
+              </select>
+            </div>
+            <div>
+              <label class="intake-label" for="centerStoneSize"><span>Stone Size (mm)</span></label>
+              <input id="centerStoneSize" type="text" name="centerStoneSize" placeholder="e.g., 8 × 6 mm"
+                class="intake-input font-mono text-xs" />
+            </div>
+            <div>
+              <label class="intake-label" for="centerStoneCarat"><span>Carat / Qty</span></label>
+              <input id="centerStoneCarat" type="text" name="centerStoneCarat" placeholder="e.g., 2.0 ct × 1"
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <!-- Setting Style Chips -->
+          <div>
+            <label class="intake-label"><span>Setting Style</span></label>
+            <div class="flex flex-wrap gap-2">
+              {% set settings_list = ['Prong / Claw', 'Micro-Pavé', 'Halo', 'Hidden Halo', 'Bezel', 'Channel', 'Flush / Gypsy', 'Cathedral', 'Tension', 'No Stones'] %}
+              {% for st in settings_list %}
+              <div class="intake-chip intake-chip-teal">
+                <input type="radio" id="set-{{ loop.index }}" name="settingStyle" value="{{ st }}" class="sr-only" />
+                <label for="set-{{ loop.index }}"
+                  class="inline-flex items-center px-3 py-1.5 rounded-xl bg-black/50 border border-white/10 text-xs font-semibold text-zinc-300 hover:border-teal-400/40 hover:text-white cursor-pointer transition select-none">
+                  {{ st }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="intake-label" for="accentStones"><span>Accent / Side / Melee Stones</span></label>
+              <input id="accentStones" type="text" name="accentStones" placeholder="e.g., 1.3mm round diamonds, hidden halo, VS1"
+                class="intake-input" />
+            </div>
+            <div>
+              <label class="intake-label" for="castingNotes"><span>Casting &amp; Production Notes</span></label>
+              <input id="castingNotes" type="text" name="castingNotes" placeholder="e.g., 1.5% shrinkage, hollow back, 2-piece assembly"
+                class="intake-input" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 04: Deliverables, Style & Design Brief -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined">inventory_2</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Deliverables &amp; Creative Brief</h2>
+                <p class="text-xs text-zinc-500">Choose required CAD/render files, aesthetic direction &amp; detailed instructions</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">04</span>
+          </div>
+
+          <!-- Required Deliverables Multi-Select -->
+          <div>
+            <label class="intake-label">
+              <span>Required Deliverables</span>
+              <span class="text-zinc-600 font-normal normal-case tracking-normal">Select all needed</span>
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {% set deliverables = [
+                ('Rhino .3DM (Editable)', '3D source file', True),
+                ('Watertight .STL', 'Cast-ready mesh', True),
+                ('OBJ / STEP', 'Universal CAD', False),
+                ('Photoreal Renders', 'High-res stills', False),
+                ('360° Turntable Video', 'Client preview', False),
+                ('Gem Map / Spec Sheet', 'Stone count PDF', False)
+              ] %}
+              {% for name, desc, checked in deliverables %}
+              <div class="intake-chip">
+                <input type="checkbox" id="del-{{ loop.index }}" name="deliverables" value="{{ name }}" class="sr-only" {% if checked %}checked{% endif %} />
+                <label for="del-{{ loop.index }}"
+                  class="flex items-center gap-2.5 p-3 rounded-xl bg-black/50 border border-white/10 hover:border-white/25 cursor-pointer transition select-none">
+                  <span class="material-symbols-outlined text-base text-[#F59E0B]">check_box_outline_blank</span>
+                  <div class="leading-tight">
+                    <p class="text-xs font-bold text-white">{{ name }}</p>
+                    <p class="text-[10px] text-zinc-500 mt-0.5">{{ desc }}</p>
+                  </div>
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Aesthetic / Style Tags -->
+          <div>
+            <label class="intake-label"><span>Style &amp; Aesthetic Direction</span></label>
+            <div class="flex flex-wrap gap-2">
+              {% set styles = ['Minimalist', 'Art Deco', 'Vintage / Antique', 'Bridal', 'High Jewelry', 'Bold / Cocktail', 'Organic / Floral', 'Geometric', 'Men\'s Signet'] %}
+              {% for s in styles %}
+              <div class="intake-chip">
+                <input type="checkbox" id="style-{{ loop.index }}" name="styleTags" value="{{ s }}" class="sr-only" />
+                <label for="style-{{ loop.index }}"
+                  class="inline-flex items-center px-3 py-1.5 rounded-full bg-black/50 border border-white/10 text-[11px] font-semibold text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer transition select-none">
+                  {{ s }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Design Brief Textarea -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="intake-label mb-0" for="description">
+                <span>Design Brief &amp; Special Instructions <span class="text-[#F59E0B]">*</span></span>
+              </label>
+              <a href="/projects/sample-brief" target="_blank" class="text-[10px] font-bold uppercase tracking-wider text-[#F59E0B] hover:text-amber-300 inline-flex items-center gap-1 transition">
+                <span class="material-symbols-outlined text-xs">info</span>
+                View Example
+              </a>
+            </div>
+            <textarea id="description" name="description" rows="5" required
+              placeholder="Describe the overall vision, profile height, gallery/basket style, prong shape, comfort-fit interior, and any specific client preferences or revision constraints..."
+              class="intake-input leading-relaxed resize-y"></textarea>
+            <div class="flex justify-between mt-1.5 text-[10px] text-zinc-500">
+              <span>Tip: Include top-view, side-view, and under-gallery preferences if applicable.</span>
+              <span id="desc-count" class="font-mono">0 chars</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 05: Reference Gallery & File Uploads -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined">cloud_upload</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Reference Files &amp; Links</h2>
+                <p class="text-xs text-zinc-500">Upload sketches, inspiration photos, PDFs, or existing CAD files (.3DM, .STL, .STEP)</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">05</span>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <div>
+            <input type="file" id="reference-file-input" multiple class="hidden"
+              accept="image/*,video/mp4,video/quicktime,video/webm,.pdf,.3dm,.stl,.obj,.step,.stp,.igs,.iges,.dxf,.zip" />
+            <div id="intake-dropzone" role="button" tabindex="0"
+              class="intake-dropzone rounded-2xl border-2 border-dashed border-white/15 bg-black/35 hover:border-[#F59E0B]/50 hover:bg-[#F59E0B]/[0.03] transition p-8 text-center cursor-pointer">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] mb-3">
+                <span class="material-symbols-outlined text-3xl">upload_file</span>
+              </div>
+              <p class="text-sm font-bold text-white">Drop files here or <span class="text-[#F59E0B]">browse your device</span></p>
+              <p class="text-[11px] text-zinc-500 mt-1">PNG, JPG, WEBP, PDF, MP4, .3DM, .STL, .OBJ, .STEP, .DXF, .ZIP • Max 25 MB per file</p>
+            </div>
+
+            <!-- Upload Progress / Status -->
+            <div id="upload-status" class="hidden mt-3 p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <span id="upload-status-label" class="font-semibold text-zinc-300 truncate">Uploading...</span>
+                <span id="upload-status-pct" class="font-mono font-bold text-[#F59E0B]">0%</span>
+              </div>
+              <div class="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                <div id="upload-progress-bar" class="h-full bg-gradient-to-r from-[#F59E0B] to-[#2DD4BF] transition-all duration-150" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div id="upload-error" class="hidden mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-xs font-semibold text-red-300"></div>
+
+            <!-- Uploaded Asset Previews -->
+            <div id="uploaded-assets-grid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4"></div>
+          </div>
+
+          <!-- External Links -->
+          <div>
+            <label class="intake-label" for="externalLinks">
+              <span>External Reference Links</span>
+              <span class="text-zinc-600 font-normal normal-case tracking-normal">Google Drive, Pinterest, Dropbox, IG</span>
+            </label>
+            <textarea id="externalLinks" name="externalLinks" rows="2"
+              placeholder="Paste any inspiration boards, WeTransfer, or Drive folder links (one per line)..."
+              class="intake-input font-mono text-xs resize-y"></textarea>
+          </div>
+        </section>
+
+        <!-- SECTION 06: Contact & Confidentiality -->
+        <section class="intake-card rounded-3xl p-6 sm:p-8 space-y-6 transition-colors">
+          <div class="flex items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined">contact_mail</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-base sm:text-lg font-black uppercase tracking-tight text-white">Contact &amp; Approval Preferences</h2>
+                <p class="text-xs text-zinc-500">Confirm who should receive quotes, previews, and revision approvals</p>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[#F59E0B]">06</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="intake-label" for="contactName"><span>Contact Person</span></label>
+              <input id="contactName" type="text" name="contactName" value="{{ contact.name }}" placeholder="Full name"
+                class="intake-input" />
+            </div>
+            <div>
+              <label class="intake-label" for="contactEmail"><span>Email Address</span></label>
+              <input id="contactEmail" type="email" name="contactEmail" value="{{ contact.email }}" placeholder="you@company.com"
+                class="intake-input" />
+            </div>
+            <div>
+              <label class="intake-label" for="contactPhone"><span>Phone / WhatsApp</span></label>
+              <input id="contactPhone" type="tel" name="contactPhone" value="{{ contact.phone }}" placeholder="+1 555 000 0000"
+                class="intake-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="intake-label"><span>Preferred Communication Channel</span></label>
+            <div class="flex flex-wrap gap-2">
+              {% for ch, icon in [('WhatsApp', 'chat'), ('Email', 'mail'), ('Phone Call', 'call'), ('Studio Portal', 'hub')] %}
+              <div class="intake-chip">
+                <input type="radio" id="ch-{{ loop.index }}" name="contactChannel" value="{{ ch }}" class="sr-only" {% if loop.first %}checked{% endif %} />
+                <label for="ch-{{ loop.index }}"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-semibold text-zinc-300 hover:border-white/25 cursor-pointer transition select-none">
+                  <span class="material-symbols-outlined text-sm">{{ icon }}</span>
+                  {{ ch }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <label class="flex items-start gap-3 p-4 rounded-2xl bg-black/45 border border-white/10 hover:border-[#F59E0B]/30 cursor-pointer transition">
+            <input type="checkbox" name="ndaRequired" id="ndaRequired" class="mt-0.5 w-4 h-4 accent-[#F59E0B] rounded cursor-pointer" />
+            <div class="leading-snug">
+              <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-[#F59E0B]">verified_user</span>
+                Keep This Project Strictly Confidential (NDA)
+              </p>
+              <p class="text-[11px] text-zinc-500 mt-0.5">
+                Do not showcase renders, CAD screenshots, or completed pieces from this brief in any public portfolio or social media.
+              </p>
+            </div>
+          </label>
+        </section>
       </div>
 
-      <div class="grid sm:grid-cols-3 gap-4">
-        <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Currency</label>
-          <select name="currency" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none">
-            <option value="USD">USD ($)</option>
-            <option value="INR">INR (₹)</option>
-            <option value="EUR">EUR (€)</option>
-            <option value="GBP">GBP (£)</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Budget</label>
-          <input type="number" step="0.01" name="budget" placeholder="250"
-            class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-mono outline-none" />
-        </div>
-        <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Deadline</label>
-          <input type="date" name="deadlineDate"
-            class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none" />
-        </div>
-      </div>
+      <!-- RIGHT COLUMN (4 cols): Sticky Live Brief Summary -->
+      <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+        <div class="intake-card rounded-3xl p-6 space-y-5 border-[#F59E0B]/20">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.22em] text-[#F59E0B]">Live Preview</p>
+              <h3 class="font-headline text-lg font-black uppercase tracking-tight text-white">Brief Summary</h3>
+            </div>
+            <span id="summary-priority-badge" class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/12 border border-emerald-500/30 text-emerald-400">
+              Standard
+            </span>
+          </div>
 
-      <div>
-        <label class="block text-[10px] font-black uppercase tracking-widest text-neutral-400 mb-2">Technical Specifications</label>
-        <textarea name="description" rows="5" placeholder="Dimensions, stone sizes, ring size, metal alloy..."
-          class="w-full bg-surface-container-lowest border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none"></textarea>
-      </div>
+          <!-- Progress Bar -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest">
+              <span class="text-zinc-500">Brief Completeness</span>
+              <span id="completion-pct" class="font-mono text-[#F59E0B]">20%</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div id="completion-bar" class="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#facc15] to-[#2DD4BF] transition-all duration-300" style="width: 20%;"></div>
+            </div>
+          </div>
 
-      <button type="submit" class="w-full electric-gradient text-black py-4 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer">
-        Submit Project Request
-      </button>
+          <!-- Dynamic Spec Rows -->
+          <div class="space-y-3 pt-2 border-t border-white/[0.07] text-xs">
+            <div class="flex items-start justify-between gap-3">
+              <span class="text-zinc-500 shrink-0">Project</span>
+              <span id="sum-title" class="font-bold text-white text-right truncate max-w-[190px]">Untitled Brief</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Client</span>
+              <span class="font-semibold text-zinc-200 truncate max-w-[190px]">{{ client_name }}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Category</span>
+              <span id="sum-category" class="font-semibold text-amber-300">Ring</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Target Budget</span>
+              <span id="sum-budget" class="font-mono font-bold text-zinc-400">To be quoted</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Deadline</span>
+              <span id="sum-deadline" class="font-mono font-bold text-zinc-400">Not set</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Metal</span>
+              <span id="sum-metal" class="font-semibold text-zinc-400 truncate max-w-[190px]">Not specified</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Center Stone</span>
+              <span id="sum-stone" class="font-semibold text-zinc-400 truncate max-w-[190px]">Not specified</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Deliverables</span>
+              <span id="sum-deliverables" class="font-mono font-bold text-teal-400">2 selected</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-zinc-500">Attachments</span>
+              <span id="sum-files" class="font-mono font-bold text-zinc-400">0 files</span>
+            </div>
+          </div>
+
+          <!-- Primary Submit CTA -->
+          <button type="submit" id="submit-btn"
+            class="w-full intake-submit-btn py-4 rounded-xl font-black text-xs uppercase tracking-[0.16em] flex items-center justify-center gap-2 cursor-pointer">
+            <span class="material-symbols-outlined text-lg" id="submit-icon">bolt</span>
+            <span id="submit-label">Submit Project Request</span>
+          </button>
+
+          <p class="text-[10px] text-center text-zinc-500 leading-relaxed flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-xs text-emerald-400">encrypted</span>
+            Encrypted transmission • Direct sync to studio
+          </p>
+        </div>
+
+        <!-- Helpful Tip Card -->
+        <div class="rounded-2xl bg-[#F59E0B]/[0.05] border border-[#F59E0B]/20 p-5 space-y-2">
+          <div class="flex items-center gap-2 text-[#F59E0B]">
+            <span class="material-symbols-outlined text-base">tips_and_updates</span>
+            <p class="text-[10px] font-black uppercase tracking-[0.2em]">Faster Turnaround Tip</p>
+          </div>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Attaching a top-view &amp; side-view photo plus exact stone measurements in <span class="font-mono text-zinc-200">mm</span> helps our CAD team deliver your first draft faster with fewer revisions.
+          </p>
+        </div>
+      </aside>
     </form>
-  </div>
+  </main>
+
+  <script>
+  (() => {
+    const clientId = {{ client_id | tojson }};
+    const form = document.getElementById('intake-form');
+    if (!form) return;
+
+    const uploadedAssets = [];
+    const imagesJsonInput = document.getElementById('images_json');
+    const assetsGrid = document.getElementById('uploaded-assets-grid');
+    const dropzone = document.getElementById('intake-dropzone');
+    const fileInput = document.getElementById('reference-file-input');
+    const uploadStatus = document.getElementById('upload-status');
+    const uploadStatusLabel = document.getElementById('upload-status-label');
+    const uploadStatusPct = document.getElementById('upload-status-pct');
+    const uploadProgressBar = document.getElementById('upload-progress-bar');
+    const uploadError = document.getElementById('upload-error');
+
+    const titleEl = document.getElementById('title');
+    const currencyEl = document.getElementById('currency');
+    const budgetEl = document.getElementById('budget');
+    const budgetSymbol = document.getElementById('budget-symbol');
+    const deadlineEl = document.getElementById('deadlineDate');
+    const metalEl = document.getElementById('metalAlloy');
+    const descEl = document.getElementById('description');
+    const descCount = document.getElementById('desc-count');
+    const stoneTypeEl = document.getElementById('centerStoneType');
+    const stoneShapeEl = document.getElementById('centerStoneShape');
+    const stoneSizeEl = document.getElementById('centerStoneSize');
+
+    function getCurrencySymbol() {
+      const opt = currencyEl.options[currencyEl.selectedIndex];
+      return (opt && opt.getAttribute('data-symbol')) || '$';
+    }
+
+    function updateSummary() {
+      const sym = getCurrencySymbol();
+      budgetSymbol.textContent = sym.trim();
+
+      const t = (titleEl.value || '').trim();
+      document.getElementById('sum-title').textContent = t || 'Untitled Brief';
+
+      const catChecked = form.querySelector('input[name="category"]:checked');
+      document.getElementById('sum-category').textContent = catChecked ? catChecked.value : 'Not selected';
+
+      const prioChecked = form.querySelector('input[name="priority"]:checked');
+      const prioVal = prioChecked ? prioChecked.value : 'Standard';
+      const prioBadge = document.getElementById('summary-priority-badge');
+      prioBadge.textContent = prioVal;
+      prioBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ';
+      if (prioVal === 'Rush / Urgent') {
+        prioBadge.className += 'bg-red-500/15 border-red-500/35 text-red-300';
+      } else if (prioVal === 'High Priority') {
+        prioBadge.className += 'bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#F59E0B]';
+      } else {
+        prioBadge.className += 'bg-emerald-500/12 border-emerald-500/30 text-emerald-400';
+      }
+
+      const bVal = (budgetEl.value || '').trim();
+      const sumBudget = document.getElementById('sum-budget');
+      if (bVal && Number(bVal) > 0) {
+        sumBudget.textContent = `${sym}${Number(bVal).toLocaleString()} ${currencyEl.value}`;
+        sumBudget.className = 'font-mono font-bold text-emerald-400';
+      } else {
+        sumBudget.textContent = 'To be quoted';
+        sumBudget.className = 'font-mono font-bold text-zinc-400';
+      }
+
+      const dVal = deadlineEl.value;
+      const sumDeadline = document.getElementById('sum-deadline');
+      if (dVal) {
+        const diffDays = Math.ceil((new Date(dVal + 'T23:59:59') - new Date()) / 86400000);
+        const formatted = dVal.split('-').reverse().join('/');
+        sumDeadline.textContent = diffDays >= 0 ? `${formatted} (${diffDays}d)` : formatted;
+        sumDeadline.className = 'font-mono font-bold text-white';
+      } else {
+        sumDeadline.textContent = 'Not set';
+        sumDeadline.className = 'font-mono font-bold text-zinc-400';
+      }
+
+      const mVal = (metalEl.value || '').trim();
+      const sumMetal = document.getElementById('sum-metal');
+      sumMetal.textContent = mVal || 'Not specified';
+      sumMetal.className = mVal ? 'font-semibold text-white truncate max-w-[190px]' : 'font-semibold text-zinc-400 truncate max-w-[190px]';
+
+      const stoneSummary = [stoneShapeEl.value, stoneTypeEl.value, stoneSizeEl.value].filter(Boolean).join(' • ');
+      const sumStone = document.getElementById('sum-stone');
+      sumStone.textContent = stoneSummary || 'Not specified';
+      sumStone.className = stoneSummary ? 'font-semibold text-teal-300 truncate max-w-[190px]' : 'font-semibold text-zinc-400 truncate max-w-[190px]';
+
+      const delCount = form.querySelectorAll('input[name="deliverables"]:checked').length;
+      document.getElementById('sum-deliverables').textContent = `${delCount} selected`;
+
+      const sumFiles = document.getElementById('sum-files');
+      sumFiles.textContent = `${uploadedAssets.length} ${uploadedAssets.length === 1 ? 'file' : 'files'}`;
+      sumFiles.className = uploadedAssets.length ? 'font-mono font-bold text-[#F59E0B]' : 'font-mono font-bold text-zinc-400';
+
+      descCount.textContent = `${(descEl.value || '').length} chars`;
+
+      // Calculate brief completeness
+      const checks = [
+        Boolean(t),
+        Boolean(catChecked),
+        Boolean(dVal),
+        Boolean(descEl.value.trim().length >= 15),
+        Boolean(mVal),
+        Boolean(stoneSummary),
+        Boolean(delCount > 0),
+        Boolean(bVal && Number(bVal) > 0),
+        Boolean(uploadedAssets.length > 0 || (document.getElementById('externalLinks').value || '').trim()),
+        Boolean((document.getElementById('contactEmail').value || '').trim() || (document.getElementById('contactPhone').value || '').trim()),
+      ];
+      const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
+      document.getElementById('completion-pct').textContent = `${pct}%`;
+      document.getElementById('completion-bar').style.width = `${pct}%`;
+    }
+
+    // Metal quick preset buttons
+    document.querySelectorAll('.metal-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        metalEl.value = btn.getAttribute('data-fill-metal') || '';
+        document.querySelectorAll('.metal-preset').forEach((b) => {
+          b.classList.remove('border-[#F59E0B]', 'bg-[#F59E0B]/15', 'text-amber-200');
+        });
+        btn.classList.add('border-[#F59E0B]', 'bg-[#F59E0B]/15', 'text-amber-200');
+        updateSummary();
+      });
+    });
+
+    // Update deliverable checkbox visual icons
+    function syncDeliverableIcons() {
+      form.querySelectorAll('input[name="deliverables"]').forEach((cb) => {
+        const icon = cb.nextElementSibling?.querySelector('.material-symbols-outlined');
+        if (icon) icon.textContent = cb.checked ? 'check_box' : 'check_box_outline_blank';
+      });
+    }
+
+    // Live listeners
+    form.addEventListener('input', updateSummary);
+    form.addEventListener('change', () => {
+      syncDeliverableIcons();
+      updateSummary();
+    });
+    syncDeliverableIcons();
+    updateSummary();
+
+    // Drag & drop upload logic
+    function showUploadError(msg) {
+      uploadError.textContent = msg;
+      uploadError.classList.remove('hidden');
+    }
+
+    function renderAssets() {
+      imagesJsonInput.value = JSON.stringify(uploadedAssets);
+      if (!uploadedAssets.length) {
+        assetsGrid.classList.add('hidden');
+        assetsGrid.innerHTML = '';
+        updateSummary();
+        return;
+      }
+      assetsGrid.classList.remove('hidden');
+      assetsGrid.innerHTML = uploadedAssets.map((item, idx) => {
+        const isImg = item.type === 'image';
+        const iconName = item.type === 'cad' ? 'view_in_ar' : item.type === 'video' ? 'videocam' : 'description';
+        const sizeKb = item.size ? `${Math.max(1, Math.round(item.size / 1024))} KB` : '';
+        return `
+          <div class="group relative rounded-xl bg-black/60 border border-white/10 overflow-hidden">
+            ${isImg
+              ? `<img src="${item.url}" alt="${escapeHtml(item.name)}" class="w-full h-24 object-cover" />`
+              : `<div class="w-full h-24 flex flex-col items-center justify-center bg-zinc-900/80 text-[#F59E0B] px-2">
+                   <span class="material-symbols-outlined text-3xl">${iconName}</span>
+                   <span class="text-[9px] font-bold uppercase tracking-widest text-zinc-400 mt-1">${item.type}</span>
+                 </div>`
+            }
+            <div class="p-2 flex items-center justify-between gap-1 bg-black/80">
+              <span class="text-[10px] font-medium text-zinc-300 truncate">${escapeHtml(item.name || 'File')}</span>
+              ${sizeKb ? `<span class="text-[9px] font-mono text-zinc-500 shrink-0">${sizeKb}</span>` : ''}
+            </div>
+            <button type="button" data-remove-idx="${idx}"
+              class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/80 hover:bg-red-500 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer">
+              <span class="material-symbols-outlined text-xs">close</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      assetsGrid.querySelectorAll('[data-remove-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-remove-idx'));
+          uploadedAssets.splice(idx, 1);
+          renderAssets();
+        });
+      });
+      updateSummary();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function uploadSingleFile(file) {
+      return new Promise((resolve) => {
+        uploadError.classList.add('hidden');
+        if (file.size > 25 * 1024 * 1024) {
+          showUploadError(`${file.name} exceeds the 25 MB limit.`);
+          return resolve(false);
+        }
+        const fd = new FormData();
+        fd.append('clientId', clientId);
+        fd.append('file', file);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/projects/request/upload');
+        uploadStatus.classList.remove('hidden');
+        uploadStatusLabel.textContent = `Uploading ${file.name}...`;
+        uploadStatusPct.textContent = '0%';
+        uploadProgressBar.style.width = '0%';
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            uploadStatusPct.textContent = `${pct}%`;
+            uploadProgressBar.style.width = `${pct}%`;
+          }
+        };
+        xhr.onload = () => {
+          try {
+            const res = JSON.parse(xhr.responseText || '{}');
+            if (xhr.status === 200 && res.success) {
+              uploadedAssets.push({
+                url: res.url,
+                type: res.type,
+                name: res.name || file.name,
+                size: res.size || file.size,
+                uploadedAt: res.uploadedAt,
+              });
+              renderAssets();
+              resolve(true);
+            } else {
+              showUploadError(res.error || `Failed to upload ${file.name}`);
+              resolve(false);
+            }
+          } catch {
+            showUploadError(`Upload failed for ${file.name}`);
+            resolve(false);
+          }
+        };
+        xhr.onerror = () => {
+          showUploadError(`Network error uploading ${file.name}`);
+          resolve(false);
+        };
+        xhr.send(fd);
+      });
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      for (const f of files) {
+        await uploadSingleFile(f);
+      }
+      uploadStatus.classList.add('hidden');
+      fileInput.value = '';
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-dragover');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer?.files) handleFiles(e.dataTransfer.files);
+    });
+
+    // Submit state
+    form.addEventListener('submit', () => {
+      const btn = document.getElementById('submit-btn');
+      const icon = document.getElementById('submit-icon');
+      const label = document.getElementById('submit-label');
+      btn.disabled = true;
+      btn.classList.add('opacity-75', 'cursor-wait');
+      icon.textContent = 'progress_activity';
+      icon.classList.add('animate-spin');
+      label.textContent = 'Submitting Brief...';
+    });
+  })();
+  </script>
   {% endif %}
 </div>
 {% endblock %}

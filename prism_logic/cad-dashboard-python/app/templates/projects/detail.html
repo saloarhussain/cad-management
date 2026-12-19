@@ -136,9 +136,22 @@
             {% else %}
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {% for item in assets %}
-              <a href="{{ item.url }}" target="_blank" class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black block hover:border-[#F59E0B]/50 transition">
-                <img src="{{ item.url }}" alt="Project Asset" class="w-full h-full object-cover" />
+              {% if item.type == 'video' %}
+              <div class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black flex flex-col">
+                <video src="{{ item.url }}" controls class="w-full h-full object-cover"></video>
+              </div>
+              {% elif item.type in ('cad', 'document') %}
+              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
+                class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black/60 flex flex-col items-center justify-center p-4 text-center hover:border-[#F59E0B]/50 transition group">
+                <span class="material-symbols-outlined text-4xl text-[#F59E0B] group-hover:scale-110 transition-transform">{{ 'view_in_ar' if item.type == 'cad' else 'description' }}</span>
+                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mt-2">{{ item.type }}</span>
+                <span class="text-xs font-semibold text-white mt-1 truncate max-w-full">{{ item.name or 'Download File' }}</span>
               </a>
+              {% else %}
+              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="aspect-square rounded-xl overflow-hidden border border-white/10 bg-black block hover:border-[#F59E0B]/50 transition">
+                <img src="{{ item.url }}" alt="{{ item.name or 'Project Asset' }}" class="w-full h-full object-cover" />
+              </a>
+              {% endif %}
               {% endfor %}
             </div>
             {% endif %}

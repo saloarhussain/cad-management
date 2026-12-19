@@ -1,10 +1,12 @@
 import json
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 import requests
-from fastapi import APIRouter, Body, Depends, Form, Request
+from fastapi import APIRouter, Body, Depends, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from app.auth import get_current_user, require_user_or_redirect
@@ -15,6 +17,7 @@ from app.services.context import (
     is_founder_user,
     resolve_designer_projects,
 )
+from app.services.currency import GLOBAL_CURRENCIES, get_currency_symbol
 from app.services.dashboard import get_effective_expense, is_project_cancelled, is_project_paid_out
 from app.supabase_client import SupabaseError, sb
 
@@ -266,65 +269,402 @@ async def client_brief_submit(
     return RedirectResponse(url=f"/brief/{project_id}?submitted=1", status_code=303)
 
 
+_INTAKE_ALLOWED_EXTS = {
+    "png", "jpg", "jpeg", "webp", "gif", "svg",
+    "pdf", "dxf", "zip",
+    "3dm", "stl", "obj", "step", "stp", "igs", "iges",
+    "mp4", "mov", "webm",
+}
+_INTAKE_MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB per file
+
+
+def _load_intake_context(client_id: str, client_name: str) -> Dict[str, Any]:
+    """Fetch client contact defaults and owning studio branding for the public intake form."""
+    client_row: Optional[Dict[str, Any]] = None
+    studio_name = "CADONCE Studio"
+    studio_logo = ""
+    owner_id: Optional[str] = None
+
+    if client_id.strip():
+        try:
+            rows = sb.select("clients", filters={"id": f"eq.{client_id.strip()}"}, limit=1)
+            if rows:
+                client_row = rows[0]
+                owner_id = client_row.get("user_id")
+        except Exception:
+            client_row = None
+
+    if owner_id:
+        try:
+            s_rows = sb.select("settings", filters={"user_id": f"eq.{owner_id}"}, limit=1)
+            if s_rows:
+                s = s_rows[0]
+                studio_name = (
+                    str(s.get("organizationName") or s.get("companyName") or s.get("businessName") or "").strip()
+                    or "CADONCE Studio"
+                )
+                studio_logo = str(s.get("logoUrl") or s.get("brandLogo") or s.get("logo") or "").strip()
+        except Exception:
+            pass
+
+    resolved_name = client_name.strip()
+    if not resolved_name and client_row:
+        resolved_name = str(client_row.get("companyName") or client_row.get("name") or "").strip()
+
+    contact_defaults = {
+        "name": str((client_row or {}).get("name") or "").strip(),
+        "email": str((client_row or {}).get("email") or "").strip(),
+        "phone": str((client_row or {}).get("phone") or (client_row or {}).get("mobile") or "").strip(),
+    }
+
+    return {
+        "client_id": client_id.strip(),
+        "client_name": resolved_name,
+        "owner_id": owner_id,
+        "client_valid": bool(client_row and owner_id),
+        "studio_name": studio_name,
+        "studio_logo": studio_logo,
+        "contact": contact_defaults,
+        "currencies": GLOBAL_CURRENCIES,
+        "today_iso": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    }
+
+
+def _build_intake_description(fields: Dict[str, Any]) -> str:
+    """Assemble structured technical specifications and client brief for the studio detail view."""
+    sections: List[str] = []
+
+    def _add_section(heading: str, items: List[tuple[str, str]]) -> None:
+        lines = [f"- {label}: {val}" for label, val in items if val and val.strip()]
+        if lines:
+            sections.append(f"[{heading}]\n" + "\n".join(lines))
+
+    _add_section("PROJECT SUMMARY", [
+        ("Client Ref / SKU / PO", fields.get("clientRef", "")),
+        ("Category / Piece Type", fields.get("category", "")),
+        ("Priority / Urgency", fields.get("priority", "")),
+        ("Quantity / Variants", fields.get("quantity", "")),
+        ("NDA / Confidentiality", "Strictly Confidential (Do not publish in portfolio)" if fields.get("ndaRequired") else ""),
+    ])
+
+    center_stone_parts = [
+        fields.get("centerStoneCarat", "").strip(),
+        fields.get("centerStoneShape", "").strip(),
+        fields.get("centerStoneType", "").strip(),
+    ]
+    center_stone_summary = " ".join(p for p in center_stone_parts if p)
+    if fields.get("centerStoneSize", "").strip():
+        center_stone_summary = (
+            f"{center_stone_summary} ({fields['centerStoneSize'].strip()})"
+            if center_stone_summary
+            else fields["centerStoneSize"].strip()
+        )
+
+    dim_val = fields.get("dimensions", "").strip()
+    if dim_val and fields.get("dimensionUnit", "").strip():
+        dim_val = f"{dim_val} {fields['dimensionUnit'].strip()}"
+
+    ring_val = fields.get("ringSize", "").strip()
+    if ring_val and fields.get("sizeSystem", "").strip():
+        ring_val = f"{fields['sizeSystem'].strip()} {ring_val}"
+
+    _add_section("TECHNICAL SPECIFICATIONS", [
+        ("Metal Alloy / Karat", fields.get("metalAlloy", "")),
+        ("Surface Finish", fields.get("metalFinish", "")),
+        ("Ring Size / Length", ring_val),
+        ("Overall Dimensions", dim_val),
+        ("Target Metal Weight", fields.get("targetWeight", "")),
+        ("Band / Shank / Wall Specs", fields.get("bandSpecs", "")),
+        ("Center Stone", center_stone_summary),
+        ("Setting Style", fields.get("settingStyle", "")),
+        ("Accent / Melee Stones", fields.get("accentStones", "")),
+        ("Engraving / Hallmarking", fields.get("engraving", "")),
+        ("Casting & Tolerance Notes", fields.get("castingNotes", "")),
+    ])
+
+    deliverables: List[str] = fields.get("deliverables") or []
+    style_tags: List[str] = fields.get("styleTags") or []
+    _add_section("DELIVERABLES & STYLE", [
+        ("Required Deliverables", ", ".join(deliverables)),
+        ("Style / Aesthetic", ", ".join(style_tags)),
+    ])
+
+    brief_text = fields.get("description", "").strip()
+    if brief_text:
+        sections.append(f"[DESIGN BRIEF]\n{brief_text}")
+
+    ext_links = fields.get("externalLinks", "").strip()
+    if ext_links:
+        sections.append(f"[EXTERNAL REFERENCE LINKS]\n{ext_links}")
+
+    _add_section("CLIENT CONTACT", [
+        ("Contact Name", fields.get("contactName", "")),
+        ("Email", fields.get("contactEmail", "")),
+        ("Phone / WhatsApp", fields.get("contactPhone", "")),
+        ("Preferred Channel", fields.get("contactChannel", "")),
+    ])
+
+    return "\n\n".join(sections).strip()
+
+
 @router.get("/projects/request")
 async def project_request_page(
     request: Request,
     clientId: str = "",
     clientName: str = "",
     submitted: str = "",
+    ref: str = "",
+    title: str = "",
+    deadline: str = "",
+    budget: str = "",
+    currency: str = "",
 ):
+    ctx = _load_intake_context(clientId, clientName)
     return templates.TemplateResponse(
         request,
         "projects/request.html",
         {
             "show_chrome": False,
-            "client_id": clientId,
-            "client_name": clientName,
+            **ctx,
             "submitted": submitted == "1",
+            "receipt": {
+                "ref": ref.strip(),
+                "title": title.strip(),
+                "deadline": deadline.strip(),
+                "budget": budget.strip(),
+                "currency": currency.strip(),
+                "currency_symbol": get_currency_symbol(currency or "USD") if currency else "$",
+            },
             "error": None,
         },
     )
 
 
-@router.post("/projects/request")
-async def project_request_submit(
-    request: Request,
+@router.post("/api/projects/request/upload")
+async def project_request_upload(
     clientId: str = Form(...),
-    clientName: str = Form(...),
-    title: str = Form(...),
-    description: str = Form(""),
-    budget: str = Form("0"),
-    currency: str = Form("USD"),
-    deadlineDate: str = Form(""),
+    file: UploadFile = File(...),
 ):
-    client_rows = sb.select("clients", filters={"id": f"eq.{clientId}"}, limit=1)
-    owner_id = client_rows[0].get("user_id") if client_rows else None
+    client_rows = sb.select("clients", filters={"id": f"eq.{clientId.strip()}"}, limit=1)
+    if not client_rows or not client_rows[0].get("user_id"):
+        return JSONResponse({"success": False, "error": "Invalid client intake link."}, status_code=403)
+
+    owner_id = client_rows[0]["user_id"]
+    if not file or not file.filename:
+        return JSONResponse({"success": False, "error": "No file selected."}, status_code=400)
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("_") or "asset"
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if ext not in _INTAKE_ALLOWED_EXTS:
+        return JSONResponse(
+            {"success": False, "error": f"File type .{ext or 'unknown'} is not supported."},
+            status_code=400,
+        )
+
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"success": False, "error": "Uploaded file is empty."}, status_code=400)
+    if len(raw) > _INTAKE_MAX_UPLOAD_BYTES:
+        return JSONResponse({"success": False, "error": "File exceeds 25 MB limit."}, status_code=400)
+
+    content_type = file.content_type or "application/octet-stream"
+    if content_type.startswith("video/") or ext in {"mp4", "mov", "webm"}:
+        media_type = "video"
+    elif ext in {"3dm", "stl", "obj", "step", "stp", "igs", "iges", "dxf"}:
+        media_type = "cad"
+    elif ext in {"pdf", "zip"}:
+        media_type = "document"
+    else:
+        media_type = "image"
+
+    storage_path = f"{owner_id}/intake-requests/{uuid.uuid4()}_{safe_name}"
+    try:
+        try:
+            sb.upload_storage_file("portfolio-assets", storage_path, raw, content_type)
+            public_url = sb.get_public_url("portfolio-assets", storage_path)
+        except SupabaseError:
+            sb.upload_storage_file("file-transfers", storage_path, raw, content_type)
+            public_url = sb.create_signed_url("file-transfers", storage_path, expires_in=31536000)
+        return JSONResponse({
+            "success": True,
+            "url": public_url,
+            "type": media_type,
+            "name": file.filename,
+            "size": len(raw),
+            "uploadedAt": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception as err:
+        return JSONResponse({"success": False, "error": f"Upload failed: {err}"}, status_code=500)
+
+
+@router.post("/projects/request")
+async def project_request_submit(request: Request):
+    form = await request.form()
+    client_id = str(form.get("clientId") or "").strip()
+    client_name = str(form.get("clientName") or "").strip()
+    title = str(form.get("title") or "").strip()
+    description = str(form.get("description") or "").strip()
+    budget = str(form.get("budget") or "0").strip() or "0"
+    currency = str(form.get("currency") or "USD").strip().upper() or "USD"
+    deadline_date = str(form.get("deadlineDate") or "").strip()
+
+    ctx = _load_intake_context(client_id, client_name)
+    owner_id = ctx.get("owner_id")
     if not owner_id:
         return templates.TemplateResponse(
             request,
             "projects/request.html",
-            {"show_chrome": False, "client_id": clientId, "client_name": clientName, "submitted": False, "error": "Invalid client link."},
+            {
+                "show_chrome": False,
+                **ctx,
+                "submitted": False,
+                "receipt": {},
+                "error": "Invalid client link. Please request a fresh intake link from your studio.",
+            },
             status_code=400,
         )
-    sb.insert(
-        "projects",
-        {
-            "id": str(uuid.uuid4()),
-            "user_id": owner_id,
-            "title": title.strip(),
-            "client": clientName.strip(),
-            "notes": description.strip(),
-            "revenue": str(budget or "0"),
-            "revenueCurrency": currency,
-            "deadlineDate": deadlineDate or None,
-            "status": "Pending",
-            "createdAt": datetime.now(timezone.utc).isoformat(),
-        },
+
+    if not title:
+        return templates.TemplateResponse(
+            request,
+            "projects/request.html",
+            {
+                "show_chrome": False,
+                **ctx,
+                "submitted": False,
+                "receipt": {},
+                "error": "Please enter a project title before submitting.",
+            },
+            status_code=400,
+        )
+
+    deliverables = [str(v).strip() for v in form.getlist("deliverables") if str(v).strip()]
+    style_tags = [str(v).strip() for v in form.getlist("styleTags") if str(v).strip()]
+
+    images_list: List[Dict[str, Any]] = []
+    raw_images_json = str(form.get("images_json") or "").strip()
+    if raw_images_json:
+        try:
+            parsed_imgs = json.loads(raw_images_json)
+            if isinstance(parsed_imgs, list):
+                for item in parsed_imgs:
+                    if isinstance(item, dict) and item.get("url"):
+                        images_list.append({
+                            "url": str(item["url"]),
+                            "type": str(item.get("type") or "image"),
+                            "name": str(item.get("name") or "Reference"),
+                            "uploadedAt": str(item.get("uploadedAt") or datetime.now(timezone.utc).isoformat()),
+                        })
+        except Exception:
+            pass
+
+    fields: Dict[str, Any] = {
+        "clientRef": str(form.get("clientRef") or "").strip(),
+        "category": str(form.get("category") or "").strip(),
+        "priority": str(form.get("priority") or "Standard").strip(),
+        "quantity": str(form.get("quantity") or "").strip(),
+        "metalAlloy": str(form.get("metalAlloy") or "").strip(),
+        "metalFinish": str(form.get("metalFinish") or "").strip(),
+        "ringSize": str(form.get("ringSize") or "").strip(),
+        "sizeSystem": str(form.get("sizeSystem") or "").strip(),
+        "dimensions": str(form.get("dimensions") or "").strip(),
+        "dimensionUnit": str(form.get("dimensionUnit") or "mm").strip(),
+        "targetWeight": str(form.get("targetWeight") or "").strip(),
+        "bandSpecs": str(form.get("bandSpecs") or "").strip(),
+        "centerStoneType": str(form.get("centerStoneType") or "").strip(),
+        "centerStoneShape": str(form.get("centerStoneShape") or "").strip(),
+        "centerStoneSize": str(form.get("centerStoneSize") or "").strip(),
+        "centerStoneCarat": str(form.get("centerStoneCarat") or "").strip(),
+        "accentStones": str(form.get("accentStones") or "").strip(),
+        "settingStyle": str(form.get("settingStyle") or "").strip(),
+        "engraving": str(form.get("engraving") or "").strip(),
+        "castingNotes": str(form.get("castingNotes") or "").strip(),
+        "deliverables": deliverables,
+        "styleTags": style_tags,
+        "description": description,
+        "externalLinks": str(form.get("externalLinks") or "").strip(),
+        "contactName": str(form.get("contactName") or "").strip(),
+        "contactEmail": str(form.get("contactEmail") or "").strip(),
+        "contactPhone": str(form.get("contactPhone") or "").strip(),
+        "contactChannel": str(form.get("contactChannel") or "").strip(),
+        "ndaRequired": form.get("ndaRequired") in ("on", "true", "1", "yes"),
+    }
+
+    structured_desc = _build_intake_description(fields)
+
+    tags: List[str] = ["Client Intake"]
+    for candidate in [fields["category"], fields["metalAlloy"], fields["priority"]]:
+        if candidate and candidate not in tags:
+            tags.append(candidate)
+    for st in style_tags[:4]:
+        if st not in tags:
+            tags.append(st)
+    if fields["ndaRequired"] and "NDA" not in tags:
+        tags.append("NDA")
+
+    project_id = str(int(time.time() * 1000))
+    ref_code = f"REQ-{project_id[-6:]}"
+    today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    resolved_client_name = client_name or ctx.get("client_name") or "Client"
+
+    payload: Dict[str, Any] = {
+        "id": project_id,
+        "user_id": owner_id,
+        "title": title,
+        "client": resolved_client_name,
+        "description": structured_desc,
+        "images": images_list,
+        "revenue": budget,
+        "revenueCurrency": currency,
+        "expense": "0",
+        "orderDate": today_iso,
+        "deadlineDate": deadline_date or "",
+        "paymentStatus": "Unpaid",
+        "status": "Pending Review",
+        "tags": tags,
+        "createdAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+    try:
+        sb.insert("projects", payload)
+    except SupabaseError as err:
+        # Handle slight schema variations gracefully (e.g., missing optional column or stringified images)
+        err_msg = str(err)
+        if "PGRST204" in err_msg:
+            for opt_col in ("tags", "paymentStatus", "expense", "orderDate"):
+                payload.pop(opt_col, None)
+            sb.insert("projects", payload)
+        else:
+            payload["images"] = json.dumps(images_list)
+            sb.insert("projects", payload)
+
+    # Notify studio owner without blocking client confirmation on failure
+    try:
+        sb.insert(
+            "notifications",
+            {
+                "user_id": owner_id,
+                "type": "intake",
+                "title": "New Project Request",
+                "content": f'Client "{resolved_client_name}" submitted a new brief: {title} ({ref_code})',
+                "link": f"/projects/{project_id}",
+                "is_read": False,
+            },
+        )
+    except Exception:
+        pass
+
+    redirect_url = (
+        f"/projects/request?clientId={quote(client_id, safe='')}"
+        f"&clientName={quote(resolved_client_name, safe='')}"
+        f"&submitted=1"
+        f"&ref={quote(ref_code, safe='')}"
+        f"&title={quote(title, safe='')}"
+        f"&deadline={quote(deadline_date, safe='')}"
+        f"&budget={quote(budget, safe='')}"
+        f"&currency={quote(currency, safe='')}"
     )
-    return RedirectResponse(
-        url=f"/projects/request?clientId={clientId}&clientName={clientName}&submitted=1",
-        status_code=303,
-    )
+    return RedirectResponse(url=redirect_url, status_code=303)
 
 
 @router.get("/projects/sample-brief")
