@@ -322,9 +322,12 @@ class SupabaseClient:
     def create_signed_upload_url(self, bucket: str, path: str) -> Dict[str, str]:
         clean_path = path.lstrip("/")
         encoded = self._encode_storage_path(clean_path)
+        headers = self._auth_headers(use_admin=True)
+        headers["x-upsert"] = "true"
         resp = requests.post(
             f"{self.url}/storage/v1/object/upload/sign/{bucket}/{encoded}",
-            headers=self._auth_headers(use_admin=True),
+            headers=headers,
+            json={},
             timeout=15,
         )
         if not resp.ok:
