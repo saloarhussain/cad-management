@@ -143,51 +143,187 @@
           </div>
         </div>
 
-        {% if projects %}
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-white/10 text-[9px] font-black uppercase tracking-widest text-white/40">
-                <th class="py-3 pr-4">Project / Order ID</th>
-                <th class="py-3 px-4">Date</th>
-                <th class="py-3 px-4 text-right">Payout (USD / INR)</th>
-                <th class="py-3 pl-4 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-white/5 text-xs">
+        <!-- Table -->
+        <div class="w-full">
+          {% if projects %}
+          <div class="flex flex-col">
+            <!-- Table Header -->
+            <div class="hidden md:grid grid-cols-12 gap-4 pb-3 border-b border-white/5 mb-4 px-2">
+              <div class="col-span-4 text-[10px] font-medium text-[#c6c6cd] uppercase tracking-widest">Project / ID</div>
+              <div class="col-span-2 text-[10px] font-medium text-[#c6c6cd] uppercase tracking-widest">Date</div>
+              <div class="col-span-3 text-[10px] font-medium text-[#c6c6cd] uppercase tracking-widest text-right">Payout</div>
+              <div class="col-span-3 text-[10px] font-medium text-[#c6c6cd] uppercase tracking-widest text-right">Status</div>
+            </div>
+
+            <div class="flex flex-col gap-2">
               {% for p in projects %}
-              <tr>
-                <td class="py-3.5 pr-4">
-                  <a href="/projects/{{ p.id }}" class="font-bold text-white hover:text-[#F59E0B]">{{ p.title or 'Untitled' }}</a>
-                  <p class="text-[10px] font-mono text-white/40">{{ p.orderId or p.id }} · {{ p.client or 'Client' }}</p>
-                  {% if p.manual_payment %}
-                  <p class="text-[10px] text-emerald-400/80 mt-1">Manual: {{ p.manual_payment.get('method', 'Recorded') }} {{ p.manual_payment.get('transaction_id', '') }}</p>
-                  {% endif %}
-                </td>
-                <td class="py-3.5 px-4 font-mono text-white/60 whitespace-nowrap">{{ p.date_str }}</td>
-                <td class="py-3.5 px-4 text-right font-mono">
-                  <span class="text-white font-bold">{{ p.payout_usd }}</span>
-                  <span class="text-white/40 block text-[10px]">{{ p.payout_inr }}</span>
-                </td>
-                <td class="py-3.5 pl-4 text-right">
+              {% if p.has_manual_record and p.manual_payment %}
+                {% set row_click = "var el=document.getElementById('receipt-" ~ loop.index ~ "'); if(el) el.classList.toggle('hidden');" %}
+                {% set row_title = "Click to view payment record details" %}
+              {% else %}
+                {% set row_click = "window.location.href='/projects/" ~ p.id ~ "';" %}
+                {% set row_title = "Click to view project details" %}
+              {% endif %}
+
+              <!-- Desktop Row Layout -->
+              <div
+                onclick="{{ row_click }}"
+                class="hidden md:grid md:grid-cols-12 gap-4 py-4 px-3 hover:bg-[#353436]/20 rounded-xl transition-colors group border-t border-white/5 first:border-t-0 cursor-pointer"
+                title="{{ row_title }}"
+              >
+                <div class="md:col-span-4 flex flex-col">
+                  <p class="text-[14px] font-semibold text-[#e4e2e4] group-hover:text-[#F59E0B] transition-colors flex items-center gap-1.5">
+                    {{ p.title or 'Untitled' }}
+                  </p>
+                  <p class="text-[10px] text-[#c6c6cd] mt-1 font-mono opacity-60">ID: {{ p.orderId or p.id }}</p>
+                </div>
+                <div class="md:col-span-2 text-xs md:text-[13px] text-[#c6c6cd] flex items-center">
+                  {{ p.date_str }}
+                </div>
+                <div class="md:col-span-3 text-sm md:text-[14px] font-medium text-[#e4e2e4] md:text-right flex items-center justify-end">
+                  {{ p.payout_display }}
+                </div>
+                <div class="md:col-span-3 flex items-center justify-end gap-3">
                   {% if p.is_cancelled %}
-                  <span class="px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 text-[9px] font-black uppercase">Cancelled</span>
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+                    <span class="material-symbols-outlined text-[14px]">cancel</span>
+                    <span class="text-[10px] font-bold tracking-wider">CANCELLED</span>
+                  </div>
                   {% elif p.is_paid %}
-                  <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[9px] font-black uppercase">Paid Out</span>
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-green-500/30 bg-green-500/10 text-green-400">
+                    <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                    <span class="text-[10px] font-bold tracking-wider">PAID</span>
+                  </div>
+                  {% elif p.is_escrow %}
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]">
+                    <span class="material-symbols-outlined text-[14px]">shield</span>
+                    <span class="text-[10px] font-bold tracking-wider">ESCROW</span>
+                  </div>
+                  {% elif p.is_advance %}
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-orange-500/30 bg-orange-500/10 text-orange-400">
+                    <span class="material-symbols-outlined text-[14px]">payments</span>
+                    <span class="text-[10px] font-bold tracking-wider">ADVANCE</span>
+                  </div>
                   {% else %}
-                  <span class="px-2.5 py-1 rounded-full bg-[#F59E0B]/10 text-[#F59E0B] text-[9px] font-black uppercase">Pending</span>
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+                    <span class="material-symbols-outlined text-[14px]">pending</span>
+                    <span class="text-[10px] font-bold tracking-wider">PENDING</span>
+                  </div>
                   {% endif %}
-                </td>
-              </tr>
+                  <button type="button" class="text-[#c6c6cd] hover:text-[#F59E0B] transition-colors cursor-pointer flex items-center justify-center">
+                    <span class="material-symbols-outlined text-lg">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Mobile Card Layout -->
+              <div
+                onclick="{{ row_click }}"
+                class="md:hidden flex flex-col gap-3 py-4 px-4 hover:bg-[#353436]/20 rounded-xl transition-colors group border border-white/5 bg-[#0e0e10]/30 cursor-pointer"
+                title="{{ row_title }}"
+              >
+                <div class="flex justify-between items-start">
+                  <div class="flex flex-col gap-1">
+                    <p class="text-[14px] font-semibold text-[#e4e2e4] group-hover:text-[#F59E0B] transition-colors flex items-center gap-1.5">
+                      {{ p.title or 'Untitled' }}
+                    </p>
+                    <p class="text-[9px] text-[#c6c6cd] font-mono opacity-60">ID: {{ p.orderId or p.id }}</p>
+                  </div>
+                  <button type="button" class="text-[#c6c6cd] hover:text-[#F59E0B] transition-colors cursor-pointer flex items-center justify-center pt-0.5">
+                    <span class="material-symbols-outlined text-lg">chevron_right</span>
+                  </button>
+                </div>
+
+                <div class="h-[1px] bg-white/5 w-full"></div>
+
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                  <div class="flex flex-col">
+                    <span class="text-[9px] text-[#c6c6cd]/50 uppercase tracking-wider font-bold mb-1">Date</span>
+                    <span class="text-[#c6c6cd] font-medium truncate">{{ p.date_str }}</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="text-[9px] text-[#c6c6cd]/50 uppercase tracking-wider font-bold mb-1">Payout</span>
+                    <span class="text-[#e4e2e4] font-bold truncate">{{ p.payout_display }}</span>
+                  </div>
+                  <div class="flex flex-col items-start">
+                    <span class="text-[9px] text-[#c6c6cd]/50 uppercase tracking-wider font-bold mb-1">Status</span>
+                    {% if p.is_cancelled %}
+                    <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+                      <span class="material-symbols-outlined text-[10px]">cancel</span>
+                      <span class="text-[9px] font-bold tracking-wider">CANCELLED</span>
+                    </div>
+                    {% elif p.is_paid %}
+                    <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-green-500/30 bg-green-500/10 text-green-400">
+                      <span class="material-symbols-outlined text-[10px]">check_circle</span>
+                      <span class="text-[9px] font-bold tracking-wider">PAID</span>
+                    </div>
+                    {% elif p.is_escrow %}
+                    <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]">
+                      <span class="material-symbols-outlined text-[10px]">shield</span>
+                      <span class="text-[9px] font-bold tracking-wider">ESCROW</span>
+                    </div>
+                    {% elif p.is_advance %}
+                    <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-orange-500/30 bg-orange-500/10 text-orange-400">
+                      <span class="material-symbols-outlined text-[10px]">payments</span>
+                      <span class="text-[9px] font-bold tracking-wider">ADVANCE</span>
+                    </div>
+                    {% else %}
+                    <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+                      <span class="material-symbols-outlined text-[10px]">pending</span>
+                      <span class="text-[9px] font-bold tracking-wider">PENDING</span>
+                    </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+
+              {% if p.has_manual_record and p.manual_payment %}
+              <div id="receipt-{{ loop.index }}" class="hidden py-3 px-4 bg-white/[0.01] border-b border-white/5">
+                <div class="p-4 rounded-2xl bg-[#0e0e10] border border-white/5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="material-symbols-outlined text-xs text-[#2DD4BF]">receipt_long</span>
+                      <span class="text-[9px] font-black text-[#2DD4BF] uppercase tracking-widest">Extracted Payment Invoice/Receipt Details</span>
+                    </div>
+                    <a href="/projects/{{ p.id }}" class="text-[9px] font-bold uppercase tracking-widest text-[#c6c6cd]/70 hover:text-[#F59E0B] transition-colors">
+                      View Project →
+                    </a>
+                  </div>
+                  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 text-xs">
+                    <div>
+                      <p class="text-[8px] text-[#c6c6cd] uppercase font-black tracking-wider mb-0.5">Platform</p>
+                      <p class="font-bold text-[#e4e2e4]">{{ p.manual_payment.get('Platform') or p.manual_payment.get('Method') or 'N/A' }}</p>
+                    </div>
+                    <div>
+                      <p class="text-[8px] text-[#c6c6cd] uppercase font-black tracking-wider mb-0.5">Transaction ID</p>
+                      <p class="font-mono font-bold text-[#e4e2e4] truncate" title="{{ p.manual_payment.get('Transaction ID', '') }}">{{ p.manual_payment.get('Transaction ID') or 'N/A' }}</p>
+                    </div>
+                    <div>
+                      <p class="text-[8px] text-[#c6c6cd] uppercase font-black tracking-wider mb-0.5">Recipient Name</p>
+                      <p class="font-bold text-[#e4e2e4]">{{ p.manual_payment.get('Recipient Name') or 'N/A' }}</p>
+                    </div>
+                    <div>
+                      <p class="text-[8px] text-[#c6c6cd] uppercase font-black tracking-wider mb-0.5">Paid Date &amp; Time</p>
+                      <p class="font-bold text-[#e4e2e4]">{{ p.manual_payment.get('Date') or 'N/A' }} {{ p.manual_payment.get('Time') or '' }}</p>
+                    </div>
+                    <div>
+                      <p class="text-[8px] text-[#c6c6cd] uppercase font-black tracking-wider mb-0.5">Amount Recorded</p>
+                      <p class="font-bold text-green-400 font-mono">{{ p.manual_payment.get('amount_formatted') or '₹0' }}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
               {% endfor %}
-            </tbody>
-          </table>
+            </div>
+          </div>
+          {% else %}
+          <div class="py-8 text-center bg-[#0e0e10]/30 border border-dashed border-white/5 rounded-2xl">
+            <span class="material-symbols-outlined text-[#c6c6cd]/40 text-3xl mb-2">payments</span>
+            <p class="text-[#c6c6cd]/50 text-xs italic">No project payment records found for this designer.</p>
+          </div>
+          {% endif %}
         </div>
-        {% else %}
-        <div class="py-12 text-center border border-dashed border-white/10 rounded-2xl">
-          <p class="text-xs text-white/40">No project payment records found for {{ designer.fullName }}.</p>
-        </div>
-        {% endif %}
       </div>
       {% endif %}
     </div>

@@ -11,12 +11,18 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from app.auth import require_user_or_redirect
 from app.config import BASE_DIR
-from app.services.currency import convert_currency, get_live_rates, parse_numeric_amount
+from app.services.currency import (
+    convert_currency,
+    get_currency_symbol,
+    get_live_rates,
+    parse_numeric_amount,
+)
 from app.services.dashboard import (
     get_effective_expense,
     get_project_date,
     is_project_cancelled,
     is_project_paid_out,
+    parse_project_date,
 )
 from app.services.invoice import normalize_seller_org_settings
 from app.services.tax import COUNTRY_OPTIONS, get_country_badge
@@ -45,12 +51,40 @@ def _parse_skills(val: Any) -> List[str]:
 def _parse_manual_payment(desc: Optional[str]) -> Optional[Dict[str, str]]:
     if not desc or "[MANUAL_PAYMENT]" not in desc:
         return None
-    fields = {}
-    for key in ("Amount Paid", "Method", "Transaction ID", "Date", "Notes"):
-        m = re.search(rf"{re.escape(key)}:\s*([^\n\r]+)", desc, flags=re.IGNORECASE)
-        if m:
-            fields[key.lower().replace(" ", "_")] = m.group(1).strip()
-    return fields or {"notes": "Manual payout recorded"}
+    info: Dict[str, str] = {}
+    in_block = False
+    for line in desc.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("[MANUAL_PAYMENT]"):
+            in_block = True
+        elif in_block and ":" in trimmed:
+            key, value = trimmed.split(":", 1)
+            info[key.strip()] = value.strip()
+        elif trimmed and in_block and trimmed.startswith("["):
+            in_block = False
+    if not info:
+        return None
+    amount_num = parse_numeric_amount(info.get("Amount Paid", "0"))
+    info["amount_formatted"] = (
+        f"₹{int(amount_num):,}" if amount_num == int(amount_num) else f"₹{amount_num:,.2f}"
+    )
+    return info
+
+
+def _format_display_date(val: Any) -> str:
+    if not val:
+        return "N/A"
+    dt = val if isinstance(val, datetime) else parse_project_date(val)
+    if not dt:
+        return str(val)
+    return f"{dt.strftime('%b')} {dt.day}, {dt.year}"
+
+
+def _format_native_payout(amount: float, currency_code: Optional[str]) -> str:
+    sym = get_currency_symbol(currency_code or "INR")
+    if amount == int(amount):
+        return f"{sym}{int(amount):,}"
+    return f"{sym}{amount:,.2f}"
 
 
 def _build_team_cards(db: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -406,15 +440,25 @@ async def designer_detail_page(
             else:
                 pending_usd += usd
                 pending_inr += inr
+        desc = p.get("description") or ""
+        has_manual_record = "[MANUAL_PAYMENT]" in desc
+        manual_payment = _parse_manual_payment(desc)
+        manual_date = manual_payment.get("Date") if manual_payment else None
         dt = get_project_date(p)
+        raw_date = manual_date if (has_manual_record and manual_date) else (p.get("orderDate") or p.get("createdAt") or dt)
+        payment_status_lower = str(p.get("paymentStatus") or "").strip().lower()
         project_rows.append({
             **p,
-            "date_str": dt.strftime("%d %b %Y") if dt else "—",
+            "date_str": _format_display_date(raw_date),
+            "payout_display": _format_native_payout(exp, p.get("expenseCurrency") or "INR"),
             "payout_usd": f"${usd:,.2f}",
             "payout_inr": f"₹{inr:,.0f}",
             "is_paid": paid,
+            "is_escrow": payment_status_lower == "escrow secured",
+            "is_advance": payment_status_lower == "50% advance",
             "is_cancelled": cancelled,
-            "manual_payment": _parse_manual_payment(p.get("description")),
+            "has_manual_record": has_manual_record,
+            "manual_payment": manual_payment,
         })
 
     try:
