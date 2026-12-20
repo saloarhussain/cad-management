@@ -445,7 +445,7 @@
   <aside
     id="metric-side-panel"
     aria-label="Projects Inspector"
-    class="hidden fixed xl:sticky top-0 xl:top-16 right-0 z-[300] xl:z-20 w-full max-w-[400px] xl:w-[360px] 2xl:w-[400px] h-screen xl:h-[calc(100vh-4rem)] shrink-0 bg-[#121316] border-l border-white/[0.08] shadow-2xl xl:shadow-none flex flex-col overflow-hidden"
+    class="hidden fixed xl:sticky top-0 xl:top-16 right-0 z-[300] xl:z-20 w-full max-w-[400px] xl:w-[380px] 2xl:w-[410px] h-screen xl:h-[calc(100vh-4rem)] shrink-0 bg-[#121316] border-l border-white/[0.08] shadow-2xl xl:shadow-none flex flex-col overflow-hidden"
   >
     <!-- Panel Header -->
     <div class="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0 bg-[#15171c]">
@@ -467,13 +467,13 @@
     </div>
 
     <!-- Quick Switcher Tabs -->
-    <div class="px-3 pt-2.5 pb-2 border-b border-white/[0.06] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 bg-[#13151a]">
+    <div class="px-3 pt-2.5 pb-2 border-b border-white/[0.06] grid grid-cols-5 gap-1 shrink-0 bg-[#13151a]">
       {% for key, label in [('Deadlines', 'Deadlines'), ('Pending', 'Pending'), ('Total Revenue', 'Revenue'), ('Expenses', 'Expenses'), ('Payouts Due', 'Payouts')] %}
       <button
         type="button"
         data-panel-tab="{{ key }}"
         onclick="openMetricPanel('{{ key }}')"
-        class="metric-panel-tab px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition whitespace-nowrap cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
+        class="metric-panel-tab px-1.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap text-center cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
       >{{ label }}</button>
       {% endfor %}
     </div>
@@ -493,7 +493,7 @@
     </div>
 
     <!-- Scrollable Projects List -->
-    <div id="metric-modal-list" class="px-3.5 pb-4 space-y-2.5 overflow-y-auto flex-1"></div>
+    <div id="metric-modal-list" class="px-3.5 pb-4 space-y-2.5 overflow-y-auto no-scrollbar flex-1"></div>
 
     <!-- Footer Summary -->
     <div class="px-4 py-2.5 border-t border-white/[0.07] bg-[#15171c] flex items-center justify-between gap-2 text-[10px] shrink-0">
@@ -798,7 +798,7 @@ function openMetricPanel(metric) {
   // Highlight active switcher tab inside panel
   document.querySelectorAll(".metric-panel-tab").forEach((btn) => {
     const active = btn.getAttribute("data-panel-tab") === metric;
-    btn.className = "metric-panel-tab px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition whitespace-nowrap cursor-pointer " + (
+    btn.className = "metric-panel-tab px-1.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap text-center cursor-pointer " + (
       active
         ? "bg-[#F59E0B] border-[#F59E0B] text-black"
         : "bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
