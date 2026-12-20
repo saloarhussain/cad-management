@@ -1,6 +1,7 @@
 {% set _meta = (user.get('user_metadata') or {}) if user else {} %}
 {% set _is_designer = is_designer if is_designer is defined else ((_meta.get('role', '') | string | lower) == 'designer') %}
-{% set _display_org = (_meta.get('fullName') or _meta.get('full_name') or 'Active Designer') if _is_designer else (org.organizationName or 'Organization') %}
+{% set _display_org_raw = (_meta.get('fullName') or _meta.get('full_name') or 'Active Designer') if _is_designer else (org.organizationName or 'Organization') %}
+{% set _display_org = _display_org_raw.title() if _display_org_raw and _display_org_raw.isupper() else _display_org_raw %}
 <header id="cadonce-topbar" class="fixed top-0 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[200] flex justify-between items-center px-6 h-16 {{ 'bg-[#0c0a04]/95' if _is_designer else 'bg-[#0c0a04]/80' }} border-b border-white/5 backdrop-blur-xl shadow-[0_4px_20px_rgba(252,224,3,0.05)] transition-all duration-300">
   <div class="flex items-center gap-1.5 sm:gap-3">
     <div id="cadonce-topbar-left-state" class="flex items-center gap-1.5 sm:gap-3">
@@ -55,10 +56,10 @@
   <div class="flex items-center gap-2 sm:gap-4">
     <div class="hidden lg:flex items-center gap-3 pr-4 border-r border-white/10">
       <div class="text-right">
-        <p class="text-[10px] font-black text-white uppercase tracking-tighter">
+        <p class="text-[10px] font-black text-white tracking-tight">
           {{ _display_org }}
         </p>
-        <p class="text-[7px] font-bold text-green-400 uppercase tracking-widest leading-none">Online</p>
+        <p class="text-[8px] font-bold text-green-400 tracking-wide leading-none">Online</p>
       </div>
     </div>
 
@@ -119,7 +120,7 @@
 
         <div id="user-menu-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#0c0a04]/95 border border-white/10 p-2 shadow-2xl z-50 backdrop-blur-xl flex-col gap-1">
           <div class="px-3 py-2.5 border-b border-white/5 flex flex-col gap-0.5">
-            <p class="text-[10px] font-black text-white uppercase tracking-tighter truncate">
+            <p class="text-[10px] font-black text-white tracking-tight truncate">
               {{ _display_org }}
             </p>
             <p class="text-[8px] font-bold text-neutral-400 truncate">{{ user.email }}</p>

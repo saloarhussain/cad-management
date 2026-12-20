@@ -456,7 +456,7 @@
     <div class="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0 bg-[#15171c]">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <h3 id="metric-modal-title" class="font-headline font-black text-sm uppercase tracking-wider text-white truncate">Projects</h3>
+          <h3 id="metric-modal-title" class="font-headline font-black text-sm tracking-wide text-white truncate">Projects</h3>
           <span id="metric-modal-count" class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[10px] font-black shrink-0">0</span>
         </div>
         <p id="metric-panel-subtitle" class="text-[10px] font-semibold text-neutral-500 mt-0.5 truncate">Quick Inspector · Click project to open</p>
@@ -478,7 +478,7 @@
         type="button"
         data-panel-tab="{{ key }}"
         onclick="openMetricPanel('{{ key }}')"
-        class="metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
+        class="metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-bold tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
       >{{ label }}</button>
       {% endfor %}
     </div>
@@ -803,7 +803,7 @@ function openMetricPanel(metric) {
   // Highlight active switcher tab inside panel
   document.querySelectorAll(".metric-panel-tab").forEach((btn) => {
     const active = btn.getAttribute("data-panel-tab") === metric;
-    btn.className = "metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer " + (
+    btn.className = "metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-bold tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer " + (
       active
         ? "bg-[#F59E0B] border-[#F59E0B] text-black"
         : "bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
@@ -866,6 +866,13 @@ function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+function toMixedCase(s) {
+  const str = String(s ?? "").trim();
+  return str && str === str.toUpperCase() && /[A-Z]/.test(str)
+    ? str.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    : str;
+}
+
 function renderMetricProjects() {
   const list = METRIC_LISTS[currentMetricName] || [];
   const q = ((document.getElementById("metric-modal-search") || {}).value || "").trim().toLowerCase();
@@ -899,7 +906,7 @@ function renderMetricProjects() {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
             <span class="px-2 py-0.5 rounded-md bg-[#F59E0B]/12 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[10px] font-black whitespace-nowrap">${escHtml(p.invoice_no)}</span>
-            <span class="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[9px] font-bold text-neutral-300 uppercase whitespace-nowrap">${escHtml(p.source_label)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[9px] font-bold text-neutral-300 whitespace-nowrap">${escHtml(toMixedCase(p.source_label))}</span>
           </div>
           <div class="px-2 py-0.5 rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#F59E0B] font-mono font-black text-[11px] shrink-0">${escHtml(amt)}</div>
         </div>
