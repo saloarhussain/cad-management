@@ -1,15 +1,23 @@
+import base64
 import json
 import re
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+import requests
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from app.auth import require_user_or_redirect
-from app.config import BASE_DIR
-from app.services.currency import GLOBAL_CURRENCIES, get_currency_symbol, parse_numeric_amount
+from app.config import BASE_DIR, settings
+from app.services.currency import (
+    GLOBAL_CURRENCIES,
+    convert_currency,
+    get_currency_symbol,
+    get_live_rates,
+    parse_numeric_amount,
+)
 from app.services.dashboard import (
     get_effective_expense,
     get_invoice_number,
@@ -545,6 +553,207 @@ async def create_project_submit(
         )
 
 
+_RECEIPT_CANDIDATE_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+]
+_RECEIPT_MIME_MAP = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "pdf": "application/pdf",
+}
+_RECEIPT_ALLOWED_EXTS = set(_RECEIPT_MIME_MAP.keys())
+_RECEIPT_MAX_BYTES = 15 * 1024 * 1024
+
+
+def _parse_manual_payment_block(desc: str) -> Optional[Dict[str, str]]:
+    if not desc or "[MANUAL_PAYMENT]" not in desc:
+        return None
+    info: Dict[str, str] = {}
+    in_block = False
+    for line in desc.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("[MANUAL_PAYMENT]"):
+            in_block = True
+        elif in_block and ":" in trimmed:
+            key, value = trimmed.split(":", 1)
+            info[key.strip()] = value.strip()
+        elif trimmed and in_block and trimmed.startswith("["):
+            in_block = False
+    return info or None
+
+
+def _strip_metadata_blocks(desc: str) -> str:
+    if not desc:
+        return ""
+    out_lines: List[str] = []
+    skip_block = False
+    for line in desc.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("[MANUAL_PAYMENT]") or trimmed.startswith("[FEEDBACK]"):
+            skip_block = True
+            continue
+        if trimmed.startswith("[ESCROW]"):
+            continue
+        if skip_block:
+            if trimmed.startswith("[") and trimmed.endswith("]"):
+                skip_block = False
+                out_lines.append(line)
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines).strip()
+
+
+def _upsert_manual_payment_block(desc: str, block: str) -> str:
+    cleaned = _strip_metadata_blocks(desc)
+    # Preserve [FEEDBACK] / [ESCROW] blocks if present
+    preserved: List[str] = []
+    in_keep = False
+    for line in (desc or "").splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("[FEEDBACK]") or trimmed.startswith("[ESCROW]"):
+            in_keep = True
+            preserved.append(line)
+        elif trimmed.startswith("[MANUAL_PAYMENT]"):
+            in_keep = False
+        elif in_keep:
+            if trimmed.startswith("[") and not (trimmed.startswith("[FEEDBACK]") or trimmed.startswith("[ESCROW]")):
+                in_keep = False
+            else:
+                preserved.append(line)
+    parts = [p for p in [cleaned, "\n".join(preserved).strip(), block.strip()] if p]
+    return "\n\n".join(parts)
+
+
+def _compute_deadline_info(deadline_str: Optional[str], is_done: bool, is_cancelled: bool) -> Optional[Dict[str, str]]:
+    if not deadline_str or is_done or is_cancelled:
+        return None
+    dt = parse_project_date(deadline_str)
+    if not dt:
+        return None
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    target = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    diff_days = (target - today).days
+    if diff_days < 0:
+        return {"text": f"{abs(diff_days)}d overdue", "cls": "bg-red-500/15 border-red-500/35 text-red-300"}
+    if diff_days == 0:
+        return {"text": "Due today", "cls": "bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#F59E0B]"}
+    if diff_days <= 3:
+        return {"text": f"{diff_days}d left", "cls": "bg-amber-500/15 border-amber-500/30 text-amber-300"}
+    return {"text": f"{diff_days}d left", "cls": "bg-[#2DD4BF]/10 border-[#2DD4BF]/25 text-[#2DD4BF]"}
+
+
+def _scan_receipt_bytes(raw: bytes, mime_type: str) -> Dict[str, Any]:
+    if not settings.GEMINI_API_KEY:
+        return {
+            "ok": False,
+            "error": "AI receipt scanner is not configured. Receipt file is uploaded — please enter details below.",
+            "data": None,
+        }
+    prompt = (
+        "Extract the following manual payment details from the attached receipt image or PDF. "
+        "Respond strictly in JSON format with no markdown formatting or backticks. "
+        "Use these exact keys:\n"
+        "- platform: The bank name or payment app (e.g. Kotak811, GPay, PhonePe, Paytm, Wise, PayPal, Chase, Wire Transfer).\n"
+        "- transactionId: The unique transaction ID, UTR, or reference number.\n"
+        "- recipientName: The name of the person or business that received the money.\n"
+        "- date: The date of the transaction in YYYY-MM-DD format.\n"
+        "- time: The time of the transaction in HH:MM (24-hour) format.\n"
+        "- amountPaid: The exact numeric amount paid (omit currency symbols and commas, just the number).\n"
+        "If you cannot find a specific field, leave it as an empty string."
+    )
+    body = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": mime_type or "image/jpeg",
+                            "data": base64.b64encode(raw).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.1},
+    }
+    last_err = ""
+    for model_name in _RECEIPT_CANDIDATE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={settings.GEMINI_API_KEY}"
+        for attempt in range(2):
+            try:
+                resp = requests.post(url, json=body, timeout=30)
+                if resp.status_code in (429, 503):
+                    last_err = f"{model_name} busy ({resp.status_code})"
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                if not resp.ok:
+                    last_err = f"{model_name} HTTP {resp.status_code}"
+                    break
+                payload = resp.json()
+                txt = (
+                    ((payload.get("candidates") or [{}])[0].get("content") or {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                    .strip()
+                )
+                if not txt:
+                    last_err = f"Empty response from {model_name}"
+                    break
+                cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I).strip()
+                try:
+                    parsed = json.loads(cleaned)
+                except Exception:
+                    m = re.search(r"\{[\s\S]*\}", cleaned)
+                    if not m:
+                        last_err = "Invalid JSON from AI"
+                        break
+                    parsed = json.loads(m.group(0))
+                if not isinstance(parsed, dict):
+                    last_err = "Unexpected AI format"
+                    break
+                amt_clean = str(parsed.get("amountPaid") or "").replace(",", "").strip()
+                amt_m = re.search(r"\d+(?:\.\d{1,2})?", amt_clean)
+                return {
+                    "ok": True,
+                    "model": model_name,
+                    "data": {
+                        "platform": str(parsed.get("platform") or "").strip(),
+                        "transactionId": str(parsed.get("transactionId") or "").strip(),
+                        "recipientName": str(parsed.get("recipientName") or "").strip(),
+                        "date": str(parsed.get("date") or "").strip(),
+                        "time": str(parsed.get("time") or "").strip(),
+                        "amountPaid": amt_m.group(0) if amt_m else "",
+                    },
+                }
+            except Exception as exc:
+                last_err = str(exc)
+                break
+    return {
+        "ok": False,
+        "error": f"AI scanner is currently unavailable ({last_err or 'busy'}). Receipt is uploaded — please enter details manually.",
+        "data": None,
+    }
+
+
+def _store_project_file(user_id: str, folder: str, filename: str, raw: bytes, content_type: str) -> str:
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("_") or "file"
+    path = f"{user_id}/{folder}/{uuid.uuid4()}_{safe_name}"
+    try:
+        sb.upload_storage_file("portfolio-assets", path, raw, content_type)
+        return sb.get_public_url("portfolio-assets", path)
+    except SupabaseError:
+        sb.upload_storage_file("file-transfers", path, raw, content_type)
+        return sb.create_signed_url("file-transfers", path, expires_in=31536000)
+
+
 @router.get("/projects/{project_id}")
 async def project_detail_page(
     request: Request,
@@ -557,6 +766,7 @@ async def project_detail_page(
     db = sb.read_db(user["id"])
     projects = db.get("projects") or []
     clients = db.get("clients") or []
+    designers = db.get("designers") or []
     project = next((p for p in projects if str(p.get("id")) == str(project_id)), None)
 
     if not project:
@@ -568,22 +778,62 @@ async def project_detail_page(
         )
 
     client_obj = next((c for c in clients if project.get("client") in {c.get("name"), c.get("companyName")}), None)
+    designer_name = str(project.get("designer") or "").strip()
+    designer_obj = next(
+        (d for d in designers if designer_name and (d.get("fullName") or d.get("name") or "").strip().lower() == designer_name.lower()),
+        None,
+    )
     assets = _parse_images(project.get("images"))
+    rates = get_live_rates()
+    rev_curr_code = _normalize_currency_code(project.get("revenueCurrency"), "USD")
+    exp_curr_code = _normalize_currency_code(project.get("expenseCurrency"), "INR")
     rev_num = parse_numeric_amount(project.get("revenue"))
     paid_num = parse_numeric_amount(project.get("paidAmount"))
     balance_due = max(0.0, rev_num - paid_num)
     pay_pct = min(100, round((paid_num / rev_num) * 100)) if rev_num > 0 else 0
-    rev_sym = get_currency_symbol(project.get("revenueCurrency") or "USD")
-    exp_sym = get_currency_symbol(project.get("expenseCurrency") or "INR")
+    rev_sym = get_currency_symbol(rev_curr_code)
+    exp_sym = get_currency_symbol(exp_curr_code)
     exp_num = get_effective_expense(project)
+    rev_usd = convert_currency(rev_num, rev_curr_code, "USD", rates, "USD")
+    exp_usd = convert_currency(exp_num, exp_curr_code, "USD", rates, "USD")
+    net_margin_usd = rev_usd - exp_usd
+    inr_rate = float(rates.get("INR") or 83.5)
+
     raw_desc = str(project.get("description") or project.get("brief") or "")
-    clean_desc = raw_desc.split("[FEEDBACK]")[0].split("[MANUAL_PAYMENT]")[0].strip()
+    clean_desc = _strip_metadata_blocks(raw_desc)
+    manual_payment = _parse_manual_payment_block(raw_desc)
+    manual_receipt_url = (manual_payment.get("Receipt URL") or "").strip() if manual_payment else ""
+    if manual_payment:
+        amt_mp = parse_numeric_amount(manual_payment.get("Amount Paid", "0"))
+        manual_payment["_amount_display"] = (
+            f"{exp_sym}{int(amt_mp):,}" if amt_mp == int(amt_mp) else f"{exp_sym}{amt_mp:,.2f}"
+        )
+
+    is_cancelled = is_project_cancelled(project)
+    is_completed = is_project_completed(project)
+    is_paid_out = is_project_paid_out(project)
+    deadline_info = _compute_deadline_info(project.get("deadlineDate"), is_completed, is_cancelled)
 
     raw_tags = project.get("tags") or []
     display_tags = [
         t for t in raw_tags
         if isinstance(t, str) and not t.startswith(("SOURCE:", "REF:", "PAYMODE:", "BANKID:", "STATUS:"))
     ]
+
+    saved_messages = {
+        "1": "Project updated successfully.",
+        "receipt": "Payment receipt saved and designer payout marked as PAID.",
+        "asset": "File uploaded to project gallery.",
+        "asset_deleted": "Asset removed from project gallery.",
+        "complete": "Project marked as completed.",
+    }
+    saved_message = saved_messages.get(saved, "")
+
+    whatsapp_client = re.sub(r"\D+", "", str((client_obj or {}).get("phone") or (client_obj or {}).get("mobile") or ""))
+    whatsapp_designer = re.sub(r"\D+", "", str((designer_obj or {}).get("mobile") or ""))
+
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    now_time_str = datetime.now().strftime("%H:%M")
 
     return templates.TemplateResponse(
         request,
@@ -593,29 +843,234 @@ async def project_detail_page(
             "active_nav": "projects",
             "project": project,
             "client": client_obj,
+            "designer_obj": designer_obj,
+            "whatsapp_client": whatsapp_client,
+            "whatsapp_designer": whatsapp_designer,
             "assets": assets,
+            "has_cad_asset": any(a.get("type") == "cad" for a in assets),
             "rev_num": rev_num,
             "paid_num": paid_num,
             "balance_due": balance_due,
             "pay_pct": pay_pct,
             "rev_sym": rev_sym,
             "exp_sym": exp_sym,
+            "rev_curr_code": rev_curr_code,
+            "exp_curr_code": exp_curr_code,
             "exp_num": exp_num,
+            "net_margin_usd": net_margin_usd,
+            "inr_rate": inr_rate,
             "clean_desc": clean_desc,
             "brief_data": _parse_structured_brief(clean_desc),
+            "manual_payment": manual_payment,
+            "manual_receipt_url": manual_receipt_url,
             "display_tags": display_tags,
             "invoice_no": get_invoice_number(project),
             "source_label": get_project_source(project),
             "source_ref": get_project_source_ref(project),
-            "is_cancelled": is_project_cancelled(project),
-            "is_completed": is_project_completed(project),
-            "is_paid_out": is_project_paid_out(project),
+            "is_cancelled": is_cancelled,
+            "is_completed": is_completed,
+            "is_paid_out": is_paid_out,
+            "deadline_info": deadline_info,
+            "today_str": today_str,
+            "now_time_str": now_time_str,
             "active_tab": tab if tab in {"overview", "financials", "gallery"} else "overview",
-            "saved_banner": saved == "1",
+            "saved_banner": bool(saved_message),
+            "saved_message": saved_message,
             "error_banner": error,
             **_common_chrome(db),
         },
     )
+
+
+@router.post("/api/projects/{project_id}/parse-receipt")
+async def parse_project_receipt_api(
+    project_id: str,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_user_or_redirect),
+):
+    rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
+    if not rows:
+        return JSONResponse({"success": False, "error": "Project not found."}, status_code=404)
+    if not file or not file.filename:
+        return JSONResponse({"success": False, "error": "No receipt file selected."}, status_code=400)
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("_") or "receipt"
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if ext not in _RECEIPT_ALLOWED_EXTS:
+        return JSONResponse(
+            {"success": False, "error": "Please upload a JPG, PNG, WEBP, GIF, or PDF receipt."},
+            status_code=400,
+        )
+
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"success": False, "error": "Uploaded receipt file is empty."}, status_code=400)
+    if len(raw) > _RECEIPT_MAX_BYTES:
+        return JSONResponse({"success": False, "error": "Receipt file exceeds 15 MB limit."}, status_code=400)
+
+    mime_type = _RECEIPT_MIME_MAP.get(ext) or file.content_type or "application/octet-stream"
+    receipt_url = ""
+    try:
+        receipt_url = _store_project_file(user["id"], f"receipts/{project_id}", file.filename, raw, mime_type)
+    except Exception:
+        receipt_url = ""
+
+    scan = _scan_receipt_bytes(raw, mime_type)
+    return JSONResponse({
+        "success": True,
+        "aiParsed": bool(scan.get("ok")),
+        "model": scan.get("model") or "",
+        "message": scan.get("error") or "Receipt scanned successfully! Review and confirm below.",
+        "receiptUrl": receipt_url,
+        "receiptName": file.filename,
+        "receiptType": "document" if ext == "pdf" else "image",
+        "data": scan.get("data") or {},
+    })
+
+
+@router.post("/projects/{project_id}/manual-payment")
+async def record_manual_payment_submit(
+    project_id: str,
+    platform: str = Form(""),
+    transactionId: str = Form(""),
+    recipientName: str = Form(""),
+    date: str = Form(""),
+    time_val: str = Form("", alias="time"),
+    amountPaid: str = Form(""),
+    receiptUrl: str = Form(""),
+    receiptName: str = Form(""),
+    notes: str = Form(""),
+    markCompleted: Optional[str] = Form(None),
+    user: dict = Depends(require_user_or_redirect),
+):
+    rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
+    if not rows:
+        return RedirectResponse(url="/projects", status_code=303)
+    proj = rows[0]
+
+    clean_platform = platform.strip()
+    clean_txn = transactionId.strip()
+    clean_amount = amountPaid.strip()
+    if not clean_platform or not clean_txn or not clean_amount:
+        return RedirectResponse(
+            url=f"/projects/{project_id}?tab=financials&error=Platform,+Transaction+ID,+and+Amount+Paid+are+required.",
+            status_code=303,
+        )
+
+    lines = [
+        "[MANUAL_PAYMENT]",
+        f"Platform: {clean_platform}",
+        f"Transaction ID: {clean_txn}",
+        f"Recipient Name: {recipientName.strip() or proj.get('designer') or ''}",
+        f"Date: {date.strip() or datetime.now().strftime('%Y-%m-%d')}",
+        f"Time: {time_val.strip() or datetime.now().strftime('%H:%M')}",
+        f"Amount Paid: {clean_amount}",
+    ]
+    if receiptUrl.strip():
+        lines.append(f"Receipt URL: {receiptUrl.strip()}")
+    if notes.strip():
+        lines.append(f"Notes: {notes.strip()}")
+
+    new_desc = _upsert_manual_payment_block(str(proj.get("description") or ""), "\n".join(lines))
+    payload: Dict[str, Any] = {
+        "description": new_desc,
+        "payoutStatus": "PAID",
+        "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+
+    parsed_paid = parse_numeric_amount(clean_amount)
+    existing_exp = parse_numeric_amount(proj.get("expense"))
+    if existing_exp <= 0 and parsed_paid > 0:
+        payload["expense"] = str(int(parsed_paid) if parsed_paid == int(parsed_paid) else round(parsed_paid, 2))
+
+    # Attach uploaded receipt image/PDF into project gallery if not already present
+    clean_receipt_url = receiptUrl.strip()
+    if clean_receipt_url:
+        assets = _parse_images(proj.get("images"))
+        if not any(a.get("url") == clean_receipt_url for a in assets):
+            ext = clean_receipt_url.rsplit(".", 1)[-1].split("?")[0].lower()
+            assets.append({
+                "url": clean_receipt_url,
+                "type": "document" if ext == "pdf" else "image",
+                "name": f"Payment Receipt - {receiptName.strip() or clean_txn}",
+                "uploadedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            })
+            payload["images"] = assets
+
+    if markCompleted:
+        payload["status"] = "Completed"
+
+    sb.update("projects", payload, filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"})
+    return RedirectResponse(url=f"/projects/{project_id}?tab=financials&saved=receipt", status_code=303)
+
+
+@router.post("/projects/{project_id}/upload-asset")
+async def upload_project_asset_submit(
+    project_id: str,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_user_or_redirect),
+):
+    rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
+    if not rows:
+        return RedirectResponse(url="/projects", status_code=303)
+    proj = rows[0]
+    if not file or not file.filename:
+        return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=No+file+selected.", status_code=303)
+
+    raw = await file.read()
+    if not raw:
+        return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=File+is+empty.", status_code=303)
+    if len(raw) > 25 * 1024 * 1024:
+        return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=File+exceeds+25MB+limit.", status_code=303)
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    content_type = file.content_type or "application/octet-stream"
+    if content_type.startswith("video/") or ext in {"mp4", "mov", "webm"}:
+        media_type = "video"
+    elif ext in {"3dm", "stl", "obj", "step", "stp", "igs", "iges", "dxf"}:
+        media_type = "cad"
+    elif ext in {"pdf", "zip"}:
+        media_type = "document"
+    else:
+        media_type = "image"
+
+    try:
+        url = _store_project_file(user["id"], f"project-media/{project_id}", file.filename, raw, content_type)
+    except Exception as exc:
+        return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error={str(exc)[:120]}", status_code=303)
+
+    assets = _parse_images(proj.get("images"))
+    assets.append({
+        "url": url,
+        "type": media_type,
+        "name": file.filename,
+        "uploadedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    })
+    sb.update(
+        "projects",
+        {"images": assets, "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")},
+        filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"},
+    )
+    return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&saved=asset", status_code=303)
+
+
+@router.post("/projects/{project_id}/delete-asset")
+async def delete_project_asset_submit(
+    project_id: str,
+    url: str = Form(...),
+    user: dict = Depends(require_user_or_redirect),
+):
+    rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
+    if not rows:
+        return RedirectResponse(url="/projects", status_code=303)
+    proj = rows[0]
+    assets = [a for a in _parse_images(proj.get("images")) if a.get("url") != url]
+    sb.update(
+        "projects",
+        {"images": assets, "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")},
+        filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"},
+    )
+    return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&saved=asset_deleted", status_code=303)
 
 
 @router.post("/projects/{project_id}/complete")
@@ -638,7 +1093,7 @@ async def mark_project_complete(
     if paymentStatus.lower() == "paid":
         payload["paidAmount"] = proj.get("revenue") or proj.get("paidAmount") or "0"
     sb.update("projects", payload, filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"})
-    return RedirectResponse(url=f"/projects/{project_id}?saved=1", status_code=303)
+    return RedirectResponse(url=f"/projects/{project_id}?saved=complete", status_code=303)
 
 
 @router.post("/projects/{project_id}/delete")
