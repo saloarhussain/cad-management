@@ -474,7 +474,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-base text-[#F59E0B]">collections</span>
-                <h3 class="text-[10px] font-black uppercase tracking-[0.18em] text-white">Attached References, CAD &amp; Receipts ({{ assets|length }})</h3>
+                <h3 class="text-[10px] font-black uppercase tracking-[0.18em] text-white">Attached References &amp; CAD ({{ assets|length }})</h3>
               </div>
               <div class="flex items-center gap-3">
                 <form action="/projects/{{ project.id }}/upload-asset" method="post" enctype="multipart/form-data" class="inline">
@@ -614,65 +614,42 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div class="{{ 'lg:col-span-8' if manual_receipt_url else 'lg:col-span-12' }} grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Platform</p>
-                  <p class="text-xs font-bold text-white mt-1">{{ manual_payment.get('Platform') or 'N/A' }}</p>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Bank Account Used</p>
-                  <p class="text-xs font-bold mt-1 {{ 'text-[#2DD4BF]' if manual_payment.get('Bank Account') else 'text-neutral-500 italic' }}">{{ manual_payment.get('Bank Account') or 'Not specified' }}</p>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Transaction ID</p>
-                  <div class="flex items-center gap-1 mt-1">
-                    <p class="text-xs font-mono font-bold text-white truncate" title="{{ manual_payment.get('Transaction ID', '') }}">{{ manual_payment.get('Transaction ID') or 'N/A' }}</p>
-                    {% if manual_payment.get('Transaction ID') %}
-                    <button type="button" data-copy="{{ manual_payment.get('Transaction ID') }}" onclick="window.copyTextBtn(this)" class="text-neutral-500 hover:text-white shrink-0 cursor-pointer" title="Copy TXN ID">
-                      <span class="material-symbols-outlined text-[13px]">content_copy</span>
-                    </button>
-                    {% endif %}
-                  </div>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Recipient Name</p>
-                  <p class="text-xs font-bold text-white mt-1">{{ manual_payment.get('Recipient Name') or project.designer or 'N/A' }}</p>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Paid Date</p>
-                  <p class="text-xs font-mono font-bold text-white mt-1">{{ manual_payment.get('Date') or 'N/A' }}</p>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Paid Time</p>
-                  <p class="text-xs font-mono font-bold text-white mt-1">{{ manual_payment.get('Time') or 'N/A' }}</p>
-                </div>
-                <div class="pd-tile rounded-xl p-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Amount Paid</p>
-                  <p class="text-sm font-mono font-black text-emerald-400 mt-1">{{ manual_payment.get('_amount_display') or 'N/A' }}</p>
-                </div>
-                {% if manual_payment.get('Notes') %}
-                <div class="pd-tile rounded-xl p-3 col-span-2 sm:col-span-3">
-                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Notes</p>
-                  <p class="text-xs text-neutral-300 mt-1">{{ manual_payment.get('Notes') }}</p>
-                </div>
-                {% endif %}
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Platform</p>
+                <p class="text-xs font-bold text-white mt-1">{{ manual_payment.get('Platform') or 'N/A' }}</p>
               </div>
-
-              {% if manual_receipt_url %}
-              <div class="lg:col-span-4">
-                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest mb-1.5">Attached Receipt Proof</p>
-                {% if manual_receipt_url.lower().split('?')[0].endswith('.pdf') %}
-                <a href="{{ manual_receipt_url }}" target="_blank" rel="noopener noreferrer" class="pd-tile rounded-xl p-6 flex flex-col items-center justify-center gap-2 text-center hover:border-emerald-500/40">
-                  <span class="material-symbols-outlined text-3xl text-emerald-400">picture_as_pdf</span>
-                  <span class="text-xs font-bold text-white">Open PDF Receipt</span>
-                </a>
-                {% else %}
-                <button type="button" onclick="window.openLightbox(this.dataset.url, 'Payment Receipt')" data-url="{{ manual_receipt_url }}"
-                  class="w-full aspect-[4/3] rounded-xl overflow-hidden border border-white/[0.08] hover:border-emerald-500/40 bg-black cursor-pointer block transition">
-                  <img src="{{ manual_receipt_url }}" alt="Payment Receipt" class="w-full h-full object-cover" />
-                </button>
-                {% endif %}
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Bank Account Used</p>
+                <p class="text-xs font-bold mt-1 {{ 'text-[#2DD4BF]' if manual_payment.get('Bank Account') else 'text-neutral-500 italic' }}">{{ manual_payment.get('Bank Account') or 'Not specified' }}</p>
+              </div>
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Transaction ID</p>
+                <div class="flex items-center gap-1 mt-1">
+                  <p class="text-xs font-mono font-bold text-white truncate" title="{{ manual_payment.get('Transaction ID', '') }}">{{ manual_payment.get('Transaction ID') or 'N/A' }}</p>
+                  {% if manual_payment.get('Transaction ID') %}
+                  <button type="button" data-copy="{{ manual_payment.get('Transaction ID') }}" onclick="window.copyTextBtn(this)" class="text-neutral-500 hover:text-white shrink-0 cursor-pointer" title="Copy TXN ID">
+                    <span class="material-symbols-outlined text-[13px]">content_copy</span>
+                  </button>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Recipient Name</p>
+                <p class="text-xs font-bold text-white mt-1">{{ manual_payment.get('Recipient Name') or project.designer or 'N/A' }}</p>
+              </div>
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Paid Date &amp; Time</p>
+                <p class="text-xs font-mono font-bold text-white mt-1">{{ manual_payment.get('Date') or 'N/A' }}{% if manual_payment.get('Time') %} · {{ manual_payment.get('Time') }}{% endif %}</p>
+              </div>
+              <div class="pd-tile rounded-xl p-3">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Amount Paid</p>
+                <p class="text-sm font-mono font-black text-emerald-400 mt-1">{{ manual_payment.get('_amount_display') or 'N/A' }}</p>
+              </div>
+              {% if manual_payment.get('Notes') %}
+              <div class="pd-tile rounded-xl p-3 col-span-2 sm:col-span-3 lg:col-span-6">
+                <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Notes</p>
+                <p class="text-xs text-neutral-300 mt-1">{{ manual_payment.get('Notes') }}</p>
               </div>
               {% endif %}
             </div>
@@ -686,13 +663,13 @@
               </div>
               <div>
                 <h4 class="text-sm font-black text-white uppercase tracking-tight">Designer Settled (Paid)</h4>
-                <p class="text-xs text-neutral-400">No payment receipt image uploaded yet. Attach one anytime for accounting proof.</p>
+                <p class="text-xs text-neutral-400">No transaction details recorded yet. Scan a receipt to extract and save details only (image is not stored).</p>
               </div>
             </div>
             <button type="button" onclick="window.openReceiptModal('upload')"
               class="px-4 py-2.5 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition">
-              <span class="material-symbols-outlined text-base">upload_file</span>
-              Attach Payment Receipt
+              <span class="material-symbols-outlined text-base">document_scanner</span>
+              Scan Receipt Details
             </button>
           </section>
 
@@ -739,7 +716,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
               <div>
                 <h3 class="font-headline text-sm font-black uppercase tracking-wide text-white">Project Media &amp; Deliverables</h3>
-                <p class="text-[11px] text-neutral-500">Reference images, CAD files (.3dm/.stl/.obj), videos, PDFs &amp; payment receipts</p>
+                <p class="text-[11px] text-neutral-500">Reference images, CAD files (.3dm/.stl/.obj), videos &amp; PDFs</p>
               </div>
               <form action="/projects/{{ project.id }}/upload-asset" method="post" enctype="multipart/form-data">
                 <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:brightness-110 text-black text-[11px] font-black uppercase tracking-wider cursor-pointer transition">
@@ -948,7 +925,7 @@
           </div>
           <div>
             <h2 class="text-sm font-black uppercase tracking-wider text-white">Record Payment Receipt</h2>
-            <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Upload Proof · Auto-Scan · Mark Paid</p>
+            <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Scan · Extract Details · Mark Paid (Image Not Stored)</p>
           </div>
         </div>
         <button type="button" onclick="window.closeReceiptModal()" class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] cursor-pointer">
@@ -971,14 +948,14 @@
                 <span class="material-symbols-outlined text-3xl">cloud_upload</span>
               </div>
               <div>
-                <p class="text-sm font-black text-white">Drop receipt image or click to browse</p>
-                <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mt-1">JPG, PNG, WEBP, PDF · Max 15 MB · AI Auto-Fill</p>
+                <p class="text-sm font-black text-white">Drop receipt image or click to scan</p>
+                <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mt-1">JPG, PNG, WEBP, PDF · Details extracted only (not stored)</p>
               </div>
             </div>
             <div id="receipt-upload-loading" class="hidden space-y-3 pointer-events-none">
               <div class="w-12 h-12 mx-auto border-4 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
-              <p class="text-sm font-black text-emerald-400">Uploading &amp; scanning receipt with AI...</p>
-              <p class="text-[10px] text-neutral-400 uppercase tracking-widest">Extracting platform, UTR, date &amp; amount</p>
+              <p class="text-sm font-black text-emerald-400">Scanning receipt with AI...</p>
+              <p class="text-[10px] text-neutral-400 uppercase tracking-widest">Extracting platform, bank, UTR, date &amp; amount</p>
             </div>
           </div>
 
@@ -993,22 +970,11 @@
 
         <!-- STEP 2: REVIEW & SAVE FORM -->
         <form id="receipt-step-form" action="/projects/{{ project.id }}/manual-payment" method="post" class="hidden space-y-3.5">
-          <input type="hidden" name="receiptUrl" id="mp-receipt-url" value="{{ manual_receipt_url }}" />
-          <input type="hidden" name="receiptName" id="mp-receipt-name" value="" />
-
           <div id="mp-status-banner" class="px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 bg-white/[0.03] border-white/10 text-neutral-300">
             <span id="mp-status-text" class="font-semibold text-[11px]"></span>
             <button type="button" onclick="window.showReceiptUploadStep()" class="text-[10px] font-black uppercase tracking-wider text-[#F59E0B] hover:underline shrink-0 cursor-pointer">
-              Re-upload
+              Re-scan
             </button>
-          </div>
-
-          <div id="mp-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/[0.08] bg-black/60 p-2 flex items-center gap-3">
-            <img id="mp-preview-img" src="" alt="Receipt Preview" class="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0" />
-            <div class="min-w-0 flex-1">
-              <p class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Receipt Attached</p>
-              <p id="mp-preview-name" class="text-xs text-neutral-300 truncate mt-0.5"></p>
-            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1227,20 +1193,8 @@ window.uploadReceiptFile = async function(file) {
     var resp = await fetch("/api/projects/{{ project.id }}/parse-receipt", { method: "POST", body: fd });
     var res = await resp.json();
     if (!res.success) {
-      window.showReceiptForm(false, res.error || "Upload failed — please enter details manually.");
+      window.showReceiptForm(false, res.error || "Scan failed — please enter details manually.");
       return;
-    }
-    if (res.receiptUrl) {
-      document.getElementById("mp-receipt-url").value = res.receiptUrl;
-      document.getElementById("mp-receipt-name").value = res.receiptName || file.name;
-      if (res.receiptType !== "document") {
-        var pw = document.getElementById("mp-preview-wrap");
-        var pi = document.getElementById("mp-preview-img");
-        var pn = document.getElementById("mp-preview-name");
-        if (pi) pi.src = res.receiptUrl;
-        if (pn) pn.textContent = res.receiptName || file.name;
-        if (pw) pw.classList.remove("hidden");
-      }
     }
     var d = res.data || {};
     if (d.platform) document.getElementById("mp-platform").value = d.platform;

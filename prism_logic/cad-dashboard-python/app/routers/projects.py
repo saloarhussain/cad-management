@@ -653,7 +653,7 @@ def _scan_receipt_bytes(raw: bytes, mime_type: str) -> Dict[str, Any]:
     if not settings.GEMINI_API_KEY:
         return {
             "ok": False,
-            "error": "AI receipt scanner is not configured. Receipt file is uploaded — please enter details below.",
+            "error": "AI receipt scanner is not configured. Please enter details manually below.",
             "data": None,
         }
     prompt = (
@@ -740,7 +740,7 @@ def _scan_receipt_bytes(raw: bytes, mime_type: str) -> Dict[str, Any]:
                 break
     return {
         "ok": False,
-        "error": f"AI scanner is currently unavailable ({last_err or 'busy'}). Receipt is uploaded — please enter details manually.",
+        "error": f"AI scanner is currently unavailable ({last_err or 'busy'}). Please enter details manually.",
         "data": None,
     }
 
@@ -804,7 +804,6 @@ async def project_detail_page(
     raw_desc = str(project.get("description") or project.get("brief") or "")
     clean_desc = _strip_metadata_blocks(raw_desc)
     manual_payment = _parse_manual_payment_block(raw_desc)
-    manual_receipt_url = (manual_payment.get("Receipt URL") or "").strip() if manual_payment else ""
     if manual_payment:
         amt_mp = parse_numeric_amount(manual_payment.get("Amount Paid", "0"))
         manual_payment["_amount_display"] = (
@@ -824,7 +823,7 @@ async def project_detail_page(
 
     saved_messages = {
         "1": "Project updated successfully.",
-        "receipt": "Payment receipt saved and designer payout marked as PAID.",
+        "receipt": "Payment details saved and designer payout marked as PAID.",
         "asset": "File uploaded to project gallery.",
         "asset_deleted": "Asset removed from project gallery.",
         "complete": "Project marked as completed.",
@@ -883,7 +882,6 @@ async def project_detail_page(
             "clean_desc": clean_desc,
             "brief_data": _parse_structured_brief(clean_desc),
             "manual_payment": manual_payment,
-            "manual_receipt_url": manual_receipt_url,
             "saved_bank_options": saved_bank_options,
             "display_tags": display_tags,
             "invoice_no": get_invoice_number(project),
@@ -931,21 +929,12 @@ async def parse_project_receipt_api(
         return JSONResponse({"success": False, "error": "Receipt file exceeds 15 MB limit."}, status_code=400)
 
     mime_type = _RECEIPT_MIME_MAP.get(ext) or file.content_type or "application/octet-stream"
-    receipt_url = ""
-    try:
-        receipt_url = _store_project_file(user["id"], f"receipts/{project_id}", file.filename, raw, mime_type)
-    except Exception:
-        receipt_url = ""
-
     scan = _scan_receipt_bytes(raw, mime_type)
     return JSONResponse({
         "success": True,
         "aiParsed": bool(scan.get("ok")),
         "model": scan.get("model") or "",
         "message": scan.get("error") or "Receipt scanned successfully! Review and confirm below.",
-        "receiptUrl": receipt_url,
-        "receiptName": file.filename,
-        "receiptType": "document" if ext == "pdf" else "image",
         "data": scan.get("data") or {},
     })
 
@@ -960,8 +949,6 @@ async def record_manual_payment_submit(
     date: str = Form(""),
     time_val: str = Form("", alias="time"),
     amountPaid: str = Form(""),
-    receiptUrl: str = Form(""),
-    receiptName: str = Form(""),
     notes: str = Form(""),
     markCompleted: Optional[str] = Form(None),
     user: dict = Depends(require_user_or_redirect),
@@ -993,8 +980,6 @@ async def record_manual_payment_submit(
         f"Time: {time_val.strip() or datetime.now().strftime('%H:%M')}",
         f"Amount Paid: {clean_amount}",
     ])
-    if receiptUrl.strip():
-        lines.append(f"Receipt URL: {receiptUrl.strip()}")
     if notes.strip():
         lines.append(f"Notes: {notes.strip()}")
 
@@ -1009,20 +994,6 @@ async def record_manual_payment_submit(
     existing_exp = parse_numeric_amount(proj.get("expense"))
     if existing_exp <= 0 and parsed_paid > 0:
         payload["expense"] = str(int(parsed_paid) if parsed_paid == int(parsed_paid) else round(parsed_paid, 2))
-
-    # Attach uploaded receipt image/PDF into project gallery if not already present
-    clean_receipt_url = receiptUrl.strip()
-    if clean_receipt_url:
-        assets = _parse_images(proj.get("images"))
-        if not any(a.get("url") == clean_receipt_url for a in assets):
-            ext = clean_receipt_url.rsplit(".", 1)[-1].split("?")[0].lower()
-            assets.append({
-                "url": clean_receipt_url,
-                "type": "document" if ext == "pdf" else "image",
-                "name": f"Payment Receipt - {receiptName.strip() or clean_txn}",
-                "uploadedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            })
-            payload["images"] = assets
 
     if markCompleted:
         payload["status"] = "Completed"
