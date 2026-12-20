@@ -2,7 +2,9 @@
 {% block title %}Data Overview | CADONCE{% endblock %}
 
 {% block content %}
-<div class="pt-20 px-6 space-y-6 pb-20 relative">
+<div class="pt-16 w-full flex flex-col xl:flex-row items-stretch min-h-screen relative">
+  <!-- Main Dashboard Column -->
+  <div id="dashboard-main-col" class="flex-1 min-w-0 px-4 sm:px-6 pt-5 space-y-6 pb-24">
   {% if stats.payouts_due > 0 %}
   <div class="mt-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-3">
     <div class="flex items-center gap-3">
@@ -94,7 +96,7 @@
   <!-- Bento Grid: Key Metrics -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
     <!-- Total Revenue -->
-    <div onclick="openMetricModal('Total Revenue')" class="col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-[#F59E0B]/20 to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
+    <div data-metric-card="Total Revenue" onclick="openMetricPanel('Total Revenue')" class="metric-card-wrap col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-[#F59E0B]/20 to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
       <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 lg:p-6 border border-white/5 relative">
         <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
           <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
@@ -125,7 +127,7 @@
     </div>
 
     <!-- Pending -->
-    <div onclick="openMetricModal('Pending')" class="col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-orange-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
+    <div data-metric-card="Pending" onclick="openMetricPanel('Pending')" class="metric-card-wrap col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-orange-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
       <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
         <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
           <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
@@ -143,7 +145,8 @@
         <div class="mt-2">
           <button
             type="button"
-            onclick="event.stopPropagation(); openMetricModal('Deadlines')"
+            data-metric-pill="Deadlines"
+            onclick="event.stopPropagation(); openMetricPanel('Deadlines')"
             class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-bold tracking-wider transition cursor-pointer {{ 'bg-orange-500/10 border-orange-500/30 text-orange-400 hover:bg-orange-500/20' if upcoming_deadlines|length > 0 else 'bg-white/5 border-white/10 text-on-surface-variant/70 hover:text-white' }}"
           >
             <span class="material-symbols-outlined text-[12px]">schedule</span>
@@ -154,7 +157,7 @@
     </div>
 
     <!-- Expenses -->
-    <div onclick="openMetricModal('Expenses')" class="col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-zinc-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
+    <div data-metric-card="Expenses" onclick="openMetricPanel('Expenses')" class="metric-card-wrap col-span-1 p-0.5 rounded-2xl bg-gradient-to-br from-zinc-500/20 to-transparent shadow-xl cursor-pointer active:scale-[0.98] transition-all">
       <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
         <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
           <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
@@ -171,7 +174,7 @@
     </div>
 
     <!-- Payouts Due -->
-    <div onclick="openMetricModal('Payouts Due')" class="col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br {{ 'from-red-500/30' if stats.payouts_due > 0 else 'from-zinc-700/20' }} to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
+    <div data-metric-card="Payouts Due" onclick="openMetricPanel('Payouts Due')" class="metric-card-wrap col-span-2 lg:col-span-1 p-0.5 rounded-2xl bg-gradient-to-br {{ 'from-red-500/30' if stats.payouts_due > 0 else 'from-zinc-700/20' }} to-transparent shadow-2xl cursor-pointer active:scale-[0.98] transition-all">
       <div class="h-full bg-surface-container-low rounded-[0.9rem] p-5 border border-white/5 relative">
         <div class="absolute top-3 right-3 z-30 group/tooltip" onclick="event.stopPropagation()">
           <span class="material-symbols-outlined text-white/30 hover:text-[#F59E0B] text-sm cursor-help transition-colors">info</span>
@@ -433,6 +436,71 @@
       </section>
     </div>
   </div>
+  </div>
+
+  <!-- Mobile/Tablet Backdrop for Right Side Panel -->
+  <div id="metric-drawer-backdrop" class="hidden xl:hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[290]" onclick="closeMetricPanel()"></div>
+
+  <!-- Right Side Inspector Column (3rd Column) -->
+  <aside
+    id="metric-side-panel"
+    aria-label="Projects Inspector"
+    class="hidden fixed xl:sticky top-0 xl:top-16 right-0 z-[300] xl:z-20 w-full max-w-[400px] xl:w-[360px] 2xl:w-[400px] h-screen xl:h-[calc(100vh-4rem)] shrink-0 bg-[#121316] border-l border-white/[0.08] shadow-2xl xl:shadow-none flex flex-col overflow-hidden"
+  >
+    <!-- Panel Header -->
+    <div class="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0 bg-[#15171c]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h3 id="metric-modal-title" class="font-headline font-black text-sm uppercase tracking-wider text-white truncate">Projects</h3>
+          <span id="metric-modal-count" class="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[10px] font-black shrink-0">0</span>
+        </div>
+        <p id="metric-panel-subtitle" class="text-[10px] font-semibold text-neutral-500 mt-0.5 truncate">Quick Inspector · Click project to open</p>
+      </div>
+      <button
+        type="button"
+        onclick="closeMetricPanel()"
+        class="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.08] flex items-center justify-center text-neutral-300 hover:text-white transition cursor-pointer shrink-0"
+        title="Close panel (Esc)"
+      >
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
+    </div>
+
+    <!-- Quick Switcher Tabs -->
+    <div class="px-3 pt-2.5 pb-2 border-b border-white/[0.06] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 bg-[#13151a]">
+      {% for key, label in [('Deadlines', 'Deadlines'), ('Pending', 'Pending'), ('Total Revenue', 'Revenue'), ('Expenses', 'Expenses'), ('Payouts Due', 'Payouts')] %}
+      <button
+        type="button"
+        data-panel-tab="{{ key }}"
+        onclick="openMetricPanel('{{ key }}')"
+        class="metric-panel-tab px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition whitespace-nowrap cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
+      >{{ label }}</button>
+      {% endfor %}
+    </div>
+
+    <!-- Search Bar -->
+    <div class="px-3.5 pt-3 pb-2.5 shrink-0">
+      <div class="relative">
+        <span class="material-symbols-outlined text-[16px] text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+        <input
+          id="metric-modal-search"
+          type="text"
+          oninput="renderMetricProjects()"
+          placeholder="Search MC #, Ref, client, project..."
+          class="w-full bg-[#0c0d10] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#F59E0B]/60 transition"
+        />
+      </div>
+    </div>
+
+    <!-- Scrollable Projects List -->
+    <div id="metric-modal-list" class="px-3.5 pb-4 space-y-2.5 overflow-y-auto flex-1"></div>
+
+    <!-- Footer Summary -->
+    <div class="px-4 py-2.5 border-t border-white/[0.07] bg-[#15171c] flex items-center justify-between gap-2 text-[10px] shrink-0">
+      <span id="metric-panel-footer-label" class="font-bold uppercase tracking-wider text-neutral-500">Showing 0 projects</span>
+      <a href="/projects" class="font-black uppercase tracking-wider text-[#F59E0B] hover:underline whitespace-nowrap">All Projects →</a>
+    </div>
+  </aside>
 </div>
 
 <!-- Date Filter Modal -->
@@ -550,31 +618,6 @@
   </form>
 </div>
 
-<!-- Metric Projects Modal -->
-<div id="metric-projects-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6">
-  <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" onclick="toggleModal('metric-projects-modal', false)"></div>
-  <div class="relative w-full max-w-2xl bg-surface-container border border-outline-variant/30 rounded-2xl shadow-2xl p-5 max-h-[85vh] flex flex-col overflow-hidden">
-    <div class="flex justify-between items-center mb-4">
-      <div>
-        <h3 id="metric-modal-title" class="font-headline font-black text-lg text-white">Projects</h3>
-        <p id="metric-modal-count" class="text-[10px] text-on-surface-variant font-bold uppercase tracking-widest mt-0.5"></p>
-      </div>
-      <button type="button" onclick="toggleModal('metric-projects-modal', false)" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white">
-        <span class="material-symbols-outlined">close</span>
-      </button>
-    </div>
-
-    <input
-      id="metric-modal-search"
-      type="text"
-      oninput="renderMetricProjects()"
-      placeholder="Search by MC invoice #, Ref, client, project..."
-      class="mb-3 w-full bg-zinc-900/90 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-neutral-500 outline-none focus:border-[#F59E0B]/50"
-    />
-
-    <div id="metric-modal-list" class="space-y-3 overflow-y-auto no-scrollbar flex-1"></div>
-  </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -736,13 +779,79 @@ function syncDashboardFilterBeforeSubmit() {
   }
 }
 
-function openMetricModal(metric) {
+function openMetricPanel(metric) {
   currentMetricName = metric;
-  document.getElementById("metric-modal-title").textContent = metric + " Projects";
-  document.getElementById("metric-modal-search").value = "";
+  const panel = document.getElementById("metric-side-panel");
+  const backdrop = document.getElementById("metric-drawer-backdrop");
+  if (!panel) return;
+  const titleMap = {
+    "Deadlines": "Deadlines Projects",
+    "Pending": "Pending Projects",
+    "Total Revenue": "Revenue Projects",
+    "Expenses": "Expense Projects",
+    "Payouts Due": "Payouts Due",
+  };
+  document.getElementById("metric-modal-title").textContent = titleMap[metric] || (metric + " Projects");
+  const searchEl = document.getElementById("metric-modal-search");
+  if (searchEl) searchEl.value = "";
+
+  // Highlight active switcher tab inside panel
+  document.querySelectorAll(".metric-panel-tab").forEach((btn) => {
+    const active = btn.getAttribute("data-panel-tab") === metric;
+    btn.className = "metric-panel-tab px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition whitespace-nowrap cursor-pointer " + (
+      active
+        ? "bg-[#F59E0B] border-[#F59E0B] text-black"
+        : "bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
+    );
+  });
+
+  // Highlight active KPI card on dashboard
+  document.querySelectorAll(".metric-card-wrap").forEach((card) => {
+    const active = card.getAttribute("data-metric-card") === metric;
+    card.classList.toggle("ring-2", active);
+    card.classList.toggle("ring-[#F59E0B]/60", active);
+  });
+  const dlPill = document.querySelector("[data-metric-pill='Deadlines']");
+  if (dlPill) {
+    dlPill.classList.toggle("ring-2", metric === "Deadlines");
+    dlPill.classList.toggle("ring-orange-400/70", metric === "Deadlines");
+  }
+
+  panel.classList.remove("hidden");
+  if (backdrop) backdrop.classList.remove("hidden");
   renderMetricProjects();
-  toggleModal("metric-projects-modal", true);
+
+  // Re-align chart tooltip pill after column layout flexes
+  requestAnimationFrame(() => positionChartPill(activeChartIdx));
+  setTimeout(() => positionChartPill(activeChartIdx), 80);
 }
+
+function closeMetricPanel() {
+  const panel = document.getElementById("metric-side-panel");
+  const backdrop = document.getElementById("metric-drawer-backdrop");
+  if (panel) panel.classList.add("hidden");
+  if (backdrop) backdrop.classList.add("hidden");
+  currentMetricName = null;
+  document.querySelectorAll(".metric-card-wrap").forEach((card) => {
+    card.classList.remove("ring-2", "ring-[#F59E0B]/60");
+  });
+  const dlPill = document.querySelector("[data-metric-pill='Deadlines']");
+  if (dlPill) dlPill.classList.remove("ring-2", "ring-orange-400/70");
+  requestAnimationFrame(() => positionChartPill(activeChartIdx));
+  setTimeout(() => positionChartPill(activeChartIdx), 80);
+}
+
+function openMetricModal(metric) {
+  openMetricPanel(metric);
+}
+
+if (window.__cadoncePanelEscHandler) {
+  document.removeEventListener("keydown", window.__cadoncePanelEscHandler);
+}
+window.__cadoncePanelEscHandler = (e) => {
+  if (e.key === "Escape") closeMetricPanel();
+};
+document.addEventListener("keydown", window.__cadoncePanelEscHandler);
 
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -750,7 +859,7 @@ function escHtml(s) {
 
 function renderMetricProjects() {
   const list = METRIC_LISTS[currentMetricName] || [];
-  const q = (document.getElementById("metric-modal-search").value || "").trim().toLowerCase();
+  const q = ((document.getElementById("metric-modal-search") || {}).value || "").trim().toLowerCase();
   const filtered = q
     ? list.filter((p) =>
         (p.invoice_no || "").toLowerCase().includes(q) ||
@@ -761,10 +870,15 @@ function renderMetricProjects() {
       )
     : list;
 
-  document.getElementById("metric-modal-count").textContent = `${filtered.length} Projects`;
+  const countEl = document.getElementById("metric-modal-count");
+  if (countEl) countEl.textContent = String(filtered.length);
+  const footerEl = document.getElementById("metric-panel-footer-label");
+  if (footerEl) footerEl.textContent = `Showing ${filtered.length} ${filtered.length === 1 ? "project" : "projects"}`;
+
   const container = document.getElementById("metric-modal-list");
+  if (!container) return;
   if (!filtered.length) {
-    container.innerHTML = `<div class="text-center py-10 text-xs text-neutral-500 font-bold uppercase tracking-widest">No matching projects found</div>`;
+    container.innerHTML = `<div class="text-center py-12 px-4 text-xs text-neutral-500 font-bold uppercase tracking-widest border border-dashed border-white/[0.08] rounded-xl bg-[#0c0d10]/50">No matching projects</div>`;
     return;
   }
 
@@ -772,25 +886,31 @@ function renderMetricProjects() {
   container.innerHTML = filtered.map((p) => {
     const amt = isExp ? `${p.exp_symbol}${Number(p.exp_num || 0).toLocaleString()}` : `${p.rev_symbol}${Number(p.rev_num || 0).toLocaleString()}`;
     return `
-      <div class="p-4 bg-zinc-900/90 border border-white/5 hover:border-[#F59E0B]/40 rounded-2xl space-y-2.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2.5 py-1 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[11px] font-black">${escHtml(p.invoice_no)}</span>
-            <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-stone-300 uppercase">${escHtml(p.source_label)}</span>
-            ${p.source_ref_label ? `<span class="text-[10px] font-mono text-zinc-400 bg-white/5 px-2 py-0.5 rounded">Ref: ${escHtml(p.source_ref_label)}</span>` : ""}
+      <div class="p-3 bg-[#181a20] border border-white/[0.06] hover:border-[#F59E0B]/40 rounded-xl space-y-2 transition">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-[#F59E0B]/12 border border-[#F59E0B]/30 text-[#F59E0B] font-mono text-[10px] font-black whitespace-nowrap">${escHtml(p.invoice_no)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[9px] font-bold text-neutral-300 uppercase whitespace-nowrap">${escHtml(p.source_label)}</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="navigator.clipboard?.writeText('${escHtml(p.invoice_no)}')" class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] font-bold text-neutral-300">Copy INV</button>
-            <a href="/api/projects/${escHtml(p.id)}/invoice?print=true" target="_blank" class="px-2 py-1 rounded bg-white/5 hover:bg-[#F59E0B]/20 text-[10px] font-bold text-[#F59E0B]">Invoice</a>
-            ${!p.is_cancelled ? `<button type="button" onclick="cancelProjectInvoice('${escHtml(p.id)}','${escHtml(p.invoice_no)}')" class="px-2 py-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[10px] font-bold text-red-400">Cancel</button>` : ""}
+          <div class="px-2 py-0.5 rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#F59E0B] font-mono font-black text-[11px] shrink-0">${escHtml(amt)}</div>
+        </div>
+
+        <div class="min-w-0">
+          <a href="/projects/${escHtml(p.id)}" class="font-bold text-white hover:text-[#F59E0B] text-[13px] leading-snug block truncate transition">${escHtml(p.title)}</a>
+          <p class="text-[11px] text-neutral-400 mt-0.5 truncate">
+            ${isExp ? "Designer" : "Client"}: <strong class="text-neutral-200">${escHtml(isExp ? (p.designer || "Unassigned") : (p.client || "Direct Client"))}</strong>
+          </p>
+          <div class="flex items-center gap-2 flex-wrap mt-1">
+            ${p.deadlineDate ? `<span class="text-[10px] font-mono font-bold text-orange-400">Due: ${escHtml(p.deadlineDate)}</span>` : ""}
+            ${p.source_ref_label ? `<span class="text-[9px] font-mono text-neutral-500 truncate">Ref: ${escHtml(p.source_ref_label)}</span>` : ""}
           </div>
         </div>
-        <div class="flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <a href="/projects/${escHtml(p.id)}" class="font-bold text-white hover:text-[#F59E0B] text-sm truncate block">${escHtml(p.title)}</a>
-            <p class="text-[11px] text-neutral-400 mt-0.5">${isExp ? "Designer" : "Client"}: <strong class="text-neutral-200">${escHtml(isExp ? (p.designer || "Unassigned") : (p.client || "Direct Client"))}</strong>${p.deadlineDate ? ` <span class="text-orange-400 font-mono ml-2">Due: ${escHtml(p.deadlineDate)}</span>` : ""}</p>
-          </div>
-          <div class="px-3 py-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] font-mono font-bold text-xs shrink-0">${escHtml(amt)}</div>
+
+        <div class="pt-2 border-t border-white/[0.05] flex items-center gap-1.5">
+          <a href="/projects/${escHtml(p.id)}" class="px-2 py-1 rounded-md bg-white/[0.05] hover:bg-[#F59E0B]/20 text-[10px] font-bold text-neutral-200 hover:text-[#F59E0B] transition">Open</a>
+          <button type="button" onclick="navigator.clipboard?.writeText('${escHtml(p.invoice_no)}'); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy INV', 1100);" class="px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[10px] font-bold text-neutral-300 cursor-pointer transition">Copy INV</button>
+          <a href="/api/projects/${escHtml(p.id)}/invoice?print=true" target="_blank" class="px-2 py-1 rounded-md bg-white/[0.05] hover:bg-[#F59E0B]/20 text-[10px] font-bold text-[#F59E0B] transition">Invoice</a>
+          ${!p.is_cancelled ? `<button type="button" onclick="cancelProjectInvoice('${escHtml(p.id)}','${escHtml(p.invoice_no)}')" class="ml-auto px-2 py-1 rounded-md bg-red-500/10 hover:bg-red-500/20 text-[10px] font-bold text-red-400 cursor-pointer transition">Cancel</button>` : ""}
         </div>
       </div>
     `;
