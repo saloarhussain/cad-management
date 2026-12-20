@@ -424,6 +424,12 @@ async def designer_detail_page(
     paid_inr = 0.0
     pending_usd = 0.0
     pending_inr = 0.0
+    paid_count = 0
+    pending_count = 0
+    escrow_count = 0
+    advance_count = 0
+    cancelled_count = 0
+    latest_dt: Optional[datetime] = None
     project_rows: List[Dict[str, Any]] = []
 
     for p in d_projects:
@@ -433,33 +439,67 @@ async def designer_detail_page(
         usd = convert_currency(exp, exp_curr, "USD", rates, "USD") if not cancelled else 0.0
         inr = convert_currency(exp, exp_curr, "INR", rates, "USD") if not cancelled else 0.0
         paid = is_project_paid_out(p)
-        if not cancelled:
-            if paid:
-                paid_usd += usd
-                paid_inr += inr
-            else:
-                pending_usd += usd
-                pending_inr += inr
         desc = p.get("description") or ""
         has_manual_record = "[MANUAL_PAYMENT]" in desc
         manual_payment = _parse_manual_payment(desc)
         manual_date = manual_payment.get("Date") if manual_payment else None
         dt = get_project_date(p)
         raw_date = manual_date if (has_manual_record and manual_date) else (p.get("orderDate") or p.get("createdAt") or dt)
+        sort_dt = (raw_date if isinstance(raw_date, datetime) else parse_project_date(raw_date)) or dt
+        if sort_dt and (latest_dt is None or sort_dt > latest_dt):
+            latest_dt = sort_dt
         payment_status_lower = str(p.get("paymentStatus") or "").strip().lower()
+        is_escrow = (not paid) and (not cancelled) and payment_status_lower == "escrow secured"
+        is_advance = (not paid) and (not cancelled) and payment_status_lower == "50% advance"
+
+        if cancelled:
+            cancelled_count += 1
+            filter_status = "cancelled"
+        elif paid:
+            paid_usd += usd
+            paid_inr += inr
+            paid_count += 1
+            filter_status = "paid"
+        else:
+            pending_usd += usd
+            pending_inr += inr
+            pending_count += 1
+            if is_escrow:
+                escrow_count += 1
+                filter_status = "escrow"
+            elif is_advance:
+                advance_count += 1
+                filter_status = "advance"
+            else:
+                filter_status = "pending"
+
         project_rows.append({
             **p,
             "date_str": _format_display_date(raw_date),
+            "sort_ts": sort_dt.timestamp() if sort_dt else 0.0,
             "payout_display": _format_native_payout(exp, p.get("expenseCurrency") or "INR"),
             "payout_usd": f"${usd:,.2f}",
             "payout_inr": f"₹{inr:,.0f}",
             "is_paid": paid,
-            "is_escrow": payment_status_lower == "escrow secured",
-            "is_advance": payment_status_lower == "50% advance",
+            "is_escrow": is_escrow,
+            "is_advance": is_advance,
             "is_cancelled": cancelled,
+            "filter_status": filter_status,
             "has_manual_record": has_manual_record,
             "manual_payment": manual_payment,
         })
+
+    project_rows.sort(key=lambda r: r["sort_ts"], reverse=True)
+    active_assignments = len(project_rows) - cancelled_count
+    total_usd = paid_usd + pending_usd
+    total_inr = paid_inr + pending_inr
+    avg_usd = (total_usd / active_assignments) if active_assignments > 0 else 0.0
+    avg_inr = (total_inr / active_assignments) if active_assignments > 0 else 0.0
+    payout_rate = round((paid_count / active_assignments) * 100) if active_assignments > 0 else 0
+    mobile_raw = str(designer.get("mobile") or "")
+    whatsapp_digits = re.sub(r"\D+", "", mobile_raw)
+    member_since = _format_display_date(designer.get("createdAt")) if designer.get("createdAt") else "—"
+    last_active = _format_display_date(latest_dt) if latest_dt else "—"
 
     try:
         perf_val = max(0, min(100, int(float(designer.get("performance") or 90))))
@@ -486,16 +526,91 @@ async def designer_detail_page(
                 "skills_csv": ", ".join(skills_list),
                 "flag": flag,
                 "location": loc_code,
+                "whatsapp_digits": whatsapp_digits,
+                "member_since": member_since,
+                "last_active": last_active,
             },
             "is_virtual": is_virtual,
             "active_tab": tab if tab in {"profile", "payments"} else "profile",
             "projects": project_rows,
             "paid_summary": f"${paid_usd:,.2f} (₹{paid_inr:,.0f})",
             "pending_summary": f"${pending_usd:,.2f} (₹{pending_inr:,.0f})",
+            "total_summary": f"${total_usd:,.2f} (₹{total_inr:,.0f})",
+            "avg_summary": f"${avg_usd:,.2f} (₹{avg_inr:,.0f})",
+            "paid_usd_str": f"${paid_usd:,.2f}",
+            "paid_inr_str": f"₹{paid_inr:,.0f}",
+            "pending_usd_str": f"${pending_usd:,.2f}",
+            "pending_inr_str": f"₹{pending_inr:,.0f}",
+            "total_usd_str": f"${total_usd:,.2f}",
+            "total_inr_str": f"₹{total_inr:,.0f}",
+            "avg_inr_str": f"₹{avg_inr:,.0f}",
+            "avg_usd_str": f"${avg_usd:,.2f}",
+            "ledger_stats": {
+                "total": len(project_rows),
+                "active": active_assignments,
+                "paid": paid_count,
+                "pending": pending_count,
+                "escrow": escrow_count,
+                "advance": advance_count,
+                "cancelled": cancelled_count,
+                "payout_rate": payout_rate,
+            },
             "countries": COUNTRY_OPTIONS,
             "saved": bool(saved),
             "error": error,
         },
+    )
+
+
+@router.get("/team/{designer_id}/export-ledger")
+async def export_designer_ledger_csv(
+    designer_id: str,
+    user: dict = Depends(require_user_or_redirect),
+):
+    db = sb.read_db(user["id"])
+    designer, d_projects, _ = _find_designer_and_projects(db, designer_id)
+    if not designer:
+        return RedirectResponse(url="/team", status_code=303)
+
+    rates = get_live_rates()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Project", "Order ID", "Client", "Date", "Payout Native", "Currency",
+        "Payout USD", "Payout INR", "Status", "Platform", "Transaction ID", "Recipient Name"
+    ])
+    for p in d_projects:
+        cancelled = is_project_cancelled(p)
+        exp = get_effective_expense(p)
+        exp_curr = p.get("expenseCurrency") or "INR"
+        usd = convert_currency(exp, exp_curr, "USD", rates, "USD") if not cancelled else 0.0
+        inr = convert_currency(exp, exp_curr, "INR", rates, "USD") if not cancelled else 0.0
+        paid = is_project_paid_out(p)
+        desc = p.get("description") or ""
+        mp = _parse_manual_payment(desc) or {}
+        dt = get_project_date(p)
+        raw_date = mp.get("Date") if (mp and mp.get("Date")) else (p.get("orderDate") or p.get("createdAt") or dt)
+        status_label = "CANCELLED" if cancelled else ("PAID" if paid else str(p.get("paymentStatus") or "PENDING").upper())
+        writer.writerow([
+            p.get("title") or "Untitled",
+            p.get("orderId") or p.get("id") or "",
+            p.get("client") or "",
+            _format_display_date(raw_date),
+            _format_native_payout(exp, exp_curr),
+            exp_curr,
+            f"{usd:.2f}",
+            f"{inr:.0f}",
+            status_label,
+            mp.get("Platform") or mp.get("Method") or "",
+            mp.get("Transaction ID") or "",
+            mp.get("Recipient Name") or "",
+        ])
+    buf.seek(0)
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", (designer.get("fullName") or "designer").strip()).strip("_").lower()
+    return StreamingResponse(
+        iter([buf.getvalue().encode("utf-8-sig")]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}_payout_ledger.csv"'},
     )
 
 
