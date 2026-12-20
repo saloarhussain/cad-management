@@ -566,10 +566,14 @@
                         <span class="material-symbols-outlined text-[13px]">open_in_new</span>
                       </a>
                     </div>
-                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
                       <div>
                         <p class="text-[8px] text-neutral-500 uppercase font-black tracking-wider mb-0.5">Platform</p>
                         <p class="font-bold text-[#e4e2e4]">{{ p.manual_payment.get('Platform') or p.manual_payment.get('Method') or 'N/A' }}</p>
+                      </div>
+                      <div>
+                        <p class="text-[8px] text-neutral-500 uppercase font-black tracking-wider mb-0.5">Bank Account</p>
+                        <p class="font-bold text-[#2DD4BF] truncate" title="{{ p.manual_payment.get('Bank Account', '') }}">{{ p.manual_payment.get('Bank Account') or 'N/A' }}</p>
                       </div>
                       <div class="min-w-0">
                         <p class="text-[8px] text-neutral-500 uppercase font-black tracking-wider mb-0.5">Transaction ID</p>

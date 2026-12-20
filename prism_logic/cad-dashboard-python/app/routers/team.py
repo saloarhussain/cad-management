@@ -577,7 +577,7 @@ async def export_designer_ledger_csv(
     writer = csv.writer(buf)
     writer.writerow([
         "Project", "Order ID", "Client", "Date", "Payout Native", "Currency",
-        "Payout USD", "Payout INR", "Status", "Platform", "Transaction ID", "Recipient Name"
+        "Payout USD", "Payout INR", "Status", "Platform", "Bank Account Used", "Transaction ID", "Recipient Name"
     ])
     for p in d_projects:
         cancelled = is_project_cancelled(p)
@@ -602,6 +602,7 @@ async def export_designer_ledger_csv(
             f"{inr:.0f}",
             status_label,
             mp.get("Platform") or mp.get("Method") or "",
+            mp.get("Bank Account") or "",
             mp.get("Transaction ID") or "",
             mp.get("Recipient Name") or "",
         ])

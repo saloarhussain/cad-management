@@ -532,7 +532,7 @@
               <div class="min-w-0">
                 <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Designer Payout Settled</p>
                 <p class="text-xs text-neutral-300 font-mono truncate">
-                  {{ manual_payment.get('Platform', 'Paid') }} · {{ manual_payment.get('Transaction ID', 'Recorded') }} · {{ manual_payment.get('_amount_display', '') }}
+                  {{ manual_payment.get('Platform', 'Paid') }}{% if manual_payment.get('Bank Account') %} ({{ manual_payment.get('Bank Account') }}){% endif %} · {{ manual_payment.get('Transaction ID', 'Recorded') }} · {{ manual_payment.get('_amount_display', '') }}
                 </p>
               </div>
             </div>
@@ -619,6 +619,10 @@
                 <div class="pd-tile rounded-xl p-3">
                   <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Platform</p>
                   <p class="text-xs font-bold text-white mt-1">{{ manual_payment.get('Platform') or 'N/A' }}</p>
+                </div>
+                <div class="pd-tile rounded-xl p-3">
+                  <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Bank Account Used</p>
+                  <p class="text-xs font-bold mt-1 {{ 'text-[#2DD4BF]' if manual_payment.get('Bank Account') else 'text-neutral-500 italic' }}">{{ manual_payment.get('Bank Account') or 'Not specified' }}</p>
                 </div>
                 <div class="pd-tile rounded-xl p-3">
                   <p class="text-[8px] text-neutral-500 uppercase font-black tracking-widest">Transaction ID</p>
@@ -1024,6 +1028,27 @@
           </div>
 
           <div>
+            <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1">Bank Account Used (Debited From)</label>
+            <input name="bankAccount" id="mp-bank-account" list="saved-bank-accounts-list" value="{{ manual_payment.get('Bank Account', '') if manual_payment else '' }}" placeholder="e.g. Kotak Mahindra Bank •••• 1234, HDFC XX5678..."
+              class="w-full bg-[#0e0e10] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400" />
+            {% if saved_bank_options %}
+            <datalist id="saved-bank-accounts-list">
+              {% for opt in saved_bank_options %}
+              <option value="{{ opt }}"></option>
+              {% endfor %}
+            </datalist>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              {% for opt in saved_bank_options %}
+              <button type="button" data-bank="{{ opt }}" onclick="document.getElementById('mp-bank-account').value=this.dataset.bank;"
+                class="px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-emerald-500/15 border border-white/[0.08] hover:border-emerald-500/30 text-[10px] font-semibold text-neutral-300 hover:text-emerald-300 cursor-pointer transition">
+                {{ opt }}
+              </button>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+
+          <div>
             <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1">Transaction ID / UTR Reference *</label>
             <input name="transactionId" id="mp-txn" required value="{{ manual_payment.get('Transaction ID', '') if manual_payment else '' }}" placeholder="e.g. T2612021243885703002941"
               class="w-full bg-[#0e0e10] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-emerald-400" />
@@ -1219,6 +1244,7 @@ window.uploadReceiptFile = async function(file) {
     }
     var d = res.data || {};
     if (d.platform) document.getElementById("mp-platform").value = d.platform;
+    if (d.bankAccount) document.getElementById("mp-bank-account").value = d.bankAccount;
     if (d.transactionId) document.getElementById("mp-txn").value = d.transactionId;
     if (d.recipientName) document.getElementById("mp-recipient").value = d.recipientName;
     if (d.date) document.getElementById("mp-date").value = d.date;

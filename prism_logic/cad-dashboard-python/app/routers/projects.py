@@ -661,6 +661,7 @@ def _scan_receipt_bytes(raw: bytes, mime_type: str) -> Dict[str, Any]:
         "Respond strictly in JSON format with no markdown formatting or backticks. "
         "Use these exact keys:\n"
         "- platform: The bank name or payment app (e.g. Kotak811, GPay, PhonePe, Paytm, Wise, PayPal, Chase, Wire Transfer).\n"
+        "- bankAccount: The sender/payer bank account debited from (e.g. 'Kotak Mahindra Bank ****1234', 'HDFC Bank XX5678', 'SBI ****8910', look under 'Debited from', 'Paid from', 'From', or 'Source Account'). Include last 4 digits if shown.\n"
         "- transactionId: The unique transaction ID, UTR, or reference number.\n"
         "- recipientName: The name of the person or business that received the money.\n"
         "- date: The date of the transaction in YYYY-MM-DD format.\n"
@@ -726,6 +727,7 @@ def _scan_receipt_bytes(raw: bytes, mime_type: str) -> Dict[str, Any]:
                     "model": model_name,
                     "data": {
                         "platform": str(parsed.get("platform") or "").strip(),
+                        "bankAccount": str(parsed.get("bankAccount") or "").strip(),
                         "transactionId": str(parsed.get("transactionId") or "").strip(),
                         "recipientName": str(parsed.get("recipientName") or "").strip(),
                         "date": str(parsed.get("date") or "").strip(),
@@ -835,6 +837,25 @@ async def project_detail_page(
     today_str = datetime.now().strftime("%Y-%m-%d")
     now_time_str = datetime.now().strftime("%H:%M")
 
+    # Build quick-pick payout bank account options from Settings
+    saved_bank_options: List[str] = []
+    for acc in extract_receiving_accounts(db.get("settings") or {}):
+        bname = str(acc.get("bankName") or acc.get("type") or acc.get("label") or "").strip()
+        val = str(acc.get("value") or "").strip()
+        digits = re.sub(r"\D+", "", val)
+        if bname and digits and len(digits) >= 4:
+            label = f"{bname} •••• {digits[-4:]}"
+        elif bname and val and "@" in val:
+            label = f"{bname} ({val})"
+        elif bname:
+            label = bname
+        elif val:
+            label = val
+        else:
+            continue
+        if label not in saved_bank_options:
+            saved_bank_options.append(label)
+
     return templates.TemplateResponse(
         request,
         "projects/detail.html",
@@ -863,6 +884,7 @@ async def project_detail_page(
             "brief_data": _parse_structured_brief(clean_desc),
             "manual_payment": manual_payment,
             "manual_receipt_url": manual_receipt_url,
+            "saved_bank_options": saved_bank_options,
             "display_tags": display_tags,
             "invoice_no": get_invoice_number(project),
             "source_label": get_project_source(project),
@@ -932,6 +954,7 @@ async def parse_project_receipt_api(
 async def record_manual_payment_submit(
     project_id: str,
     platform: str = Form(""),
+    bankAccount: str = Form(""),
     transactionId: str = Form(""),
     recipientName: str = Form(""),
     date: str = Form(""),
@@ -960,12 +983,16 @@ async def record_manual_payment_submit(
     lines = [
         "[MANUAL_PAYMENT]",
         f"Platform: {clean_platform}",
+    ]
+    if bankAccount.strip():
+        lines.append(f"Bank Account: {bankAccount.strip()}")
+    lines.extend([
         f"Transaction ID: {clean_txn}",
         f"Recipient Name: {recipientName.strip() or proj.get('designer') or ''}",
         f"Date: {date.strip() or datetime.now().strftime('%Y-%m-%d')}",
         f"Time: {time_val.strip() or datetime.now().strftime('%H:%M')}",
         f"Amount Paid: {clean_amount}",
-    ]
+    ])
     if receiptUrl.strip():
         lines.append(f"Receipt URL: {receiptUrl.strip()}")
     if notes.strip():
