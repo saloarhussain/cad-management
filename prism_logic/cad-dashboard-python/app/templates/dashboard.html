@@ -441,12 +441,17 @@
   <!-- Mobile/Tablet Backdrop for Right Side Panel -->
   <div id="metric-drawer-backdrop" class="hidden xl:hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[290]" onclick="closeMetricPanel()"></div>
 
-  <!-- Right Side Inspector Column (3rd Column) -->
+  <!-- Right Side Inspector Column (3rd Column on Desktop / Bottom Sheet on Mobile) -->
   <aside
     id="metric-side-panel"
     aria-label="Projects Inspector"
-    class="hidden fixed xl:sticky top-0 xl:top-16 right-0 z-[300] xl:z-20 w-full max-w-[400px] xl:w-[380px] 2xl:w-[410px] h-screen xl:h-[calc(100vh-4rem)] shrink-0 bg-[#121316] border-l border-white/[0.08] shadow-2xl xl:shadow-none flex flex-col overflow-hidden"
+    class="hidden fixed xl:sticky inset-x-0 bottom-0 xl:inset-x-auto xl:bottom-auto xl:top-16 xl:right-0 z-[300] xl:z-20 w-full xl:w-[380px] 2xl:w-[410px] max-h-[86dvh] xl:max-h-none xl:h-[calc(100vh-4rem)] shrink-0 bg-[#121316] rounded-t-3xl xl:rounded-none border-t border-white/15 xl:border-t-0 xl:border-l xl:border-white/[0.08] shadow-2xl xl:shadow-none flex flex-col overflow-hidden transition-transform duration-200 ease-out"
   >
+    <!-- Mobile Drag Handle -->
+    <div class="xl:hidden pt-2.5 pb-1 flex justify-center shrink-0 bg-[#15171c]">
+      <div class="w-10 h-1 rounded-full bg-white/25"></div>
+    </div>
+
     <!-- Panel Header -->
     <div class="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0 bg-[#15171c]">
       <div class="min-w-0">
@@ -467,13 +472,13 @@
     </div>
 
     <!-- Quick Switcher Tabs -->
-    <div class="px-3 pt-2.5 pb-2 border-b border-white/[0.06] grid grid-cols-5 gap-1 shrink-0 bg-[#13151a]">
+    <div class="px-3 pt-2.5 pb-2 border-b border-white/[0.06] flex sm:grid sm:grid-cols-5 items-center gap-1 overflow-x-auto no-scrollbar shrink-0 bg-[#13151a]">
       {% for key, label in [('Deadlines', 'Deadlines'), ('Pending', 'Pending'), ('Total Revenue', 'Revenue'), ('Expenses', 'Expenses'), ('Payouts Due', 'Payouts')] %}
       <button
         type="button"
         data-panel-tab="{{ key }}"
         onclick="openMetricPanel('{{ key }}')"
-        class="metric-panel-tab px-1.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap text-center cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
+        class="metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
       >{{ label }}</button>
       {% endfor %}
     </div>
@@ -496,7 +501,7 @@
     <div id="metric-modal-list" class="px-3.5 pb-4 space-y-2.5 overflow-y-auto no-scrollbar flex-1"></div>
 
     <!-- Footer Summary -->
-    <div class="px-4 py-2.5 border-t border-white/[0.07] bg-[#15171c] flex items-center justify-between gap-2 text-[10px] shrink-0">
+    <div class="px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] border-t border-white/[0.07] bg-[#15171c] flex items-center justify-between gap-2 text-[10px] shrink-0">
       <span id="metric-panel-footer-label" class="font-bold uppercase tracking-wider text-neutral-500">Showing 0 projects</span>
       <a href="/projects" class="font-black uppercase tracking-wider text-[#F59E0B] hover:underline whitespace-nowrap">All Projects →</a>
     </div>
@@ -798,7 +803,7 @@ function openMetricPanel(metric) {
   // Highlight active switcher tab inside panel
   document.querySelectorAll(".metric-panel-tab").forEach((btn) => {
     const active = btn.getAttribute("data-panel-tab") === metric;
-    btn.className = "metric-panel-tab px-1.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap text-center cursor-pointer " + (
+    btn.className = "metric-panel-tab px-2.5 sm:px-1.5 py-1.5 rounded-lg text-[10px] sm:text-[9px] font-black uppercase tracking-wide border transition whitespace-nowrap shrink-0 text-center cursor-pointer " + (
       active
         ? "bg-[#F59E0B] border-[#F59E0B] text-black"
         : "bg-[#0d0e11] border-white/[0.06] text-neutral-400 hover:text-white"
@@ -819,6 +824,9 @@ function openMetricPanel(metric) {
 
   panel.classList.remove("hidden");
   if (backdrop) backdrop.classList.remove("hidden");
+  if (window.innerWidth < 1280) {
+    document.body.style.overflow = "hidden";
+  }
   renderMetricProjects();
 
   // Re-align chart tooltip pill after column layout flexes
@@ -831,6 +839,7 @@ function closeMetricPanel() {
   const backdrop = document.getElementById("metric-drawer-backdrop");
   if (panel) panel.classList.add("hidden");
   if (backdrop) backdrop.classList.add("hidden");
+  document.body.style.overflow = "";
   currentMetricName = null;
   document.querySelectorAll(".metric-card-wrap").forEach((card) => {
     card.classList.remove("ring-2", "ring-[#F59E0B]/60");
