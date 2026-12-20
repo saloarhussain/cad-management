@@ -790,9 +790,11 @@ async def project_detail_page(
     rev_curr_code = _normalize_currency_code(project.get("revenueCurrency"), "USD")
     exp_curr_code = _normalize_currency_code(project.get("expenseCurrency"), "INR")
     rev_num = parse_numeric_amount(project.get("revenue"))
-    paid_num = parse_numeric_amount(project.get("paidAmount"))
+    raw_paid_num = parse_numeric_amount(project.get("paidAmount"))
+    is_client_paid = str(project.get("paymentStatus") or "").strip().lower() == "paid"
+    paid_num = rev_num if (is_client_paid and raw_paid_num <= 0 and rev_num > 0) else raw_paid_num
     balance_due = max(0.0, rev_num - paid_num)
-    pay_pct = min(100, round((paid_num / rev_num) * 100)) if rev_num > 0 else 0
+    pay_pct = 100 if (is_client_paid and rev_num > 0) else (min(100, round((paid_num / rev_num) * 100)) if rev_num > 0 else 0)
     rev_sym = get_currency_symbol(rev_curr_code)
     exp_sym = get_currency_symbol(exp_curr_code)
     exp_num = get_effective_expense(project)
