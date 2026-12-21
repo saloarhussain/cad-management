@@ -3,21 +3,13 @@
 
 {% block content %}
 <div class="w-full px-4 sm:px-6 lg:px-7 pt-20 pb-20">
-  <!-- Compact Breadcrumb & Action Bar -->
+  <!-- Compact Action Bar -->
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-    <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest min-w-0">
-      <a href="/team" class="inline-flex items-center gap-1.5 text-neutral-400 hover:text-[#F59E0B] transition-colors whitespace-nowrap">
-        <span class="material-symbols-outlined text-base">arrow_back</span>
-        Team
-      </a>
-      <span class="text-white/20">/</span>
-      <span class="text-white truncate">{{ designer.fullName }}</span>
-      {% if is_virtual %}
-      <span class="ml-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[9px] font-black tracking-wider whitespace-nowrap">Unsaved Contributor</span>
-      {% endif %}
-    </div>
+    {% if is_virtual %}
+    <span class="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[9px] font-black uppercase tracking-wider whitespace-nowrap">Unsaved Contributor</span>
+    {% endif %}
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 ml-auto">
       {% if saved %}
       <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-widest">
         <span class="material-symbols-outlined text-sm">check_circle</span>
