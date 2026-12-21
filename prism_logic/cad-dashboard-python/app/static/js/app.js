@@ -256,9 +256,20 @@
 
     document.querySelectorAll("#mobile-nav-drawer .drawer-nav-item").forEach((el) => {
       const match = el.getAttribute("data-nav-key") === key;
-      el.classList.toggle("bg-[#F59E0B]/10", match);
+      el.classList.toggle("bg-white/5", match);
       el.classList.toggle("text-[#F59E0B]", match);
       el.classList.toggle("text-on-surface-variant", !match);
+      const bar = el.querySelector(".drawer-active-bar");
+      if (bar) bar.classList.toggle("hidden", !match);
+      const dot = el.querySelector(".drawer-active-dot");
+      if (dot) dot.classList.toggle("hidden", !match);
+      const icon = el.querySelector(".material-symbols-outlined");
+      if (icon) icon.style.fontVariationSettings = match ? "'FILL' 1" : "";
+      const lbl = el.querySelector(".drawer-nav-label");
+      if (lbl) {
+        lbl.classList.toggle("opacity-100", match);
+        lbl.classList.toggle("opacity-70", !match);
+      }
     });
 
     document.querySelectorAll("#cadonce-sidebar .sidebar-link").forEach((el) => {
