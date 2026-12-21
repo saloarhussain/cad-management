@@ -39,17 +39,17 @@
   ] %}
 {% endif %}
 
-<nav id="cadonce-bottom-nav" class="fixed bottom-0 w-full z-[200] flex justify-around items-center px-2 bg-[#1f1f21]/95 backdrop-blur-3xl border-t border-white/5 py-2.5 md:hidden">
+<nav id="cadonce-bottom-nav" class="fixed bottom-0 left-0 right-0 w-full z-[200] grid grid-cols-5 items-center px-1 bg-[#1f1f21]/95 backdrop-blur-3xl border-t border-white/5 py-2.5 md:hidden">
   {% for key, label, icon, href in bottom_items %}
   {% set is_active = (active_nav == key) %}
-  <a href="{{ href }}" data-nav-key="{{ key }}" class="bottom-nav-item flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 transition-all active:scale-95 relative {{ 'text-[#F59E0B]' if is_active else 'text-neutral-500' }}">
+  <a href="{{ href }}" data-nav-key="{{ key }}" class="bottom-nav-item w-full min-w-0 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-all active:scale-95 relative {{ 'text-[#F59E0B]' if is_active else 'text-neutral-500' }}">
     <span class="material-symbols-outlined" {% if is_active %}style="font-variation-settings: 'FILL' 1;"{% endif %}>{{ icon }}</span>
-    <span class="bottom-nav-label text-[9px] uppercase tracking-tighter {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
+    <span class="bottom-nav-label text-[9px] uppercase tracking-tighter whitespace-nowrap truncate max-w-full {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
   </a>
   {% endfor %}
-  <button type="button" onclick="toggleMobileDrawer(true)" class="flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 transition-all active:scale-95 relative text-neutral-500">
+  <button type="button" onclick="toggleMobileDrawer(true)" class="w-full min-w-0 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-all active:scale-95 relative text-neutral-500">
     <span class="material-symbols-outlined">menu</span>
-    <span class="text-[9px] uppercase tracking-tighter font-bold">Menu</span>
+    <span class="text-[9px] uppercase tracking-tighter whitespace-nowrap truncate max-w-full font-bold">Menu</span>
   </button>
 </nav>
 
