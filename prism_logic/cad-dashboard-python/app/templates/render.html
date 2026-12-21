@@ -2,7 +2,7 @@
 {% block title %}3D Render Studio | CADONCE{% endblock %}
 
 {% block content %}
-<div class="{{ 'pt-16' if show_chrome else '' }} h-screen flex flex-col bg-[#0e0e10] text-white overflow-hidden">
+<div class="{{ 'pt-16 h-[calc(100vh-2.5rem)]' if show_chrome else 'h-screen' }} flex flex-col bg-[#0e0e10] text-white overflow-hidden">
   <!-- Studio Header -->
   <div class="px-6 py-3 border-b border-white/10 bg-surface-container-low flex items-center justify-between shrink-0">
     <div class="flex items-center gap-3">

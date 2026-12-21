@@ -1,0 +1,10 @@
+{% set _meta = (user.get('user_metadata') or {}) if user else {} %}
+{% set _is_designer = is_designer if is_designer is defined else ((_meta.get('role', '') | string | lower) == 'designer') %}
+<nav
+  id="cadonce-breadcrumbs"
+  aria-label="Page path"
+  data-is-designer="{{ '1' if _is_designer else '0' }}"
+  class="fixed top-16 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[180] h-10 flex items-center px-4 sm:px-6 lg:px-8 bg-[#0c0a04]/85 border-b border-white/[0.06] backdrop-blur-md transition-all duration-300"
+>
+  <ol id="cadonce-breadcrumb-list" class="flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap overflow-x-auto no-scrollbar min-w-0"></ol>
+</nav>

@@ -136,7 +136,14 @@ body.sidebar-collapsed #cadonce-topbar {
   left: 5rem;
   width: calc(100% - 5rem);
 }
+#cadonce-main {
+  padding-top: 2.5rem;
+}
 @media (min-width: 768px) {
+  body.sidebar-collapsed #cadonce-breadcrumbs {
+    left: 5rem;
+    width: calc(100% - 5rem);
+  }
   #cadonce-main {
     padding-left: 16rem;
   }

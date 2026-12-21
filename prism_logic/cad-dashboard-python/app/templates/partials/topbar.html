@@ -5,25 +5,11 @@
 <header id="cadonce-topbar" class="fixed top-0 left-0 w-full md:left-64 md:w-[calc(100%-16rem)] z-[200] flex justify-between items-center px-6 h-16 {{ 'bg-[#0c0a04]/95' if _is_designer else 'bg-[#0c0a04]/80' }} border-b border-white/5 backdrop-blur-xl shadow-[0_4px_20px_rgba(252,224,3,0.05)] transition-all duration-300">
   <div class="flex items-center gap-1.5 sm:gap-3">
     <div id="cadonce-topbar-left-state" class="flex items-center gap-1.5 sm:gap-3">
-    {% if active_nav != 'home' %}
-    <button
-      type="button"
-      onclick="history.back()"
-      class="p-2 -ml-2 text-[#F59E0B] hover:bg-white/5 rounded-full transition-all active:scale-95 group flex items-center justify-center relative"
-      title="Navigate Back"
-    >
-      <span class="material-symbols-outlined text-2xl group-hover:-translate-x-1 transition-transform">arrow_back</span>
-      <div class="absolute -bottom-1 w-0 h-0.5 bg-[#F59E0B] group-hover:w-full transition-all duration-300"></div>
-    </button>
-    {% endif %}
-
     <div class="md:hidden flex items-center gap-1.5 sm:gap-3">
       <a href="{{ '/designer' if _is_designer else '/' }}" class="flex items-center gap-2.5 active:scale-95 transition-transform">
-        {% if active_nav == 'home' %}
         <div class="size-10 bg-[#F59E0B] rounded-xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(252,224,3,0.3)] shrink-0">
           <span class="material-symbols-outlined text-black font-black text-xl leading-none">architecture</span>
         </div>
-        {% endif %}
         <span class="font-headline font-black tracking-tighter uppercase text-white text-lg italic leading-none">
           CAD<span class="text-[#F59E0B]">ONCE</span>
         </span>

@@ -90,7 +90,154 @@
     return "";
   }
 
+  const BREADCRUMB_TRAIL_KEY = "cadonce_breadcrumb_trail";
+  const BREADCRUMB_LABELS = {
+    designer: "Workstation",
+    profile: "Profile",
+    projects: "Projects",
+    new: "New",
+    edit: "Edit",
+    request: "Request",
+    "sample-brief": "Sample Brief",
+    viewport: "Viewport",
+    explore: "Explore",
+    team: "Team",
+    clients: "Clients",
+    inbox: "Inbox",
+    compose: "Compose",
+    transfer: "Transfers",
+    "gst-table-13": "GST Table 13",
+    settings: "Settings",
+    render: "Render",
+    portfolio: "Portfolio",
+    pricing: "Pricing",
+    support: "Support",
+    admin: "Admin",
+    analytics: "Analytics",
+    homepage: "Homepage",
+    brief: "Brief",
+    products: "Products",
+  };
+
+  function formatBreadcrumbSegment(segment) {
+    const known = BREADCRUMB_LABELS[String(segment || "").toLowerCase()];
+    if (known) return { label: known, title: "" };
+    let decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch (e) {}
+    const looksLikeId =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decoded) ||
+      (/^[a-z0-9_-]{14,}$/i.test(decoded) && /\d/.test(decoded));
+    if (looksLikeId) {
+      return { label: "#" + decoded.slice(0, 8), title: decoded };
+    }
+    return {
+      label: decoded.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      title: "",
+    };
+  }
+
+  function isSegmentPrefix(prefix, full) {
+    if (prefix.length > full.length) return false;
+    for (let i = 0; i < prefix.length; i++) {
+      if (prefix[i] !== full[i]) return false;
+    }
+    return true;
+  }
+
+  function renderCadonceBreadcrumbs(pathname) {
+    const nav = document.getElementById("cadonce-breadcrumbs");
+    const list = document.getElementById("cadonce-breadcrumb-list");
+    if (!nav || !list) return;
+
+    const isDesigner = nav.getAttribute("data-is-designer") === "1";
+    const rootHref = isDesigner ? "/designer" : "/";
+    const rootLabel = isDesigner ? "Workstation" : "Dashboard";
+    const currentSegments = String(pathname || "/").split("/").filter(Boolean);
+
+    let savedTrail = [];
+    try {
+      const raw = sessionStorage.getItem(BREADCRUMB_TRAIL_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) savedTrail = parsed.filter((s) => typeof s === "string");
+    } catch (e) {}
+
+    let effectiveSegments = currentSegments;
+    if (currentSegments.length === 0) {
+      effectiveSegments = savedTrail.length > 0 ? savedTrail : [];
+    } else if (isSegmentPrefix(currentSegments, savedTrail)) {
+      effectiveSegments = savedTrail;
+    } else {
+      try {
+        sessionStorage.setItem(BREADCRUMB_TRAIL_KEY, JSON.stringify(currentSegments));
+      } catch (e) {}
+    }
+
+    const isAtRoot =
+      currentSegments.length === 0 ||
+      (isDesigner && currentSegments.length === 1 && currentSegments[0] === "designer");
+
+    list.innerHTML = "";
+
+    const homeLi = document.createElement("li");
+    homeLi.className = "flex items-center shrink-0";
+    const homeEl = document.createElement(isAtRoot ? "span" : "a");
+    if (isAtRoot) {
+      homeEl.setAttribute("aria-current", "page");
+      homeEl.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F59E0B]/10 border border-[#F59E0B]/20 text-[#F59E0B] font-semibold";
+    } else {
+      homeEl.href = rootHref;
+      homeEl.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors";
+    }
+    const homeIcon = document.createElement("span");
+    homeIcon.className = "material-symbols-outlined text-[14px]";
+    homeIcon.textContent = "home";
+    const homeText = document.createElement("span");
+    homeText.textContent = rootLabel;
+    homeEl.appendChild(homeIcon);
+    homeEl.appendChild(homeText);
+    homeLi.appendChild(homeEl);
+    list.appendChild(homeLi);
+
+    const startIdx = isDesigner && effectiveSegments[0] === "designer" ? 1 : 0;
+    for (let absIdx = startIdx; absIdx < effectiveSegments.length; absIdx++) {
+      const seg = effectiveSegments[absIdx];
+      const href = "/" + effectiveSegments.slice(0, absIdx + 1).join("/");
+      const isCurrent = absIdx === currentSegments.length - 1;
+      const isForward = absIdx >= currentSegments.length;
+      const info = formatBreadcrumbSegment(seg);
+
+      const li = document.createElement("li");
+      li.className = "flex items-center gap-1.5 shrink-0";
+
+      const sep = document.createElement("span");
+      sep.className = "text-neutral-600 select-none text-xs leading-none";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "/";
+      li.appendChild(sep);
+
+      const el = document.createElement(isCurrent ? "span" : "a");
+      el.textContent = info.label;
+      if (isCurrent) {
+        el.setAttribute("aria-current", "page");
+        if (info.title) el.title = info.title;
+        el.className = "px-2 py-0.5 rounded-md bg-[#F59E0B]/10 border border-[#F59E0B]/20 text-[#F59E0B] font-semibold";
+      } else {
+        el.href = href;
+        el.title = info.title || (isForward ? "Go forward to " + info.label : "Go back to " + info.label);
+        el.className = isForward
+          ? "px-2 py-0.5 rounded-md text-neutral-500 hover:text-[#F59E0B] hover:bg-white/[0.05] italic transition-colors"
+          : "px-2 py-0.5 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors";
+      }
+      li.appendChild(el);
+      list.appendChild(li);
+    }
+  }
+  window.renderCadonceBreadcrumbs = renderCadonceBreadcrumbs;
+
   function applyActiveNavInstant(pathname) {
+    renderCadonceBreadcrumbs(pathname);
     const key = resolveNavKey(pathname);
     document.querySelectorAll("#cadonce-bottom-nav .bottom-nav-item").forEach((el) => {
       const match = el.getAttribute("data-nav-key") === key;
@@ -280,6 +427,9 @@
       }
     }
   }
+
+  // Render initial breadcrumb path immediately on load
+  renderCadonceBreadcrumbs(window.location.pathname);
 
   // If page is still loading initially when app.js executes, trickle up to 94% until window.load
   if (document.readyState !== "complete") {
