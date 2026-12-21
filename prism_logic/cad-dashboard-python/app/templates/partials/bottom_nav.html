@@ -44,12 +44,12 @@
   {% set is_active = (active_nav == key) %}
   <a href="{{ href }}" data-nav-key="{{ key }}" class="bottom-nav-item w-full min-w-0 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-all active:scale-95 relative {{ 'text-[#F59E0B]' if is_active else 'text-neutral-500' }}">
     <span class="material-symbols-outlined" {% if is_active %}style="font-variation-settings: 'FILL' 1;"{% endif %}>{{ icon }}</span>
-    <span class="bottom-nav-label text-[9px] uppercase tracking-tighter whitespace-nowrap truncate max-w-full {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
+    <span class="bottom-nav-label text-[10px] tracking-tight whitespace-nowrap truncate max-w-full {{ 'font-extrabold' if is_active else 'font-bold' }}">{{ label }}</span>
   </a>
   {% endfor %}
   <button type="button" onclick="toggleMobileDrawer(true)" class="w-full min-w-0 flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-all active:scale-95 relative text-neutral-500">
     <span class="material-symbols-outlined">menu</span>
-    <span class="text-[9px] uppercase tracking-tighter whitespace-nowrap truncate max-w-full font-bold">Menu</span>
+    <span class="text-[10px] tracking-tight whitespace-nowrap truncate max-w-full font-bold">Menu</span>
   </button>
 </nav>
 
