@@ -9,6 +9,7 @@ from app.routers import (
     gst,
     homepage_editor,
     inbox,
+    incoming_orders,
     invoices,
     portfolio,
     projects,
@@ -45,4 +46,5 @@ app.include_router(inbox.router)
 app.include_router(transfer.router)
 app.include_router(portfolio.router)
 app.include_router(homepage_editor.router)
+app.include_router(incoming_orders.router)
 app.include_router(dashboard.router)

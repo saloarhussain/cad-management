@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Review {{ order.platform }} Order | CADONCE{% endblock %}
+
+{% block content %}
+{% set is_fiverr = (order.platform or '')|lower == 'fiverr' %}
+{% set is_upwork = (order.platform or '')|lower == 'upwork' %}
+{% set is_pending = order.status == 'pending' %}
+
+<div class="pt-20 pb-32 px-4 sm:px-8 xl:px-12 w-full max-w-5xl mx-auto space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black border {{ 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' if is_fiverr else 'bg-sky-500/15 text-sky-300 border-sky-500/30' if is_upwork else 'bg-amber-500/15 text-[#F59E0B] border-amber-500/30' }}">
+          {{ order.platform }}
+        </span>
+        {% if order.source_ref %}
+        <span class="text-xs font-mono text-neutral-400">{{ order.source_ref }}</span>
+        {% endif %}
+        {% if is_pending %}
+        <span class="px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-[10px] font-bold text-[#F59E0B]">Pending Review</span>
+        {% elif order.status == 'accepted' %}
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400">Accepted</span>
+        {% else %}
+        <span class="px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-neutral-400">Declined</span>
+        {% endif %}
+      </div>
+      <h1 class="font-headline text-2xl sm:text-3xl font-black tracking-tight text-white">
+        Review &amp; Modify Order
+      </h1>
+      <p class="text-xs text-neutral-400">
+        No project is created until you click <strong>Accept &amp; Create Project</strong>. Edit any field below first if needed.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      {% if order.order_url %}
+      <a href="{{ order.order_url }}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 transition">
+        <span>Open on {{ order.platform }}</span>
+        <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+      </a>
+      {% endif %}
+      {% if order.status == 'accepted' and order.created_project_id %}
+      <a href="/projects/{{ order.created_project_id }}" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black transition">
+        Open Project →
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if notice %}
+  <div class="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-semibold flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px]">check_circle</span>
+    <span>{{ notice }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-300 text-xs font-semibold flex items-center gap-2">
+    <span class="material-symbols-outlined text-[18px]">error</span>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <!-- Main Review & Modify Form -->
+  <form id="incoming-order-form" method="post" action="/orders/incoming/{{ order.id }}/accept" class="rounded-3xl bg-surface-container-low border border-white/[0.08] p-5 sm:p-8 space-y-6 shadow-2xl">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="md:col-span-2">
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Project Title</label>
+        <input type="text" name="title" value="{{ order.title }}" required {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-sm font-semibold text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Client Name</label>
+        <input type="text" name="client" value="{{ order.client }}" list="cadonce-client-list" placeholder="Enter client or buyer name" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]" />
+        <datalist id="cadonce-client-list">
+          {% for c in clients %}
+          <option value="{{ c.name or c.company or '' }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Assign Designer (optional)</label>
+        <select name="designer" {{ 'disabled' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]">
+          <option value="">Unassigned</option>
+          {% for d in designers %}
+          {% set dname = d.fullName or d.name or '' %}
+          {% if dname %}
+          <option value="{{ dname }}" {% if order.designer == dname %}selected{% endif %}>{{ dname }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Platform / Source</label>
+        <select name="platform" {{ 'disabled' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
+          {% for src in ['Fiverr', 'Upwork', 'Direct', 'Other'] %}
+          <option value="{{ src }}" {% if order.platform == src %}selected{% endif %}>{{ src }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Source Order / Contract ID</label>
+        <input type="text" name="source_ref" value="{{ order.source_ref }}" placeholder="#FO12345678" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-2">
+          <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Order Revenue</label>
+          <input type="text" name="revenue" value="{{ order.revenue }}" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs font-mono font-bold text-[#F59E0B] outline-none focus:border-[#F59E0B]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Currency</label>
+          <select name="revenueCurrency" {{ 'disabled' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-2.5 py-2.5 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
+            {% for curr in ['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'AED', 'SGD'] %}
+            <option value="{{ curr }}" {% if order.revenueCurrency == curr %}selected{% endif %}>{{ curr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-2">
+          <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Designer Expense</label>
+          <input type="text" name="expense" value="{{ order.expense or '0' }}" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Currency</label>
+          <select name="expenseCurrency" {{ 'disabled' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-2.5 py-2.5 text-xs font-bold text-white outline-none focus:border-[#F59E0B]">
+            {% for curr in ['INR', 'USD', 'EUR', 'GBP'] %}
+            <option value="{{ curr }}" {% if (order.expenseCurrency or 'INR') == curr %}selected{% endif %}>{{ curr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Order Date</label>
+        <input type="date" name="orderDate" value="{{ order.orderDate }}" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Deadline Date</label>
+        <input type="date" name="deadlineDate" value="{{ order.deadlineDate }}" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Payment Status</label>
+        <select name="paymentStatus" {{ 'disabled' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]">
+          {% for ps in ['Unpaid', 'Partial', 'Paid'] %}
+          <option value="{{ ps }}" {% if (order.paymentStatus or 'Unpaid') == ps %}selected{% endif %}>{{ ps }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Paid Amount</label>
+        <input type="text" name="paidAmount" value="{{ order.paidAmount or '0' }}" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs font-mono text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Order URL (Fiverr / Upwork)</label>
+        <input type="url" name="order_url" value="{{ order.order_url }}" placeholder="https://..." {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]" />
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Project Brief / Requirements</label>
+        <textarea name="brief" rows="5" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-3 text-xs text-white outline-none focus:border-[#F59E0B]">{{ order.brief }}</textarea>
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-[11px] font-bold text-neutral-300 mb-1.5">Reference Image URLs (optional, one per line)</label>
+        <textarea name="images_urls" rows="2" placeholder="https://..." {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]">{{ order.images_urls or '' }}</textarea>
+      </div>
+    </div>
+
+    {% if is_pending %}
+    <div class="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <button
+        type="submit"
+        formaction="/orders/incoming/{{ order.id }}/decline"
+        formnovalidate
+        onclick="return confirm('Decline this incoming order? No project will be created.');"
+        class="px-5 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-bold text-red-400 transition cursor-pointer"
+      >
+        Decline Order
+      </button>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <button
+          type="submit"
+          formaction="/orders/incoming/{{ order.id }}/save"
+          formnovalidate
+          class="px-5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-white transition cursor-pointer"
+        >
+          Save Changes
+        </button>
+        <button
+          type="submit"
+          formaction="/orders/incoming/{{ order.id }}/accept"
+          class="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+        >
+          Accept &amp; Create Project
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </form>
+
+  <!-- Original Email Snapshot -->
+  {% if order.raw_snippet %}
+  <details class="rounded-2xl bg-surface-container-low border border-white/[0.06] p-5">
+    <summary class="text-xs font-bold text-neutral-300 cursor-pointer select-none flex items-center gap-2">
+      <span class="material-symbols-outlined text-[16px] text-[#F59E0B]">mail</span>
+      <span>Original Email / Source Text{% if order.email_subject %} — {{ order.email_subject }}{% endif %}</span>
+    </summary>
+    <pre class="mt-3 p-4 rounded-xl bg-black/50 border border-white/5 text-[11px] text-neutral-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{{ order.raw_snippet }}</pre>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

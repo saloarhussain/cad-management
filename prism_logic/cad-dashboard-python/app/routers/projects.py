@@ -29,6 +29,7 @@ from app.services.dashboard import (
     is_project_paid_out,
     parse_project_date,
 )
+from app.services.incoming_orders import get_pending_incoming_count
 from app.services.invoice import (
     extract_project_payment_prefs,
     extract_receiving_accounts,
@@ -337,6 +338,7 @@ async def projects_list_page(
             "start_date_iso": start_dt.strftime("%Y-%m-%d"),
             "end_date_iso": end_dt.strftime("%Y-%m-%d"),
             "q": q,
+            "pending_incoming_count": get_pending_incoming_count(user["id"]),
             **_common_chrome(db),
         },
     )

@@ -41,10 +41,19 @@
       </button>
     </div>
 
-    <a href="/projects/new" class="electric-gradient text-black px-6 py-3 rounded-xl font-black text-[10px] flex items-center gap-2 active:scale-95 shadow-xl uppercase tracking-widest shadow-yellow-400/20">
-      <span class="material-symbols-outlined text-base">add_circle</span>
-      NEW PROJECT
-    </a>
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <a href="/orders/incoming" class="relative px-4 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-[#F59E0B]/40 text-white font-bold text-[10px] flex items-center gap-2 uppercase tracking-widest transition">
+        <span class="material-symbols-outlined text-base text-[#F59E0B]">mark_email_unread</span>
+        <span>Incoming Orders</span>
+        {% if pending_incoming_count and pending_incoming_count > 0 %}
+        <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F59E0B] text-black text-[10px] font-black flex items-center justify-center">{{ pending_incoming_count }}</span>
+        {% endif %}
+      </a>
+      <a href="/projects/new" class="electric-gradient text-black px-6 py-3 rounded-xl font-black text-[10px] flex items-center gap-2 active:scale-95 shadow-xl uppercase tracking-widest shadow-yellow-400/20">
+        <span class="material-symbols-outlined text-base">add_circle</span>
+        NEW PROJECT
+      </a>
+    </div>
   </div>
 
   <!-- Search bar -->

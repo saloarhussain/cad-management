@@ -77,7 +77,7 @@
 
   function resolveNavKey(pathname) {
     if (!pathname || pathname === "/" || pathname === "/designer") return "home";
-    if (pathname.startsWith("/projects")) return "projects";
+    if (pathname.startsWith("/projects") || pathname.startsWith("/orders")) return "projects";
     if (pathname.startsWith("/explore") || pathname.startsWith("/products")) return "explore";
     if (pathname.startsWith("/team")) return "team";
     if (pathname.startsWith("/clients")) return "clients";
@@ -95,6 +95,8 @@
     designer: "Workstation",
     profile: "Profile",
     projects: "Projects",
+    orders: "Orders",
+    incoming: "Incoming",
     new: "New",
     edit: "Edit",
     request: "Request",

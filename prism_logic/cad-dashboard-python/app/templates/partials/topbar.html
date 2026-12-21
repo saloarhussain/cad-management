@@ -79,7 +79,12 @@
               onclick="fetch('/api/notifications/mark-read', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:'{{ n.id }}'})})"
               class="block p-2.5 rounded-xl border transition {{ 'bg-white/[0.03] border-[#F59E0B]/20' if not n.is_read else 'bg-transparent border-white/5 opacity-60' }} hover:border-[#F59E0B]/40"
             >
-              <p class="text-xs font-bold text-white truncate">{{ n.title }}</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold text-white truncate">{{ n.title }}</p>
+                {% if n.type == 'marketplace_order' %}
+                <span class="shrink-0 px-1.5 py-0.5 rounded bg-[#F59E0B]/20 border border-[#F59E0B]/35 text-[#F59E0B] text-[9px] font-black">Order</span>
+                {% endif %}
+              </div>
               <p class="text-[11px] text-neutral-400 line-clamp-2 mt-0.5">{{ n.content }}</p>
             </a>
             {% endfor %}
