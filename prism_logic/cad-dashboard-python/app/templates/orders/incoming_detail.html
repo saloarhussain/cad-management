@@ -74,9 +74,12 @@
         <input type="text" name="client" value="{{ order.client }}" list="cadonce-client-list" placeholder="Enter client or buyer name" {{ 'readonly' if not is_pending else '' }} class="w-full rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 text-xs text-white outline-none focus:border-[#F59E0B]" />
         <datalist id="cadonce-client-list">
           {% for c in clients %}
-          <option value="{{ c.name or c.company or '' }}"></option>
+          <option value="{{ c.name or c.companyName or '' }}"></option>
           {% endfor %}
         </datalist>
+        {% if is_pending %}
+        <p class="text-[10px] text-neutral-500 mt-1">New clients are automatically saved to your Clients list when you accept.</p>
+        {% endif %}
       </div>
 
       <div>

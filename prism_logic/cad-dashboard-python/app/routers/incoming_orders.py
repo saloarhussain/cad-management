@@ -39,6 +39,46 @@ def _currency_symbol(code: str) -> str:
     return {"USD": "$", "EUR": "€", "GBP": "£", "INR": "₹"}.get((code or "USD").upper(), f"{code} ")
 
 
+def _ensure_client_exists(user_id: str, client_name: str, platform: str) -> Optional[str]:
+    """Create a client record automatically on order acceptance if not already saved."""
+    clean_name = re.sub(r"\s+", " ", (client_name or "").strip())
+    if not clean_name or clean_name.lower() in ("client", "unknown", "buyer"):
+        return None
+    target_l = clean_name.lower()
+    try:
+        existing_clients = sb.select("clients", filters={"user_id": f"eq.{user_id}"})
+        for c in existing_clients:
+            c_name = re.sub(r"\s+", " ", str(c.get("name") or "").strip()).lower()
+            c_comp = re.sub(r"\s+", " ", str(c.get("companyName") or "").strip()).lower()
+            if c_name == target_l or (c_comp and c_comp == target_l):
+                return str(c.get("id") or "")
+        new_cid = str(int(time.time() * 1000))
+        norm_plat = platform if platform in ("Fiverr", "Upwork", "Other") else "Direct Referral"
+        sb.insert(
+            "clients",
+            {
+                "id": new_cid,
+                "name": clean_name,
+                "companyName": "",
+                "website": "",
+                "email": "",
+                "mobile": "",
+                "platform": norm_plat,
+                "country": "",
+                "taxId": "",
+                "address": "",
+                "city": "",
+                "state": "",
+                "pincode": "",
+                "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "user_id": user_id,
+            },
+        )
+        return new_cid
+    except Exception:
+        return None
+
+
 def _enrich_incoming(order: Dict[str, Any]) -> Dict[str, Any]:
     out = dict(order)
     out["curr_symbol"] = _currency_symbol(out.get("revenueCurrency") or "USD")
@@ -305,6 +345,8 @@ async def incoming_order_accept(
                 sb.insert("projects", payload)
             else:
                 raise
+
+        _ensure_client_exists(user["id"], final_client, norm_source)
 
         updated = update_incoming_order(
             user["id"],
