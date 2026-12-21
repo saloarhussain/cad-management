@@ -411,25 +411,55 @@
           </div>
 
           <!-- Bottom 3 Summary Stats Cards -->
-          <div class="mt-4 pt-4 border-t border-white/5 grid grid-cols-3 gap-4">
-            <div class="flex flex-col">
-              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">
-                {{ 'Monthly Avg' if earnings_view == 'MONTHLY' else 'Annual Avg' }}
-              </span>
-              <span class="text-sm font-bold text-white mt-1">{{ stats.currency }}{{ "{:,}".format(avg_period_value) }}</span>
+          <div class="mt-5 pt-5 border-t border-white/5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Monthly / Annual Avg -->
+            <div class="rounded-xl bg-white/[0.025] border border-white/[0.06] hover:border-white/[0.12] px-4 py-3.5 flex items-center justify-between gap-3 transition-colors">
+              <div class="flex flex-col min-w-0">
+                <span class="text-[11px] font-medium text-on-surface-variant/75">
+                  {{ 'Monthly Avg' if earnings_view == 'MONTHLY' else 'Annual Avg' }}
+                </span>
+                <span class="text-base sm:text-lg font-headline font-bold text-white tabular-nums tracking-tight mt-0.5 truncate">
+                  {{ stats.currency }}{{ "{:,}".format(avg_period_value) }}
+                </span>
+              </div>
+              <div class="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-neutral-300 shrink-0">
+                <span class="material-symbols-outlined text-[18px]">monitoring</span>
+              </div>
             </div>
-            <div class="flex flex-col border-x border-white/5 px-4">
-              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">
-                {{ 'Best Month' if earnings_view == 'MONTHLY' else 'Best Year' }}
-              </span>
-              <span class="text-sm font-bold text-[#F59E0B] mt-1">
-                {{ stats.currency }}{{ "{:,}".format(best_period.value) }}
-                <span class="text-[10px] font-normal text-on-surface-variant">({{ best_period.label }})</span>
-              </span>
+
+            <!-- Best Month / Year -->
+            <div class="rounded-xl bg-white/[0.025] border border-[#F59E0B]/15 hover:border-[#F59E0B]/30 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors">
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-medium text-on-surface-variant/75">
+                    {{ 'Best Month' if earnings_view == 'MONTHLY' else 'Best Year' }}
+                  </span>
+                  {% if best_period.label %}
+                  <span class="px-1.5 py-0.5 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[10px] font-semibold text-[#F59E0B] leading-none">
+                    {{ best_period.label }}
+                  </span>
+                  {% endif %}
+                </div>
+                <span class="text-base sm:text-lg font-headline font-bold text-[#F59E0B] tabular-nums tracking-tight mt-0.5 truncate">
+                  {{ stats.currency }}{{ "{:,}".format(best_period.value) }}
+                </span>
+              </div>
+              <div class="w-9 h-9 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] shrink-0">
+                <span class="material-symbols-outlined text-[18px]">workspace_premium</span>
+              </div>
             </div>
-            <div class="flex flex-col items-end">
-              <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-wider">Projected</span>
-              <span class="text-sm font-bold text-emerald-400 mt-1">{{ stats.currency }}{{ "{:,}".format(projected_value) }}</span>
+
+            <!-- Projected -->
+            <div class="rounded-xl bg-white/[0.025] border border-emerald-500/15 hover:border-emerald-500/30 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors">
+              <div class="flex flex-col min-w-0">
+                <span class="text-[11px] font-medium text-on-surface-variant/75">Projected</span>
+                <span class="text-base sm:text-lg font-headline font-bold text-emerald-400 tabular-nums tracking-tight mt-0.5 truncate">
+                  {{ stats.currency }}{{ "{:,}".format(projected_value) }}
+                </span>
+              </div>
+              <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                <span class="material-symbols-outlined text-[18px]">trending_up</span>
+              </div>
             </div>
           </div>
         </div>
