@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import { useSidebar } from '@/components/SidebarContext';
+import { PageBreadcrumbs } from '@/components/PageBreadcrumbs';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,7 +18,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const shouldHavePadding = isAuthenticated && !isAuthPage && !isPublicStandalone;
 
   return (
-    <main className={`${shouldHavePadding ? (isCollapsed ? 'md:pl-20' : 'md:pl-64') : 'md:pl-0'} min-h-screen transition-all duration-300 ease-in-out bg-background`}>
+    <main className={`${shouldHavePadding ? (isCollapsed ? 'md:pl-20' : 'md:pl-64') : 'md:pl-0'} ${shouldHavePadding ? 'pt-10' : ''} min-h-screen transition-all duration-300 ease-in-out bg-background`}>
+      {shouldHavePadding && <PageBreadcrumbs />}
       {children}
     </main>
   );

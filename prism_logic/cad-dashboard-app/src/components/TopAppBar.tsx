@@ -3,15 +3,12 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { getDesignerStatus } from '@/app/actions';
-import { usePathname, useRouter } from 'next/navigation';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { useSidebar } from '@/components/SidebarContext';
 
 export const TopAppBar: React.FC = () => {
   const { isAuthenticated, subscription, user, organizationName, availableOrganizations, activeOrganizationId, switchOrganization, isDesigner, loading: authLoading } = useAuth();
   const { isCollapsed } = useSidebar();
-  const pathname = usePathname();
-  const router = useRouter();
   const [hasMounted, setHasMounted] = useState(false);
   const [points, setPoints] = useState(0);
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -48,25 +45,11 @@ export const TopAppBar: React.FC = () => {
     >
 
       <div className="flex items-center gap-1.5 sm:gap-3">
-        {/* Universal Back Button */}
-        {isAuthenticated && pathname !== '/' && pathname !== '/designer' && (
-          <button 
-            onClick={() => router.back()}
-            className="p-2 -ml-2 text-[#F59E0B] hover:bg-white/5 rounded-full transition-all active:scale-95 group flex items-center justify-center relative"
-            title="Navigate Back"
-          >
-            <span className="material-symbols-outlined text-2xl group-hover:-translate-x-1 transition-transform">arrow_back</span>
-            <div className="absolute -bottom-1 w-0 h-0.5 bg-[#F59E0B] group-hover:w-full transition-all duration-300" />
-          </button>
-        )}
-
         <div className="md:hidden flex items-center gap-1.5 sm:gap-3">
           <Link href={isDesigner ? "/designer" : "/"} className="flex items-center gap-2.5 active:scale-95 transition-transform">
-            {(!isAuthenticated || pathname === '/' || pathname === '/designer') && (
-              <div className="size-9 bg-[#F59E0B] rounded-[10px] flex items-center justify-center text-black shadow-[0_0_15px_rgba(252,224,3,0.3)] shrink-0">
-                <span className="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
-              </div>
-            )}
+            <div className="size-9 bg-[#F59E0B] rounded-[10px] flex items-center justify-center text-black shadow-[0_0_15px_rgba(252,224,3,0.3)] shrink-0">
+              <span className="material-symbols-outlined text-black font-black text-lg leading-none">architecture</span>
+            </div>
             <div className="flex flex-col">
               <h1 className="font-headline font-black tracking-tighter uppercase text-white text-sm sm:text-base italic leading-none">
                 CAD<span className="text-[#F59E0B]">ONCE</span>

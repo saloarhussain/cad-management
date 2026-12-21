@@ -150,7 +150,7 @@ function InboxContent() {
 
   return (
     <AuthGuard>
-      <div className="pt-16 h-[calc(100vh)] md:h-screen flex flex-col md:flex-row overflow-hidden bg-background text-left">
+      <div className="pt-16 h-[calc(100vh-2.5rem)] flex flex-col md:flex-row overflow-hidden bg-background text-left">
         {/* Left Column: Project List */}
         <div className="w-full md:w-[420px] flex flex-col border-r border-white/5 h-full overflow-hidden bg-[#14161E]/80 backdrop-blur-sm">
           {/* Header */}

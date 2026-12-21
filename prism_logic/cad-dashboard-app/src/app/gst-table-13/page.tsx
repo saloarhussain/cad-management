@@ -253,7 +253,7 @@ function GstTable13Content() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white p-4 sm:p-8 xl:p-12">
+    <div className="min-h-screen bg-black text-white px-4 pt-20 pb-8 sm:px-8 sm:pb-8 xl:px-12 xl:pb-12">
       {/* Top Header */}
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
