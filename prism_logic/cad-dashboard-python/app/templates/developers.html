@@ -1,0 +1,640 @@
+{% extends "base.html" %}
+{% block title %}API &amp; AI Agents | CADONCE{% endblock %}
+
+{% block content %}
+<div class="pt-20 pb-24 px-4 sm:px-8 xl:px-12 w-full space-y-6">
+  <!-- Toast -->
+  <div id="dev-toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[260] px-5 py-3 rounded-xl border backdrop-blur-xl shadow-2xl items-center gap-2.5 text-xs font-bold">
+    <span id="dev-toast-icon" class="material-symbols-outlined text-base">check_circle</span>
+    <span id="dev-toast-msg"></span>
+  </div>
+
+  <!-- Header -->
+  <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pb-6 border-b border-zinc-800/80">
+    <div class="flex items-start gap-3.5">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-yellow-400/20 to-yellow-600/10 border border-yellow-400/30 flex items-center justify-center text-yellow-400 shrink-0">
+        <span class="material-symbols-outlined text-2xl">api</span>
+      </div>
+      <div>
+        <h1 class="font-headline text-2xl sm:text-3xl font-black tracking-tight text-white uppercase leading-none">
+          API &amp; <span class="text-yellow-400">AI Agents</span>
+        </h1>
+        <p class="text-zinc-400 text-xs font-medium mt-1.5">
+          Connect Muse, ChatGPT, Claude, MCP agents, n8n, Zapier, or custom scripts to automate Cadonce.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+      <a
+        href="{{ openapi_url }}"
+        target="_blank"
+        rel="noreferrer"
+        class="px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 text-zinc-200 hover:border-yellow-400/40 text-xs font-bold flex items-center gap-2 transition-all"
+      >
+        <span class="material-symbols-outlined text-base text-yellow-400">description</span>
+        OpenAPI 3.1 Spec
+      </a>
+      <button
+        type="button"
+        id="open-key-modal-btn"
+        class="px-5 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-black uppercase text-xs tracking-wider flex items-center gap-2 shadow-lg shadow-yellow-400/20 transition-all active:scale-95 cursor-pointer"
+      >
+        <span class="material-symbols-outlined text-base">add</span>
+        Create API Key
+      </button>
+    </div>
+  </div>
+
+  <!-- Migration Notice -->
+  <div id="migration-banner" class="hidden rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 flex-col sm:flex-row items-start gap-4">
+    <span class="material-symbols-outlined text-amber-400 text-2xl shrink-0">database</span>
+    <div class="space-y-1.5 flex-1">
+      <h3 class="text-sm font-bold text-amber-300">Database Setup Required</h3>
+      <p class="text-xs text-amber-100/80 leading-relaxed">
+        Run <code class="px-1.5 py-0.5 rounded bg-black/40 text-yellow-300 font-mono">prism_logic/cad-dashboard-python/add_api_automation_system.sql</code> in your Supabase SQL Editor to create the <code class="font-mono">api_keys</code>, <code class="font-mono">webhook_subscriptions</code>, and <code class="font-mono">api_request_logs</code> tables.
+      </p>
+    </div>
+    <button type="button" onclick="window.devPortal.loadAll()" class="px-3.5 py-2 rounded-lg bg-amber-400 text-black text-xs font-black uppercase tracking-wider shrink-0 cursor-pointer">
+      Re-check
+    </button>
+  </div>
+
+  <!-- One-time API Key Reveal -->
+  <div id="raw-key-banner" class="hidden rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 space-y-3">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h3 class="text-sm font-bold text-emerald-300 flex items-center gap-2">
+          <span class="material-symbols-outlined text-lg">verified_user</span>
+          Save Your New API Key Now
+        </h3>
+        <p class="text-xs text-emerald-100/80 mt-0.5">
+          Only a SHA-256 hash is stored in Supabase. This full key will never be shown again.
+        </p>
+      </div>
+      <button type="button" onclick="document.getElementById('raw-key-banner').classList.add('hidden')" class="text-zinc-400 hover:text-white cursor-pointer">
+        <span class="material-symbols-outlined text-lg">close</span>
+      </button>
+    </div>
+    <div class="flex flex-col sm:flex-row gap-2">
+      <code id="raw-key-value" class="flex-1 bg-black/60 border border-emerald-500/30 rounded-xl px-4 py-3 text-xs font-mono text-emerald-300 break-all"></code>
+      <button type="button" onclick="window.devPortal.copyText(document.getElementById('raw-key-value').textContent, 'API key copied!')" class="px-5 py-3 rounded-xl bg-emerald-400 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+        <span class="material-symbols-outlined text-base">content_copy</span>
+        Copy Key
+      </button>
+    </div>
+  </div>
+
+  <!-- Quick URL Strip -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    {% for label, value, icon in [
+      ('REST API Base URL', base_url, 'link'),
+      ('MCP Server (AI Agents)', mcp_url, 'smart_toy'),
+      ('OpenAPI 3.1 Schema', openapi_url, 'schema')
+    ] %}
+    <div class="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <span class="material-symbols-outlined text-sm text-yellow-400">{{ icon }}</span>
+          {{ label }}
+        </div>
+        <p class="text-xs font-mono text-zinc-200 truncate mt-1">{{ value }}</p>
+      </div>
+      <button type="button" onclick="window.devPortal.copyText('{{ value }}', '{{ label }} copied!')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 shrink-0 cursor-pointer" title="Copy URL">
+        <span class="material-symbols-outlined text-base">content_copy</span>
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Tabs -->
+  <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+    {% for tid, tlabel, ticon, has_count in [
+      ('keys', 'API Keys', 'key', True),
+      ('agents', 'AI Agents & MCP', 'smart_toy', False),
+      ('webhooks', 'Webhooks', 'webhook', True),
+      ('docs', 'Endpoints', 'menu_book', False),
+      ('logs', 'Activity Logs', 'history', True)
+    ] %}
+    <button
+      type="button"
+      data-dev-tab="{{ tid }}"
+      onclick="window.devPortal.switchTab('{{ tid }}')"
+      class="dev-tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+    >
+      <span class="material-symbols-outlined text-base">{{ ticon }}</span>
+      <span class="truncate">{{ tlabel }}</span>
+      {% if has_count %}
+      <span id="count-{{ tid }}" class="px-1.5 py-0.5 rounded-md bg-zinc-950/70 text-[10px] font-mono text-zinc-400">0</span>
+      {% endif %}
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- TAB: API KEYS -->
+  <section id="panel-keys" class="dev-panel bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-5">
+    <div class="flex items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-bold text-white">Your API Keys</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">Create scoped keys per AI agent or workflow. Rate limit: 120 req/min per key.</p>
+      </div>
+      <button type="button" onclick="window.devPortal.openModal()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-white cursor-pointer">
+        + New Key
+      </button>
+    </div>
+    <div id="keys-container" class="text-xs text-zinc-500 py-8 text-center">Loading API keys...</div>
+  </section>
+
+  <!-- TAB: AI AGENTS & MCP -->
+  <section id="panel-agents" class="dev-panel hidden space-y-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-5 space-y-2">
+        <div class="w-9 h-9 rounded-lg bg-yellow-400/15 text-yellow-400 flex items-center justify-center">
+          <span class="material-symbols-outlined">hub</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">MCP-Native AI Agents</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Connect Claude, Cursor, Antigravity, or any MCP client to <code class="text-yellow-300 font-mono">/api/v1/mcp</code> for native tool calling over orders, clients &amp; KPIs.
+        </p>
+      </div>
+      <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-5 space-y-2">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+          <span class="material-symbols-outlined">auto_awesome</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">Muse / Custom GPT Actions</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Import <code class="text-emerald-300 font-mono">/api/v1/openapi.json</code> into ChatGPT Actions, Muse, LangChain, or CrewAI with Bearer authentication.
+        </p>
+      </div>
+      <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-5 space-y-2">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center">
+          <span class="material-symbols-outlined">bolt</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">n8n, Zapier &amp; Make</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Use the HTTP Request module with header <code class="text-sky-300 font-mono">X-API-Key: cad_live_...</code> and pair with Webhooks for real-time triggers.
+        </p>
+      </div>
+    </div>
+
+    <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5">
+          {% for sid, slabel in [('mcp', 'MCP Config JSON'), ('curl', 'cURL'), ('python', 'Python'), ('node', 'Node.js / TS')] %}
+          <button type="button" data-snippet-btn="{{ sid }}" onclick="window.devPortal.setSnippet('{{ sid }}')" class="snippet-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-zinc-800 text-zinc-300 hover:bg-zinc-700">
+            {{ slabel }}
+          </button>
+          {% endfor %}
+        </div>
+        <button type="button" onclick="window.devPortal.copyText(document.getElementById('snippet-code').textContent, 'Snippet copied!')" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-outlined text-sm">content_copy</span>
+          Copy Code
+        </button>
+      </div>
+      <pre id="snippet-code" class="bg-black/60 border border-zinc-800 rounded-xl p-5 overflow-x-auto text-xs font-mono text-zinc-200 leading-relaxed"></pre>
+    </div>
+  </section>
+
+  <!-- TAB: WEBHOOKS -->
+  <section id="panel-webhooks" class="dev-panel hidden space-y-5">
+    <div id="wh-secret-banner" class="hidden rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-emerald-300">Webhook Signing Secret (Shown Once)</h3>
+        <button type="button" onclick="document.getElementById('wh-secret-banner').classList.add('hidden')" class="text-zinc-400 hover:text-white cursor-pointer">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+      <p class="text-xs text-emerald-100/80">Verify incoming <code class="font-mono">X-Cadonce-Signature</code> headers with HMAC-SHA256:</p>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <code id="wh-secret-value" class="flex-1 bg-black/60 border border-emerald-500/30 rounded-xl px-4 py-2.5 text-xs font-mono text-emerald-300 break-all"></code>
+        <button type="button" onclick="window.devPortal.copyText(document.getElementById('wh-secret-value').textContent, 'Secret copied!')" class="px-4 py-2.5 rounded-xl bg-emerald-400 text-black text-xs font-black uppercase cursor-pointer shrink-0">
+          Copy Secret
+        </button>
+      </div>
+    </div>
+
+    <form id="wh-form" class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+      <h2 class="text-base font-bold text-white">Add Webhook Endpoint</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Name</label>
+          <input id="wh-name" type="text" required placeholder="e.g. n8n Order Notifier" class="w-full bg-zinc-950/70 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-yellow-400/60 outline-none" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">HTTPS Destination URL</label>
+          <input id="wh-url" type="url" required placeholder="https://your-agent.example.com/webhooks/cadonce" class="w-full bg-zinc-950/70 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs font-mono text-white focus:border-yellow-400/60 outline-none" />
+        </div>
+      </div>
+      <div class="space-y-2">
+        <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Subscribe Events</label>
+        <div class="flex flex-wrap gap-2">
+          {% for ev in webhook_events %}
+          <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-mono border border-zinc-800 bg-zinc-950/60 text-zinc-300 cursor-pointer hover:border-yellow-400/40">
+            <input type="checkbox" name="wh_event" value="{{ ev.id }}" class="accent-yellow-400" {% if ev.id in ['project.created', 'project.updated', 'project.status_changed', 'client.created'] %}checked{% endif %} />
+            {{ ev.id }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-black uppercase tracking-wider cursor-pointer">
+        Add Webhook
+      </button>
+    </form>
+
+    <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+      <h3 class="text-sm font-bold text-white">Active Webhooks</h3>
+      <div id="webhooks-container" class="text-xs text-zinc-500 py-6 text-center">Loading webhooks...</div>
+    </div>
+  </section>
+
+  <!-- TAB: ENDPOINTS -->
+  <section id="panel-docs" class="dev-panel hidden bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base font-bold text-white">REST API v1 Reference</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">All endpoints accept <code class="font-mono text-yellow-300">Authorization: Bearer cad_live_...</code> or <code class="font-mono text-yellow-300">X-API-Key</code>.</p>
+      </div>
+      <a href="{{ openapi_url }}" target="_blank" rel="noreferrer" class="text-xs font-bold text-yellow-400 hover:underline flex items-center gap-1">
+        Open Raw JSON Schema
+        <span class="material-symbols-outlined text-sm">open_in_new</span>
+      </a>
+    </div>
+    <div class="divide-y divide-zinc-800/70">
+      {% for ep in endpoint_docs %}
+      {% set badge = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' if ep.method == 'GET' else ('bg-yellow-400/15 text-yellow-400 border-yellow-400/30' if ep.method == 'POST' else ('bg-sky-500/15 text-sky-400 border-sky-500/30' if ep.method == 'PATCH' else 'bg-red-500/15 text-red-400 border-red-500/30')) %}
+      <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+          <span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold w-fit shrink-0 {{ badge }}">{{ ep.method }}</span>
+          <code class="text-xs font-mono text-white shrink-0">/api/v1{{ ep.path }}</code>
+          <span class="text-xs text-zinc-400 truncate">{{ ep.desc }}</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-[10px] font-mono text-zinc-400">{{ ep.scope }}</span>
+          <button
+            type="button"
+            onclick="window.devPortal.copyText('curl -X {{ ep.method }} &quot;{{ base_url }}{{ ep.path }}&quot; -H &quot;Authorization: Bearer cad_live_YOUR_API_KEY&quot;', 'cURL copied!')"
+            class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 cursor-pointer"
+          >
+            Copy cURL
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- TAB: LOGS -->
+  <section id="panel-logs" class="dev-panel hidden bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-bold text-white">Recent API Activity</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">Last 100 API &amp; MCP requests made with your workspace keys.</p>
+      </div>
+      <button type="button" onclick="window.devPortal.loadAll()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
+        <span class="material-symbols-outlined text-sm">refresh</span>
+        Refresh
+      </button>
+    </div>
+    <div id="logs-container" class="text-xs text-zinc-500 py-8 text-center">Loading logs...</div>
+  </section>
+</div>
+
+<!-- Create API Key Modal -->
+<div id="key-modal" class="hidden fixed inset-0 z-[270] items-center justify-center p-4">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="window.devPortal.closeModal()"></div>
+  <form id="key-form" class="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-7 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-lg font-headline font-black text-white uppercase">Create API Key</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">Grant only the permissions your AI agent needs.</p>
+      </div>
+      <button type="button" onclick="window.devPortal.closeModal()" class="text-zinc-400 hover:text-white cursor-pointer">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div class="space-y-1.5">
+      <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Key Name</label>
+      <input id="key-name-input" type="text" required placeholder="e.g. Muse Automation Agent" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-white focus:border-yellow-400/60 outline-none" />
+    </div>
+
+    <div class="space-y-1.5">
+      <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Expiration</label>
+      <select id="key-expiry-input" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-white focus:border-yellow-400/60 outline-none">
+        <option value="0">Never expire</option>
+        <option value="30">30 days</option>
+        <option value="90">90 days</option>
+        <option value="180">180 days</option>
+        <option value="365">1 year</option>
+      </select>
+    </div>
+
+    <div class="space-y-2">
+      <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Permissions (Scopes)</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {% for sc in api_scopes %}
+        <label class="p-3 rounded-xl border border-zinc-800 bg-zinc-900/60 hover:border-yellow-400/40 cursor-pointer flex items-start gap-2.5">
+          <input type="checkbox" name="key_scope" value="{{ sc.id }}" class="mt-0.5 accent-yellow-400" {% if sc.id in default_scopes %}checked{% endif %} />
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-zinc-200 leading-tight">{{ sc.label }}</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">{{ sc.description }}</p>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex gap-3 pt-2">
+      <button type="button" onclick="window.devPortal.closeModal()" class="flex-1 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-zinc-300 hover:bg-zinc-800 cursor-pointer">
+        Cancel
+      </button>
+      <button type="submit" id="create-key-submit" class="flex-1 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-black uppercase tracking-wider cursor-pointer">
+        Generate Key
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const BASE_URL = {{ base_url | tojson }};
+  const MCP_URL = {{ mcp_url | tojson }};
+
+  const SNIPPETS = {
+    mcp: JSON.stringify({
+      mcpServers: {
+        cadonce: {
+          url: MCP_URL,
+          headers: { Authorization: "Bearer cad_live_YOUR_API_KEY" }
+        }
+      }
+    }, null, 2),
+    curl: `# 1. Get workspace summary\ncurl -H "Authorization: Bearer cad_live_YOUR_API_KEY" \\\n  "${BASE_URL}/summary"\n\n# 2. Create a new CAD order (auto GST MC/YY-YY/XXXX ID)\ncurl -X POST "${BASE_URL}/projects" \\\n  -H "Authorization: Bearer cad_live_YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Halo Solitaire Ring","client":"Aura Jewelry","revenue":"280","revenueCurrency":"USD"}'`,
+    python: `import requests\n\nHEADERS = {\n    "Authorization": "Bearer cad_live_YOUR_API_KEY",\n    "Content-Type": "application/json",\n}\n\n# Fetch active orders & KPIs\nsummary = requests.get("${BASE_URL}/summary", headers=HEADERS).json()\nprint(summary["data"]["projects"])\n\n# Create a new CAD order\norder = requests.post(\n    "${BASE_URL}/projects",\n    headers=HEADERS,\n    json={"title": "Halo Solitaire Ring", "client": "Aura Jewelry", "revenue": "280", "revenueCurrency": "USD"},\n).json()\nprint("Created:", order["data"]["orderId"])`,
+    node: `const res = await fetch("${BASE_URL}/projects", {\n  method: "POST",\n  headers: {\n    "Authorization": "Bearer cad_live_YOUR_API_KEY",\n    "Content-Type": "application/json"\n  },\n  body: JSON.stringify({\n    title: "Halo Solitaire Ring",\n    client: "Aura Jewelry",\n    revenue: "280",\n    revenueCurrency: "USD"\n  })\n});\nconst { data } = await res.json();\nconsole.log("Created order:", data.orderId);`,
+  };
+
+  function esc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toast(msg, type = 'success') {
+    const el = document.getElementById('dev-toast');
+    const icon = document.getElementById('dev-toast-icon');
+    const text = document.getElementById('dev-toast-msg');
+    text.textContent = msg;
+    icon.textContent = type === 'success' ? 'check_circle' : 'error';
+    el.className = `fixed top-20 left-1/2 -translate-x-1/2 z-[260] px-5 py-3 rounded-xl border backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs font-bold ${
+      type === 'success'
+        ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
+        : 'bg-red-500/20 border-red-500/30 text-red-300'
+    }`;
+    clearTimeout(window.__devToastTimer);
+    window.__devToastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
+
+  async function copyText(text, label = 'Copied!') {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(label);
+    } catch {
+      toast('Copy failed — please select and copy manually.', 'error');
+    }
+  }
+
+  function switchTab(id) {
+    document.querySelectorAll('.dev-panel').forEach((p) => p.classList.add('hidden'));
+    const target = document.getElementById('panel-' + id);
+    if (target) target.classList.remove('hidden');
+    document.querySelectorAll('.dev-tab-btn').forEach((btn) => {
+      const active = btn.dataset.devTab === id;
+      btn.className = `dev-tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+        active
+          ? 'bg-zinc-800 text-white border-yellow-400/35'
+          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40 border-transparent'
+      }`;
+    });
+  }
+
+  function setSnippet(lang) {
+    document.getElementById('snippet-code').textContent = SNIPPETS[lang] || '';
+    document.querySelectorAll('.snippet-btn').forEach((btn) => {
+      const active = btn.dataset.snippetBtn === lang;
+      btn.className = `snippet-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+        active ? 'bg-yellow-400 text-black' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+      }`;
+    });
+  }
+
+  function openModal() {
+    const m = document.getElementById('key-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+
+  function closeModal() {
+    const m = document.getElementById('key-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  function renderKeys(keys) {
+    document.getElementById('count-keys').textContent = keys.length;
+    const c = document.getElementById('keys-container');
+    if (!keys.length) {
+      c.innerHTML = `<div class="py-12 text-center space-y-3 border border-dashed border-zinc-800 rounded-2xl">
+        <span class="material-symbols-outlined text-4xl text-zinc-600">key_off</span>
+        <p class="text-sm font-bold text-zinc-300">No API keys yet</p>
+        <p class="text-xs text-zinc-500 max-w-md mx-auto">Generate your first key to connect Muse, Claude, ChatGPT, n8n, Zapier, or Python scripts.</p>
+        <button type="button" onclick="window.devPortal.openModal()" class="mt-2 px-5 py-2.5 rounded-xl bg-yellow-400 text-black text-xs font-black uppercase tracking-wider cursor-pointer">Create First Key</button>
+      </div>`;
+      return;
+    }
+    c.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-left text-xs">
+      <thead><tr class="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+        <th class="py-3 pr-4">Name</th><th class="py-3 pr-4">Prefix</th><th class="py-3 pr-4">Scopes</th>
+        <th class="py-3 pr-4">Usage</th><th class="py-3 pr-4">Status</th><th class="py-3 text-right">Actions</th>
+      </tr></thead><tbody class="divide-y divide-zinc-800/60">
+      ${keys.map((k) => {
+        const scopes = (k.scopes || []).slice(0, 4).map((s) => `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[10px]">${esc(s)}</span>`).join('');
+        const extra = (k.scopes || []).length > 4 ? `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px]">+${k.scopes.length - 4}</span>` : '';
+        return `<tr class="hover:bg-zinc-800/20">
+          <td class="py-3.5 pr-4"><p class="font-bold text-white">${esc(k.name)}</p>
+            <p class="text-[10px] text-zinc-500">${k.expires_at ? 'Expires ' + new Date(k.expires_at).toLocaleDateString() : 'Never expires'}</p></td>
+          <td class="py-3.5 pr-4 font-mono text-zinc-300">${esc(k.key_prefix)}…</td>
+          <td class="py-3.5 pr-4"><div class="flex flex-wrap gap-1 max-w-xs">${scopes}${extra}</div></td>
+          <td class="py-3.5 pr-4"><p class="font-mono text-zinc-200">${Number(k.request_count || 0).toLocaleString()} calls</p>
+            <p class="text-[10px] text-zinc-500">${k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'Never used'}</p></td>
+          <td class="py-3.5 pr-4"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${k.is_active ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-zinc-700/40 text-zinc-400 border border-zinc-600/40'}">${k.is_active ? 'Active' : 'Paused'}</span></td>
+          <td class="py-3.5 text-right space-x-2 whitespace-nowrap">
+            <button type="button" onclick="window.devPortal.toggleKey('${esc(k.id)}', ${!k.is_active})" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold cursor-pointer">${k.is_active ? 'Pause' : 'Resume'}</button>
+            <button type="button" onclick="window.devPortal.deleteKey('${esc(k.id)}')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-[11px] font-semibold cursor-pointer">Revoke</button>
+          </td>
+        </tr>`;
+      }).join('')}
+      </tbody></table></div>`;
+  }
+
+  function renderWebhooks(webhooks) {
+    document.getElementById('count-webhooks').textContent = webhooks.length;
+    const c = document.getElementById('webhooks-container');
+    if (!webhooks.length) {
+      c.innerHTML = `<p class="text-xs text-zinc-500 py-6 text-center">No webhook endpoints registered yet.</p>`;
+      return;
+    }
+    c.innerHTML = `<div class="space-y-3">${webhooks.map((w) => `
+      <div class="bg-zinc-950/60 border border-zinc-800 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-sm text-white">${esc(w.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${w.is_active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-700 text-zinc-400'}">${w.is_active ? 'Active' : 'Paused'}</span>
+          </div>
+          <p class="text-xs font-mono text-zinc-400 truncate">${esc(w.url)}</p>
+          <div class="flex flex-wrap gap-1 pt-1">${(w.events || []).map((ev) => `<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-300">${esc(ev)}</span>`).join('')}</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="window.devPortal.testWebhook('${esc(w.id)}')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer">Send Test</button>
+          <button type="button" onclick="window.devPortal.deleteWebhook('${esc(w.id)}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs font-bold text-red-400 cursor-pointer">Delete</button>
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  function renderLogs(logs) {
+    document.getElementById('count-logs').textContent = logs.length;
+    const c = document.getElementById('logs-container');
+    if (!logs.length) {
+      c.innerHTML = `<p class="text-xs text-zinc-500 py-10 text-center">No API requests logged yet.</p>`;
+      return;
+    }
+    c.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-left text-xs">
+      <thead><tr class="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+        <th class="py-2.5 pr-4">Time</th><th class="py-2.5 pr-4">Method</th><th class="py-2.5 pr-4">Endpoint</th>
+        <th class="py-2.5 pr-4">Status</th><th class="py-2.5 pr-4">Latency</th><th class="py-2.5">IP</th>
+      </tr></thead><tbody class="divide-y divide-zinc-800/60 font-mono text-[11px]">
+      ${logs.map((l) => `<tr class="hover:bg-zinc-800/20">
+        <td class="py-2.5 pr-4 text-zinc-400 whitespace-nowrap">${new Date(l.created_at).toLocaleString()}</td>
+        <td class="py-2.5 pr-4 text-yellow-300 font-bold">${esc(l.method)}</td>
+        <td class="py-2.5 pr-4 text-zinc-200">${esc(l.path)}</td>
+        <td class="py-2.5 pr-4 font-bold ${l.status_code < 400 ? 'text-emerald-400' : 'text-red-400'}">${esc(l.status_code)}</td>
+        <td class="py-2.5 pr-4 text-zinc-400">${esc(l.duration_ms ?? 0)}ms</td>
+        <td class="py-2.5 text-zinc-500">${esc(l.ip_address || '—')}</td>
+      </tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  async function loadAll() {
+    try {
+      const [kRes, wRes, lRes] = await Promise.all([
+        fetch('/api/developer/keys'),
+        fetch('/api/developer/webhooks'),
+        fetch('/api/developer/logs'),
+      ]);
+      const [kj, wj, lj] = await Promise.all([kRes.json(), wRes.json(), lRes.json()]);
+      const banner = document.getElementById('migration-banner');
+      if (kj.needsMigration || wj.needsMigration || lj.needsMigration) {
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      } else {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+      renderKeys(kj.success ? kj.keys || [] : []);
+      renderWebhooks(wj.success ? wj.webhooks || [] : []);
+      renderLogs(lj.success ? lj.logs || [] : []);
+    } catch {
+      toast('Failed to load developer data.', 'error');
+    }
+  }
+
+  async function toggleKey(id, nextActive) {
+    const res = await fetch('/api/developer/keys/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_active: nextActive }),
+    });
+    const data = await res.json();
+    if (data.success) { toast(nextActive ? 'API key activated.' : 'API key paused.'); loadAll(); }
+    else toast(data.error || 'Update failed.', 'error');
+  }
+
+  async function deleteKey(id) {
+    if (!confirm('Revoke and permanently delete this API key?')) return;
+    const res = await fetch('/api/developer/keys/' + id, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.success) { toast('API key deleted.'); loadAll(); }
+    else toast(data.error || 'Delete failed.', 'error');
+  }
+
+  async function testWebhook(id) {
+    toast('Sending test ping...');
+    const res = await fetch('/api/developer/webhooks/' + id, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) toast(`Test ping delivered (HTTP ${data.delivery?.status || 200}).`);
+    else toast(`Test failed: ${data.delivery?.error || 'HTTP ' + (data.delivery?.status || 'error')}`, 'error');
+  }
+
+  async function deleteWebhook(id) {
+    if (!confirm('Delete this webhook subscription?')) return;
+    const res = await fetch('/api/developer/webhooks/' + id, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.success) { toast('Webhook deleted.'); loadAll(); }
+    else toast(data.error || 'Delete failed.', 'error');
+  }
+
+  document.getElementById('open-key-modal-btn')?.addEventListener('click', openModal);
+
+  document.getElementById('key-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('key-name-input').value.trim();
+    const expiresInDays = Number(document.getElementById('key-expiry-input').value || 0);
+    const scopes = Array.from(document.querySelectorAll('input[name="key_scope"]:checked')).map((el) => el.value);
+    const btn = document.getElementById('create-key-submit');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/developer/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, scopes, expiresInDays }),
+      });
+      const data = await res.json();
+      if (!data.success) { toast(data.error || 'Failed to create API key.', 'error'); return; }
+      document.getElementById('raw-key-value').textContent = data.rawKey;
+      document.getElementById('raw-key-banner').classList.remove('hidden');
+      document.getElementById('key-name-input').value = '';
+      closeModal();
+      toast('API key created! Copy it now.');
+      loadAll();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('wh-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('wh-name').value.trim();
+    const url = document.getElementById('wh-url').value.trim();
+    const events = Array.from(document.querySelectorAll('input[name="wh_event"]:checked')).map((el) => el.value);
+    const res = await fetch('/api/developer/webhooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, url, events }),
+    });
+    const data = await res.json();
+    if (!data.success) { toast(data.error || 'Failed to add webhook.', 'error'); return; }
+    document.getElementById('wh-secret-value').textContent = data.secret;
+    document.getElementById('wh-secret-banner').classList.remove('hidden');
+    document.getElementById('wh-name').value = '';
+    document.getElementById('wh-url').value = '';
+    toast('Webhook added! Save the signing secret.');
+    loadAll();
+  });
+
+  window.devPortal = { loadAll, switchTab, setSnippet, copyText, openModal, closeModal, toggleKey, deleteKey, testWebhook, deleteWebhook };
+  switchTab('keys');
+  setSnippet('mcp');
+  loadAll();
+})();
+</script>
+{% endblock %}

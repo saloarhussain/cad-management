@@ -3,9 +3,11 @@ from fastapi.staticfiles import StaticFiles
 from app.auth import _AuthRedirectException, auth_redirect_handler, set_session_cookie
 from app.config import BASE_DIR
 from app.routers import (
+    api_v1,
     auth,
     clients,
     dashboard,
+    developers,
     gst,
     homepage_editor,
     inbox,
@@ -34,6 +36,8 @@ async def refresh_cookie_middleware(request: Request, call_next):
     return response
 
 
+app.include_router(api_v1.router)
+app.include_router(developers.router)
 app.include_router(auth.router)
 app.include_router(clients.router)
 app.include_router(studio.router)
