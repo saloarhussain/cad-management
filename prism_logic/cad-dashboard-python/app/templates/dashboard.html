@@ -279,23 +279,56 @@
                 {{ earnings_subtitle }}
               </p>
             </div>
-            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/5 w-fit">
-              <div class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></div>
-              <span class="text-[10px] text-[#F59E0B] tracking-wide font-bold">
-                {{ 'Active Cycle' if earnings_total > 0 else 'Live Tracking' }}
-              </span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <!-- Compact Trading-style Zoom Controls -->
+              <div id="chart-zoom-controls" class="flex items-center gap-0.5 bg-zinc-900 border border-white/5 rounded-full p-0.5 text-[10px] font-bold">
+                <button
+                  type="button"
+                  id="chart-zoom-out"
+                  onclick="zoomEarningsChartBy(0.72)"
+                  class="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                  title="Zoom out"
+                  aria-label="Zoom out chart"
+                >
+                  <span class="material-symbols-outlined text-[14px]">remove</span>
+                </button>
+                <button
+                  type="button"
+                  id="chart-zoom-reset"
+                  onclick="resetEarningsChartZoom()"
+                  class="px-2 h-6 rounded-full font-mono text-[10px] tabular-nums text-on-surface-variant hover:text-white transition cursor-pointer whitespace-nowrap"
+                  title="Reset zoom (double-tap chart)"
+                  aria-label="Reset chart zoom"
+                >1.0×</button>
+                <button
+                  type="button"
+                  id="chart-zoom-in"
+                  onclick="zoomEarningsChartBy(1.4)"
+                  class="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                  title="Zoom in (or spread with 2 fingers)"
+                  aria-label="Zoom in chart"
+                >
+                  <span class="material-symbols-outlined text-[14px]">add</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/5 w-fit">
+                <div class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></div>
+                <span class="text-[10px] text-[#F59E0B] tracking-wide font-bold">
+                  {{ 'Active Cycle' if earnings_total > 0 else 'Live Tracking' }}
+                </span>
+              </div>
             </div>
           </div>
 
           <div id="earnings-chart-box" class="relative w-full h-44 sm:h-52 lg:h-60 my-2 select-none">
-            <!-- Y-axis Ticks -->
-            <div class="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] font-mono text-on-surface-variant/50 leading-none py-0.5">
+            <!-- Y-axis Ticks (Pinned) -->
+            <div class="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] font-mono text-on-surface-variant/50 leading-none py-0.5 pointer-events-none">
               {% for tick in y_ticks %}
               <span>{{ tick }}</span>
               {% endfor %}
             </div>
 
-            <!-- Background Grid Lines -->
+            <!-- Background Grid Lines (Pinned) -->
             <div class="absolute left-9 right-0 top-1 bottom-6 flex flex-col justify-between pointer-events-none">
               <div class="w-full border-b border-dashed border-white/5"></div>
               <div class="w-full border-b border-dashed border-white/5"></div>
@@ -303,88 +336,128 @@
               <div class="w-full border-b border-white/10"></div>
             </div>
 
-            <!-- Dynamic Vertical Guideline -->
-            {% if highlight_point %}
+            <!-- Interactive Zoom/Pan Viewport -->
             <div
-              id="chart-guideline"
-              class="absolute top-0 bottom-6 w-px pointer-events-none z-10 -translate-x-1/2 transition-all duration-150"
-              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px)));"
+              id="earnings-chart-viewport"
+              class="absolute left-9 right-0 top-0 bottom-0 overflow-hidden select-none cursor-pointer"
+              style="touch-action: pan-y;"
             >
-              <div class="w-full h-full bg-gradient-to-b from-[#F59E0B]/60 via-[#F59E0B]/20 to-transparent"></div>
-            </div>
-            {% endif %}
-
-            <!-- Interactive Hover / Tap Strips -->
-            <div id="chart-hover-strips" class="absolute left-9 right-0 top-0 bottom-6 flex gap-1.5 sm:gap-3 lg:gap-4 px-1 z-30 select-none">
-              {% for pt in chart_points %}
               <div
-                class="flex-1 h-full cursor-pointer"
-                onclick="highlightChartPoint({{ loop.index0 }})"
-                onmouseenter="highlightChartPoint({{ loop.index0 }})"
-              ></div>
-              {% endfor %}
-            </div>
-
-            <!-- Bar Chart Layer -->
-            <div id="earnings-bar-layer" class="hidden absolute left-9 right-0 top-2 bottom-6 flex items-end gap-1.5 sm:gap-3 lg:gap-4 px-1 z-20 pointer-events-none">
-              {% for pt in chart_points %}
-              {% set bar_h = ([6, pt.pct]|max) if pt.value > 0 else 3 %}
-              {% set is_sel = (loop.index0 == highlight_idx) %}
-              <div class="flex-1 h-full flex flex-col justify-end items-center min-w-0">
+                id="earnings-chart-track"
+                class="relative h-full will-change-transform"
+                style="width: 100%; transform: translate3d(0px, 0px, 0px);"
+              >
+                <!-- Dynamic Vertical Guideline -->
+                {% if highlight_point %}
                 <div
-                  data-bar-col="{{ loop.index0 }}"
-                  data-future="{{ '1' if pt.is_future and pt.value == 0 else '0' }}"
-                  class="w-full max-w-[26px] sm:max-w-[44px] md:max-w-[56px] lg:max-w-[68px] xl:max-w-[80px] rounded-t-md sm:rounded-t-lg transition-all duration-300 {{ 'bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]' if is_sel else ('bg-white/10 opacity-40' if pt.is_future and pt.value == 0 else 'bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80') }}"
-                  style="height: {{ bar_h }}%;"
-                ></div>
+                  id="chart-guideline"
+                  class="absolute top-0 bottom-6 w-px pointer-events-none z-10 -translate-x-1/2 transition-all duration-150"
+                  style="left: {{ (highlight_point.x / 500) * 100 }}%;"
+                >
+                  <div class="w-full h-full bg-gradient-to-b from-[#F59E0B]/60 via-[#F59E0B]/20 to-transparent"></div>
+                </div>
+                {% endif %}
+
+                <!-- Interactive Hover / Tap Strips -->
+                <div id="chart-hover-strips" class="absolute inset-x-0 top-0 bottom-6 flex gap-1.5 sm:gap-3 lg:gap-4 px-1 z-30 select-none">
+                  {% for pt in chart_points %}
+                  <div
+                    class="flex-1 h-full"
+                    data-hover-strip="{{ loop.index0 }}"
+                    onmouseenter="onChartStripEnter({{ loop.index0 }})"
+                  ></div>
+                  {% endfor %}
+                </div>
+
+                <!-- Bar Chart Layer -->
+                <div id="earnings-bar-layer" class="hidden absolute inset-x-0 top-2 bottom-6 flex items-end gap-1.5 sm:gap-3 lg:gap-4 px-1 z-20 pointer-events-none">
+                  {% for pt in chart_points %}
+                  {% set bar_h = ([6, pt.pct]|max) if pt.value > 0 else 3 %}
+                  {% set is_sel = (loop.index0 == highlight_idx) %}
+                  <div class="flex-1 h-full flex flex-col justify-end items-center min-w-0">
+                    <div
+                      data-bar-col="{{ loop.index0 }}"
+                      data-future="{{ '1' if pt.is_future and pt.value == 0 else '0' }}"
+                      class="w-full max-w-[26px] sm:max-w-[44px] md:max-w-[56px] lg:max-w-[68px] xl:max-w-[80px] rounded-t-md sm:rounded-t-lg transition-[background-color,box-shadow,opacity] duration-200 {{ 'bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]' if is_sel else ('bg-white/10 opacity-40' if pt.is_future and pt.value == 0 else 'bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80') }}"
+                      style="height: {{ bar_h }}%;"
+                    ></div>
+                  </div>
+                  {% endfor %}
+                </div>
+
+                <!-- SVG Curve & Gradients -->
+                <svg id="earnings-line-svg" class="absolute inset-x-0 top-1 h-[calc(100%-28px)] w-full overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
+                  <defs>
+                    <linearGradient id="earningsGrad" x1="0%" x2="0%" y1="0%" y2="100%">
+                      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
+                      <stop offset="70%" stop-color="#F59E0B" stop-opacity="0.05" />
+                      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.0" />
+                    </linearGradient>
+                    <linearGradient id="lineGrad" x1="0%" x2="100%" y1="0%" y2="0%">
+                      <stop offset="0%" stop-color="#2DD4BF" />
+                      <stop offset="50%" stop-color="#F59E0B" />
+                      <stop offset="100%" stop-color="#10B981" />
+                    </linearGradient>
+                    <filter height="140%" id="glow" width="140%" x="-20%" y="-20%">
+                      <feDropShadow dx="0" dy="2" flood-color="#F59E0B" flood-opacity="0.4" stdDeviation="3" />
+                    </filter>
+                  </defs>
+                  {% if svg_paths.area_path %}
+                  <path id="chart-area-path" d="{{ svg_paths.area_path }}" fill="url(#earningsGrad)" />
+                  {% endif %}
+                  {% if svg_paths.line_path %}
+                  <path id="chart-line-path" d="{{ svg_paths.line_path }}" fill="none" filter="url(#glow)" stroke="url(#lineGrad)" stroke-linecap="round" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                  {% endif %}
+                  {% if svg_paths.projected_path %}
+                  <path id="chart-projected-path" d="{{ svg_paths.projected_path }}" fill="none" opacity="0.5" stroke="#909097" stroke-dasharray="3,3" stroke-linecap="round" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                  {% endif %}
+                </svg>
+
+                <!-- Subtle Vertex Dots Layer (appears softly when zoomed in on Graph mode) -->
+                <div id="chart-vertex-dots" class="absolute inset-x-0 top-1 h-[calc(100%-28px)] pointer-events-none z-10 opacity-0 transition-opacity duration-150">
+                  {% for pt in chart_points %}
+                  <div
+                    data-vertex-dot="{{ loop.index0 }}"
+                    class="absolute w-1.5 h-1.5 rounded-full -translate-x-1/2 -translate-y-1/2 {{ 'bg-[#909097]/70' if pt.is_future else 'bg-[#F59E0B]/80 border border-[#131315]' }}"
+                    style="left: {{ (pt.x / 500) * 100 }}%; top: {{ (pt.y / 90) * 100 }}%;"
+                  ></div>
+                  {% endfor %}
+                </div>
+
+                <!-- Active Dot -->
+                {% if highlight_point %}
+                <div
+                  id="chart-active-dot"
+                  class="absolute pointer-events-none z-20 flex items-center justify-center -translate-x-1/2 -translate-y-1/2 transition-all duration-150"
+                  style="left: clamp(7px, {{ (highlight_point.x / 500) * 100 }}%, calc(100% - 7px)); top: calc(4px + ({{ highlight_point.y / 90 }} * (100% - 28px)));"
+                >
+                  <div class="w-3.5 h-3.5 rounded-full bg-[#F59E0B] border-2 border-[#131315] shadow-[0_0_10px_rgba(245,158,11,0.9)] flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+                  </div>
+                </div>
+                {% endif %}
+
+                <!-- X-axis Labels -->
+                <div id="chart-x-labels" class="absolute inset-x-0 bottom-0 flex justify-between text-[10px] font-bold text-on-surface-variant/70 pt-1">
+                  {% for pt in chart_points %}
+                  <span
+                    data-x-label="{{ loop.index0 }}"
+                    data-future="{{ '1' if pt.is_future else '0' }}"
+                    class="cursor-pointer transition-all flex flex-col items-center whitespace-nowrap {{ 'text-[#F59E0B] font-black' if loop.index0 == highlight_idx else 'opacity-40' if pt.is_future else 'hover:text-white' }}"
+                  >
+                    <span class="tracking-wider">{{ pt.label }}</span>
+                    <span data-x-dot class="w-1 h-1 rounded-full bg-[#F59E0B] mt-0.5 {{ '' if loop.index0 == highlight_idx else 'hidden' }}"></span>
+                  </span>
+                  {% endfor %}
+                </div>
               </div>
-              {% endfor %}
             </div>
 
-            <!-- SVG Curve & Gradients -->
-            <svg id="earnings-line-svg" class="absolute left-9 right-0 top-1 h-[calc(100%-28px)] w-[calc(100%-36px)] overflow-visible pointer-events-none" preserveAspectRatio="none" viewBox="0 0 500 90">
-              <defs>
-                <linearGradient id="earningsGrad" x1="0%" x2="0%" y1="0%" y2="100%">
-                  <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
-                  <stop offset="70%" stop-color="#F59E0B" stop-opacity="0.05" />
-                  <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.0" />
-                </linearGradient>
-                <linearGradient id="lineGrad" x1="0%" x2="100%" y1="0%" y2="0%">
-                  <stop offset="0%" stop-color="#2DD4BF" />
-                  <stop offset="50%" stop-color="#F59E0B" />
-                  <stop offset="100%" stop-color="#10B981" />
-                </linearGradient>
-                <filter height="140%" id="glow" width="140%" x="-20%" y="-20%">
-                  <feDropShadow dx="0" dy="2" flood-color="#F59E0B" flood-opacity="0.4" stdDeviation="3" />
-                </filter>
-              </defs>
-              {% if svg_paths.area_path %}
-              <path d="{{ svg_paths.area_path }}" fill="url(#earningsGrad)" />
-              {% endif %}
-              {% if svg_paths.line_path %}
-              <path d="{{ svg_paths.line_path }}" fill="none" filter="url(#glow)" stroke="url(#lineGrad)" stroke-linecap="round" stroke-width="2.5" />
-              {% endif %}
-              {% if svg_paths.projected_path %}
-              <path d="{{ svg_paths.projected_path }}" fill="none" opacity="0.5" stroke="#909097" stroke-dasharray="3,3" stroke-linecap="round" stroke-width="1.5" />
-              {% endif %}
-            </svg>
-
-            <!-- Active Dot -->
+            <!-- Floating Tooltip Pill (Stays pinned inside visible viewport bounds) -->
             {% if highlight_point %}
-            <div
-              id="chart-active-dot"
-              class="absolute pointer-events-none z-20 flex items-center justify-center -translate-x-1/2 -translate-y-1/2 transition-all duration-150"
-              style="left: calc(36px + ({{ highlight_point.x / 500 }} * (100% - 36px))); top: calc(4px + ({{ highlight_point.y / 90 }} * (100% - 28px)));"
-            >
-              <div class="w-3.5 h-3.5 rounded-full bg-[#F59E0B] border-2 border-[#131315] shadow-[0_0_10px_rgba(245,158,11,0.9)] flex items-center justify-center">
-                <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
-              </div>
-            </div>
-
-            <!-- Floating Tooltip Pill -->
             <div
               id="chart-active-pill"
-              class="absolute top-0 -translate-y-2 bg-zinc-900/95 backdrop-blur-md px-2.5 py-1 rounded-md border border-[#F59E0B]/40 shadow-lg shadow-black/40 flex items-center gap-1.5 z-20 pointer-events-none transition-all duration-150"
+              class="absolute top-0 -translate-y-2 bg-zinc-900/95 backdrop-blur-md px-2.5 py-1 rounded-md border border-[#F59E0B]/40 shadow-lg shadow-black/40 flex items-center gap-1.5 z-40 pointer-events-none transition-all duration-150"
               style="left: calc(36px + ({{ [88, [12, (highlight_point.x / 500) * 100]|max]|min / 100 }} * (100% - 36px))); transform: translateX(-50%);"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0"></span>
@@ -394,21 +467,22 @@
             </div>
             {% endif %}
 
-            <!-- X-axis Labels -->
-            <div id="chart-x-labels" class="absolute left-9 right-0 bottom-0 flex justify-between text-[10px] font-bold text-on-surface-variant/70 pt-1">
-              {% for pt in chart_points %}
-              <span
-                data-x-label="{{ loop.index0 }}"
-                data-future="{{ '1' if pt.is_future else '0' }}"
-                onclick="highlightChartPoint({{ loop.index0 }})"
-                class="cursor-pointer transition-all flex flex-col items-center {{ 'text-[#F59E0B] font-black' if loop.index0 == highlight_idx else 'opacity-40' if pt.is_future else 'hover:text-white' }}"
-              >
-                <span class="tracking-wider">{{ pt.label }}</span>
-                <span data-x-dot class="w-1 h-1 rounded-full bg-[#F59E0B] mt-0.5 {{ '' if loop.index0 == highlight_idx else 'hidden' }}"></span>
-              </span>
-              {% endfor %}
+            <!-- Thin Scroll Progress Indicator (visible when zoomed in) -->
+            <div
+              id="chart-scroll-track"
+              class="absolute left-9 right-0 -bottom-2 h-[3px] rounded-full bg-white/[0.06] overflow-hidden opacity-0 pointer-events-none transition-opacity duration-200"
+            >
+              <div
+                id="chart-scroll-thumb"
+                class="h-full rounded-full bg-[#F59E0B]/70 shadow-[0_0_8px_rgba(245,158,11,0.5)]"
+                style="width: 100%; transform: translate3d(0%, 0, 0);"
+              ></div>
             </div>
           </div>
+
+          <p id="chart-gesture-hint" class="text-[10px] text-on-surface-variant/45 text-center mt-3.5 select-none tracking-wide">
+            Pinch with 2 fingers to spread · Double-tap to zoom
+          </p>
 
           <!-- Bottom 3 Summary Stats Cards -->
           <div class="mt-5 pt-5 border-t border-white/5 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -660,10 +734,279 @@
 const METRIC_LISTS = {{ metric_lists | tojson }};
 const CHART_POINTS = {{ chart_points | tojson }};
 const CURRENCY_SYM = {{ stats.currency | tojson }};
+const INITIAL_HIGHLIGHT_IDX = {{ highlight_idx | default(0) }};
 let currentMetricName = null;
 let currentEarningsChartMode = "graph";
-let activeChartIdx = {{ highlight_idx | default(0) }};
-const BAR_BASE_CLS = "w-full max-w-[26px] sm:max-w-[44px] md:max-w-[56px] lg:max-w-[68px] xl:max-w-[80px] rounded-t-md sm:rounded-t-lg transition-all duration-300 ";
+let activeChartIdx = INITIAL_HIGHLIGHT_IDX;
+const BAR_BASE_CLS = "w-full rounded-t-md sm:rounded-t-lg ";
+
+// --- TRADING-STYLE CHART ZOOM & PAN STATE ---
+const CHART_MIN_ZOOM = 1;
+const CHART_MAX_ZOOM = 4.5;
+let chartZoom = 1;
+let chartPanX = 0; // pixels shifted right (content offset left)
+let chartMomentumRaf = null;
+let chartZoomAnimRaf = null;
+let chartGestureActive = false;
+
+function clampNum(v, min, max) {
+  return Math.min(max, Math.max(min, v));
+}
+
+function getBaseBarMaxW() {
+  const w = window.innerWidth;
+  if (w >= 1280) return 80;
+  if (w >= 1024) return 68;
+  if (w >= 768) return 56;
+  if (w >= 640) return 44;
+  return 26;
+}
+
+function getChartViewportWidth() {
+  const vp = document.getElementById("earnings-chart-viewport");
+  return vp ? Math.max(1, vp.clientWidth) : 320;
+}
+
+function getMaxChartPan(zoomVal = chartZoom) {
+  const vpW = getChartViewportWidth();
+  return Math.max(0, vpW * zoomVal - vpW);
+}
+
+function cancelChartAnimations() {
+  if (chartMomentumRaf) {
+    cancelAnimationFrame(chartMomentumRaf);
+    chartMomentumRaf = null;
+  }
+  if (chartZoomAnimRaf) {
+    cancelAnimationFrame(chartZoomAnimRaf);
+    chartZoomAnimRaf = null;
+  }
+}
+
+function rebuildEarningsSvgPaths(zoomVal) {
+  const svg = document.getElementById("earnings-line-svg");
+  if (!svg || !CHART_POINTS.length) return;
+  const vbW = 500 * zoomVal;
+  svg.setAttribute("viewBox", `0 0 ${vbW.toFixed(1)} 90`);
+
+  const scaledPts = CHART_POINTS.map((p) => ({ x: p.x * zoomVal, y: p.y }));
+  const makeCurve = (pts) => {
+    if (!pts.length) return "";
+    if (pts.length === 1) return `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const midX = ((p0.x + p1.x) / 2).toFixed(1);
+      d += ` C ${midX},${p0.y.toFixed(1)} ${midX},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
+    }
+    return d;
+  };
+
+  const splitIdx = clampNum(INITIAL_HIGHLIGHT_IDX, 0, Math.max(0, scaledPts.length - 1));
+  const actualPts = scaledPts.slice(0, splitIdx + 1);
+  const futurePts = scaledPts.slice(splitIdx);
+
+  const linePath = makeCurve(actualPts);
+  const areaPath = actualPts.length
+    ? `${linePath} L ${actualPts[actualPts.length - 1].x.toFixed(1)},90 L 0,90 Z`
+    : "";
+  const projectedPath = futurePts.length > 1 ? makeCurve(futurePts) : "";
+
+  const areaEl = document.getElementById("chart-area-path");
+  const lineEl = document.getElementById("chart-line-path");
+  const projEl = document.getElementById("chart-projected-path");
+  if (areaEl) areaEl.setAttribute("d", areaPath);
+  if (lineEl) lineEl.setAttribute("d", linePath);
+  if (projEl) projEl.setAttribute("d", projectedPath);
+}
+
+function updateBarWidths() {
+  const maxW = Math.round(getBaseBarMaxW() * Math.min(chartZoom, 3.4));
+  document.querySelectorAll("[data-bar-col]").forEach((barEl) => {
+    barEl.style.maxWidth = `${maxW}px`;
+  });
+}
+
+function updateZoomControlsUI() {
+  const zoomed = chartZoom > 1.02;
+  const outBtn = document.getElementById("chart-zoom-out");
+  const inBtn = document.getElementById("chart-zoom-in");
+  const resetBtn = document.getElementById("chart-zoom-reset");
+  const hintEl = document.getElementById("chart-gesture-hint");
+  const vp = document.getElementById("earnings-chart-viewport");
+
+  if (outBtn) outBtn.disabled = chartZoom <= CHART_MIN_ZOOM + 0.01;
+  if (inBtn) inBtn.disabled = chartZoom >= CHART_MAX_ZOOM - 0.01;
+  if (resetBtn) {
+    resetBtn.textContent = zoomed ? `${chartZoom.toFixed(1)}× ↺` : "1.0×";
+    resetBtn.className = "px-2 h-6 rounded-full font-mono text-[10px] tabular-nums transition cursor-pointer whitespace-nowrap " + (
+      zoomed
+        ? "bg-[#F59E0B]/15 text-[#F59E0B] hover:bg-[#F59E0B]/25"
+        : "text-on-surface-variant hover:text-white"
+    );
+  }
+  if (vp) {
+    vp.classList.toggle("cursor-grab", zoomed && !chartGestureActive);
+    vp.classList.toggle("cursor-grabbing", zoomed && chartGestureActive);
+    vp.classList.toggle("cursor-pointer", !zoomed);
+  }
+  if (hintEl) {
+    hintEl.textContent = zoomed
+      ? "Drag left/right to scroll · Pinch to adjust · Double-tap to reset"
+      : "Pinch with 2 fingers to spread · Double-tap to zoom";
+  }
+}
+
+function renderChartViewport(smooth = false) {
+  const track = document.getElementById("earnings-chart-track");
+  const vp = document.getElementById("earnings-chart-viewport");
+  const scrollTrack = document.getElementById("chart-scroll-track");
+  const scrollThumb = document.getElementById("chart-scroll-thumb");
+  const vertexDots = document.getElementById("chart-vertex-dots");
+  const dot = document.getElementById("chart-active-dot");
+  const guide = document.getElementById("chart-guideline");
+  const pill = document.getElementById("chart-active-pill");
+
+  chartZoom = clampNum(chartZoom, CHART_MIN_ZOOM, CHART_MAX_ZOOM);
+  const vpW = getChartViewportWidth();
+  const trackW = vpW * chartZoom;
+  chartPanX = clampNum(chartPanX, 0, Math.max(0, trackW - vpW));
+
+  if (track) {
+    track.style.transition = smooth ? "width 220ms cubic-bezier(0.22,1,0.36,1), transform 220ms cubic-bezier(0.22,1,0.36,1)" : "none";
+    track.style.width = `${(chartZoom * 100).toFixed(3)}%`;
+    track.style.transform = `translate3d(${(-chartPanX).toFixed(2)}px, 0, 0)`;
+  }
+
+  // Avoid laggy transition during live finger spread/drag
+  [dot, guide, pill].forEach((el) => {
+    if (!el) return;
+    if (chartGestureActive) {
+      el.classList.remove("duration-150");
+      el.style.transition = "none";
+    } else {
+      el.style.transition = "";
+      el.classList.add("duration-150");
+    }
+  });
+
+  // Update SVG bezier path in exact scaled viewBox space so stroke & glow stay razor sharp
+  if (currentEarningsChartMode !== "bar") {
+    rebuildEarningsSvgPaths(chartZoom);
+  }
+  updateBarWidths();
+
+  // Gently reveal vertex dots on curved graph when zoomed in
+  if (vertexDots) {
+    const showDots = currentEarningsChartMode !== "bar" && chartZoom > 1.18;
+    vertexDots.style.opacity = showDots ? String(Math.min(1, (chartZoom - 1.15) / 0.7)) : "0";
+  }
+
+  // Update TradingView-style scroll progress thumb
+  if (scrollTrack && scrollThumb) {
+    const zoomed = chartZoom > 1.02;
+    scrollTrack.style.opacity = zoomed ? "1" : "0";
+    if (zoomed) {
+      const thumbPct = (1 / chartZoom) * 100;
+      const maxPan = Math.max(1, trackW - vpW);
+      const offsetPct = (chartPanX / maxPan) * (100 - thumbPct);
+      scrollThumb.style.width = `${thumbPct.toFixed(2)}%`;
+      scrollThumb.style.marginLeft = `${offsetPct.toFixed(2)}%`;
+    }
+  }
+
+  // Sync pill & controls
+  positionChartPill(activeChartIdx);
+  updateZoomControlsUI();
+  if (vp) vp.setAttribute("data-zoomed", chartZoom > 1.02 ? "1" : "0");
+}
+
+function setChartZoomAnchored(targetZoom, anchorViewportX, smooth = false) {
+  const vpW = getChartViewportWidth();
+  const clampedTarget = clampNum(targetZoom, CHART_MIN_ZOOM, CHART_MAX_ZOOM);
+  const safeAnchor = clampNum(anchorViewportX ?? vpW / 2, 0, vpW);
+  const oldTrackW = vpW * chartZoom;
+  const contentFrac = (chartPanX + safeAnchor) / Math.max(1, oldTrackW);
+  const newTrackW = vpW * clampedTarget;
+  const targetPanX = clampNum(contentFrac * newTrackW - safeAnchor, 0, Math.max(0, newTrackW - vpW));
+
+  if (!smooth) {
+    chartZoom = clampedTarget;
+    chartPanX = targetPanX;
+    renderChartViewport(false);
+    return;
+  }
+
+  cancelChartAnimations();
+  const startZoom = chartZoom;
+  const startPan = chartPanX;
+  const startTime = performance.now();
+  const duration = 220;
+
+  function step(now) {
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    chartZoom = startZoom + (clampedTarget - startZoom) * eased;
+    chartPanX = startPan + (targetPanX - startPan) * eased;
+    renderChartViewport(false);
+    if (t < 1) {
+      chartZoomAnimRaf = requestAnimationFrame(step);
+    } else {
+      chartZoomAnimRaf = null;
+    }
+  }
+  chartZoomAnimRaf = requestAnimationFrame(step);
+}
+
+function zoomEarningsChartBy(factor) {
+  const vpW = getChartViewportWidth();
+  const trackW = vpW * chartZoom;
+  // Anchor around the currently highlighted bar/point if it's visible, else viewport center
+  const activeFrac = getPointTrackFraction(activeChartIdx);
+  const activeScreenX = activeFrac * trackW - chartPanX;
+  const anchorX = (activeScreenX >= 0 && activeScreenX <= vpW) ? activeScreenX : vpW / 2;
+  setChartZoomAnchored(chartZoom * factor, anchorX, true);
+}
+
+function resetEarningsChartZoom() {
+  if (chartZoom <= 1.01) return;
+  setChartZoomAnchored(1, getChartViewportWidth() / 2, true);
+}
+
+function getPointTrackFraction(idx) {
+  const pt = CHART_POINTS[idx];
+  const n = Math.max(1, CHART_POINTS.length);
+  if (currentEarningsChartMode === "bar") {
+    const strip = document.querySelector(`[data-hover-strip="${idx}"]`);
+    const track = document.getElementById("earnings-chart-track");
+    if (strip && track && track.clientWidth > 0) {
+      const centerPx = strip.offsetLeft + strip.offsetWidth / 2;
+      return centerPx / track.clientWidth;
+    }
+    return (idx + 0.5) / n;
+  }
+  return pt ? (pt.x / 500) : 0.5;
+}
+
+function getPointIndexFromClientX(clientX) {
+  const vp = document.getElementById("earnings-chart-viewport");
+  if (!vp || !CHART_POINTS.length) return 0;
+  const rect = vp.getBoundingClientRect();
+  const contentX = clampNum((clientX - rect.left) + chartPanX, 0, Math.max(1, rect.width * chartZoom));
+  const frac = contentX / Math.max(1, rect.width * chartZoom);
+  const n = CHART_POINTS.length;
+  if (n <= 1) return 0;
+  if (currentEarningsChartMode === "bar") {
+    return clampNum(Math.floor(frac * n), 0, n - 1);
+  }
+  return clampNum(Math.round(frac * (n - 1)), 0, n - 1);
+}
+
+function onChartStripEnter(idx) {
+  if (chartGestureActive || Date.now() - (window.__cadonceLastChartTouchAt || 0) < 450) return;
+  highlightChartPoint(idx);
+}
 
 function toggleDetailsPanel(panelId, btn) {
   const panel = document.getElementById(panelId);
@@ -681,20 +1024,25 @@ function positionChartPill(idx) {
   const pt = CHART_POINTS[idx];
   if (!pill || !pt) return;
 
-  const isBar = currentEarningsChartMode === "bar";
-  const n = Math.max(1, CHART_POINTS.length);
-  const rawPct = isBar ? (((idx + 0.5) / n) * 100) : ((pt.x / 500) * 100);
-  const plotW = Math.max(200, (chartBox ? chartBox.clientWidth - 36 : 500));
+  const plotW = getChartViewportWidth();
+  const trackW = plotW * chartZoom;
+  const pointTrackFrac = getPointTrackFraction(idx);
+  const screenX = pointTrackFrac * trackW - chartPanX;
+  const rawPct = (screenX / Math.max(1, plotW)) * 100;
   const pillW = pill.offsetWidth || 120;
-  const minPct = Math.min(26, ((pillW / 2 + 6) / plotW) * 100);
-  const clampedPct = Math.min(100 - minPct, Math.max(minPct, rawPct));
+  const minPct = Math.min(46, ((pillW / 2 + 6) / Math.max(120, plotW)) * 100);
+  const clampedPct = clampNum(rawPct, minPct, 100 - minPct);
+  const isOffScreen = screenX < -10 || screenX > plotW + 10;
+
   pill.style.left = `calc(36px + (${clampedPct / 100} * (100% - 36px)))`;
+  pill.style.opacity = isOffScreen ? "0.65" : "1";
 }
 
 function setEarningsChartMode(mode) {
   currentEarningsChartMode = mode === "bar" ? "bar" : "graph";
   const isBar = currentEarningsChartMode === "bar";
   const lineSvg = document.getElementById("earnings-line-svg");
+  const vertexDots = document.getElementById("chart-vertex-dots");
   const dot = document.getElementById("chart-active-dot");
   const guide = document.getElementById("chart-guideline");
   const barLayer = document.getElementById("earnings-bar-layer");
@@ -704,17 +1052,18 @@ function setEarningsChartMode(mode) {
   const btnBar = document.getElementById("chart-mode-bar");
 
   if (lineSvg) lineSvg.classList.toggle("hidden", isBar);
+  if (vertexDots) vertexDots.classList.toggle("hidden", isBar);
   if (dot) dot.classList.toggle("hidden", isBar);
   if (guide) guide.classList.toggle("hidden", isBar);
   if (barLayer) barLayer.classList.toggle("hidden", !isBar);
 
   if (hoverStrips) {
-    hoverStrips.className = "absolute left-9 right-0 top-0 bottom-6 flex z-30 select-none " + (
+    hoverStrips.className = "absolute inset-x-0 top-0 bottom-6 flex z-30 select-none " + (
       isBar ? "gap-1.5 sm:gap-3 lg:gap-4 px-1" : ""
     );
   }
   if (xLabels) {
-    xLabels.className = "absolute left-9 right-0 bottom-0 flex text-[10px] font-bold text-on-surface-variant/70 pt-1 " + (
+    xLabels.className = "absolute inset-x-0 bottom-0 flex text-[10px] font-bold text-on-surface-variant/70 pt-1 " + (
       isBar ? "gap-1.5 sm:gap-3 lg:gap-4 px-1" : "justify-between"
     );
     xLabels.querySelectorAll("[data-x-label]").forEach((el) => {
@@ -727,7 +1076,7 @@ function setEarningsChartMode(mode) {
     btnGraph.className = "flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded text-[10px] font-bold tracking-wide transition-colors cursor-pointer " + (!isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
     btnBar.className = "flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded text-[10px] font-bold tracking-wide transition-colors cursor-pointer " + (isBar ? "bg-[#F59E0B] text-zinc-950" : "text-on-surface-variant hover:text-white");
   }
-  positionChartPill(activeChartIdx);
+  renderChartViewport(false);
   try { localStorage.setItem("cadonce_earnings_chart_mode", currentEarningsChartMode); } catch (e) {}
 }
 
@@ -738,8 +1087,291 @@ setEarningsChartMode((() => {
 if (window.__cadonceChartResizeHandler) {
   window.removeEventListener("resize", window.__cadonceChartResizeHandler);
 }
-window.__cadonceChartResizeHandler = () => positionChartPill(activeChartIdx);
+window.__cadonceChartResizeHandler = () => renderChartViewport(false);
 window.addEventListener("resize", window.__cadonceChartResizeHandler);
+
+// --- ATTACH PINCH-TO-SPREAD, DRAG-TO-PAN, WHEEL & DOUBLE-TAP GESTURES ---
+(function initEarningsChartGestures() {
+  if (typeof window.__cadonceChartGestureCleanup === "function") {
+    window.__cadonceChartGestureCleanup();
+  }
+  const vp = document.getElementById("earnings-chart-viewport");
+  if (!vp) return;
+
+  let isPinching = false;
+  let wasMultiTouch = false;
+  let justPinchedAt = 0;
+  let pinchStartDist = 1;
+  let pinchStartZoom = 1;
+  let pinchContentFrac = 0.5;
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let panStartPanX = 0;
+  let touchAxisLock = null; // null | "x" | "y"
+  let touchMovedPx = 0;
+  let touchSamples = [];
+  let lastTapTime = 0;
+  let lastTapX = 0;
+  let lastTouchEventAt = 0;
+
+  let isMouseDown = false;
+  let mouseStartX = 0;
+  let mouseStartPanX = 0;
+  let mouseMovedPx = 0;
+
+  const getTouchDist = (t1, t2) => Math.max(16, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+
+  const beginPinch = (t1, t2) => {
+    cancelChartAnimations();
+    const rect = vp.getBoundingClientRect();
+    const vpW = Math.max(1, rect.width);
+    const midClientX = (t1.clientX + t2.clientX) / 2;
+    const anchorX = clampNum(midClientX - rect.left, 0, vpW);
+    isPinching = true;
+    wasMultiTouch = true;
+    chartGestureActive = true;
+    pinchStartDist = getTouchDist(t1, t2);
+    pinchStartZoom = chartZoom;
+    pinchContentFrac = (chartPanX + anchorX) / Math.max(1, vpW * chartZoom);
+    updateZoomControlsUI();
+  };
+
+  const onTouchStart = (e) => {
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      beginPinch(e.touches[0], e.touches[1]);
+      return;
+    }
+    if (e.touches.length === 1) {
+      cancelChartAnimations();
+      const t = e.touches[0];
+      isPinching = false;
+      wasMultiTouch = false;
+      touchAxisLock = null;
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      panStartPanX = chartPanX;
+      touchMovedPx = 0;
+      touchSamples = [{ x: t.clientX, t: performance.now() }];
+    }
+  };
+
+  const onTouchMove = (e) => {
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      if (!isPinching) {
+        beginPinch(e.touches[0], e.touches[1]);
+        return;
+      }
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = getTouchDist(t1, t2);
+      const rect = vp.getBoundingClientRect();
+      const vpW = Math.max(1, rect.width);
+      const anchorX = clampNum((t1.clientX + t2.clientX) / 2 - rect.left, 0, vpW);
+      const newZoom = clampNum(pinchStartZoom * (dist / pinchStartDist), CHART_MIN_ZOOM, CHART_MAX_ZOOM);
+      const newTrackW = vpW * newZoom;
+      chartZoom = newZoom;
+      chartPanX = clampNum(pinchContentFrac * newTrackW - anchorX, 0, Math.max(0, newTrackW - vpW));
+      renderChartViewport(false);
+      return;
+    }
+
+    if (e.touches.length === 1 && !isPinching) {
+      const t = e.touches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+      touchMovedPx = Math.max(touchMovedPx, Math.hypot(dx, dy));
+
+      if (touchAxisLock === null && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+        if (chartZoom > 1.02 && Math.abs(dx) >= Math.abs(dy)) {
+          touchAxisLock = "x";
+          chartGestureActive = true;
+        } else {
+          touchAxisLock = "y";
+        }
+      }
+
+      if (touchAxisLock === "x") {
+        e.preventDefault();
+        chartPanX = clampNum(panStartPanX - dx, 0, getMaxChartPan());
+        const now = performance.now();
+        touchSamples.push({ x: t.clientX, t: now });
+        if (touchSamples.length > 6) touchSamples.shift();
+        renderChartViewport(false);
+      }
+    }
+  };
+
+  const onTouchEnd = (e) => {
+    lastTouchEventAt = Date.now();
+    window.__cadonceLastChartTouchAt = lastTouchEventAt;
+    if (e.touches.length === 1 && isPinching) {
+      // Smoothly switch from 2-finger pinch to 1-finger pan without jumping
+      isPinching = false;
+      justPinchedAt = Date.now();
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      panStartPanX = chartPanX;
+      touchAxisLock = chartZoom > 1.02 ? "x" : null;
+      touchSamples = [{ x: touchStartX, t: performance.now() }];
+      return;
+    }
+
+    if (e.touches.length === 0) {
+      const endedPinch = isPinching;
+      isPinching = false;
+      if (endedPinch) justPinchedAt = Date.now();
+      chartGestureActive = false;
+
+      if (touchAxisLock === "x" && !endedPinch) {
+        // Momentum coast on swipe release
+        const now = performance.now();
+        const recent = touchSamples.filter((s) => now - s.t < 110);
+        if (recent.length >= 2) {
+          const first = recent[0];
+          const last = recent[recent.length - 1];
+          const dt = Math.max(8, last.t - first.t);
+          let velocity = -((last.x - first.x) / dt) * 16.6; // px per frame
+          if (Math.abs(velocity) > 0.8) {
+            const coast = () => {
+              velocity *= 0.92;
+              const nextPan = chartPanX + velocity;
+              const maxPan = getMaxChartPan();
+              if (nextPan <= 0 || nextPan >= maxPan || Math.abs(velocity) < 0.08) {
+                chartPanX = clampNum(nextPan, 0, maxPan);
+                renderChartViewport(false);
+                chartMomentumRaf = null;
+                return;
+              }
+              chartPanX = nextPan;
+              renderChartViewport(false);
+              chartMomentumRaf = requestAnimationFrame(coast);
+            };
+            chartMomentumRaf = requestAnimationFrame(coast);
+          }
+        }
+        renderChartViewport(false);
+        return;
+      }
+
+      // Clean single tap (not a pinch or drag)
+      if (!wasMultiTouch && Date.now() - justPinchedAt > 240 && touchMovedPx < 10) {
+        const tapNow = Date.now();
+        const changed = e.changedTouches && e.changedTouches[0];
+        if (changed) {
+          const tapX = changed.clientX;
+          if (tapNow - lastTapTime < 290 && Math.abs(tapX - lastTapX) < 34) {
+            lastTapTime = 0;
+            const rect = vp.getBoundingClientRect();
+            const anchor = clampNum(tapX - rect.left, 0, rect.width);
+            setChartZoomAnchored(chartZoom > 1.15 ? 1 : 2.3, anchor, true);
+          } else {
+            lastTapTime = tapNow;
+            lastTapX = tapX;
+            highlightChartPoint(getPointIndexFromClientX(tapX));
+          }
+        }
+      } else {
+        updateZoomControlsUI();
+      }
+      wasMultiTouch = false;
+      touchAxisLock = null;
+    }
+  };
+
+  // Prevent Safari gesture zoom inside chart
+  const onGesture = (e) => { e.preventDefault(); };
+
+  // Desktop mouse drag-to-pan + click-to-select (ignore synthetic touch mouse events)
+  const onMouseDown = (e) => {
+    if (e.button !== 0 || Date.now() - lastTouchEventAt < 450) return;
+    cancelChartAnimations();
+    isMouseDown = true;
+    mouseStartX = e.clientX;
+    mouseStartPanX = chartPanX;
+    mouseMovedPx = 0;
+  };
+
+  const onMouseMove = (e) => {
+    if (!isMouseDown) return;
+    const dx = e.clientX - mouseStartX;
+    mouseMovedPx = Math.max(mouseMovedPx, Math.abs(dx));
+    if (chartZoom > 1.02 && mouseMovedPx > 3) {
+      chartGestureActive = true;
+      chartPanX = clampNum(mouseStartPanX - dx, 0, getMaxChartPan());
+      renderChartViewport(false);
+    }
+  };
+
+  const onMouseUp = (e) => {
+    if (!isMouseDown) return;
+    const wasDrag = mouseMovedPx > 5 && chartZoom > 1.02;
+    isMouseDown = false;
+    chartGestureActive = false;
+    if (!wasDrag) {
+      highlightChartPoint(getPointIndexFromClientX(e.clientX));
+    } else {
+      renderChartViewport(false);
+    }
+  };
+
+  // Desktop double-click zoom toggle
+  const onDblClick = (e) => {
+    if (Date.now() - lastTouchEventAt < 450) return;
+    const rect = vp.getBoundingClientRect();
+    const anchor = clampNum(e.clientX - rect.left, 0, rect.width);
+    setChartZoomAnchored(chartZoom > 1.15 ? 1 : 2.3, anchor, true);
+  };
+
+  // Trackpad pinch (ctrl+wheel) & horizontal scroll pan
+  const onWheel = (e) => {
+    const rect = vp.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      cancelChartAnimations();
+      const anchor = clampNum(e.clientX - rect.left, 0, rect.width);
+      const factor = Math.exp(-e.deltaY * 0.008);
+      setChartZoomAnchored(chartZoom * factor, anchor, false);
+      return;
+    }
+    if (chartZoom > 1.02 && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) {
+      e.preventDefault();
+      cancelChartAnimations();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      chartPanX = clampNum(chartPanX + delta, 0, getMaxChartPan());
+      renderChartViewport(false);
+    }
+  };
+
+  vp.addEventListener("touchstart", onTouchStart, { passive: false });
+  vp.addEventListener("touchmove", onTouchMove, { passive: false });
+  vp.addEventListener("touchend", onTouchEnd, { passive: true });
+  vp.addEventListener("touchcancel", onTouchEnd, { passive: true });
+  vp.addEventListener("gesturestart", onGesture, { passive: false });
+  vp.addEventListener("gesturechange", onGesture, { passive: false });
+  vp.addEventListener("mousedown", onMouseDown);
+  vp.addEventListener("dblclick", onDblClick);
+  vp.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp);
+
+  window.__cadonceChartGestureCleanup = () => {
+    cancelChartAnimations();
+    vp.removeEventListener("touchstart", onTouchStart);
+    vp.removeEventListener("touchmove", onTouchMove);
+    vp.removeEventListener("touchend", onTouchEnd);
+    vp.removeEventListener("touchcancel", onTouchEnd);
+    vp.removeEventListener("gesturestart", onGesture);
+    vp.removeEventListener("gesturechange", onGesture);
+    vp.removeEventListener("mousedown", onMouseDown);
+    vp.removeEventListener("dblclick", onDblClick);
+    vp.removeEventListener("wheel", onWheel);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
+  };
+})();
 
 function highlightChartPoint(idx) {
   const pt = CHART_POINTS[idx];
@@ -748,23 +1380,25 @@ function highlightChartPoint(idx) {
   const dot = document.getElementById("chart-active-dot");
   const guide = document.getElementById("chart-guideline");
   const text = document.getElementById("chart-pill-text");
-  const xRatio = pt.x / 500;
+  const xPct = (pt.x / 500) * 100;
   if (dot) {
-    dot.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
+    dot.style.left = `clamp(7px, ${xPct}%, calc(100% - 7px))`;
     dot.style.top = `calc(4px + (${pt.y / 90} * (100% - 28px)))`;
   }
   if (guide) {
-    guide.style.left = `calc(36px + (${xRatio} * (100% - 36px)))`;
+    guide.style.left = `${xPct}%`;
   }
   if (text) {
     const cnt = pt.count > 0 ? ` (${pt.count} ${pt.count === 1 ? "proj" : "projs"})` : "";
     text.textContent = `${pt.label}: ${CURRENCY_SYM}${Number(pt.value || 0).toLocaleString()}${cnt}`;
   }
   positionChartPill(idx);
+  const maxW = Math.round(getBaseBarMaxW() * Math.min(chartZoom, 3.4));
   document.querySelectorAll("[data-bar-col]").forEach((barEl) => {
     const isSel = Number(barEl.getAttribute("data-bar-col")) === idx;
     const isFuture = barEl.getAttribute("data-future") === "1";
-    barEl.className = BAR_BASE_CLS + (
+    barEl.style.maxWidth = `${maxW}px`;
+    barEl.className = BAR_BASE_CLS + "transition-[background-color,box-shadow,opacity] duration-200 " + (
       isSel
         ? "bg-gradient-to-t from-[#F59E0B] via-[#fbbf24] to-[#fde047] shadow-[0_0_16px_rgba(245,158,11,0.45)]"
         : (isFuture ? "bg-white/10 opacity-40" : "bg-gradient-to-t from-teal-500/40 via-[#F59E0B]/60 to-emerald-400/80")
@@ -774,7 +1408,7 @@ function highlightChartPoint(idx) {
   document.querySelectorAll("[data-x-label]").forEach((lblEl) => {
     const isSel = Number(lblEl.getAttribute("data-x-label")) === idx;
     const isFuture = lblEl.getAttribute("data-future") === "1";
-    lblEl.className = "cursor-pointer transition-all flex flex-col items-center " +
+    lblEl.className = "cursor-pointer transition-all flex flex-col items-center whitespace-nowrap " +
       (isBar ? "flex-1 min-w-0 " : "") +
       (isSel ? "text-[#F59E0B] font-black" : (isFuture ? "opacity-40" : "hover:text-white"));
     const dotEl = lblEl.querySelector("[data-x-dot]");
@@ -859,9 +1493,9 @@ function openMetricPanel(metric) {
   }
   renderMetricProjects();
 
-  // Re-align chart tooltip pill after column layout flexes
-  requestAnimationFrame(() => positionChartPill(activeChartIdx));
-  setTimeout(() => positionChartPill(activeChartIdx), 80);
+  // Re-align chart viewport & tooltip pill after column layout flexes
+  requestAnimationFrame(() => renderChartViewport(false));
+  setTimeout(() => renderChartViewport(false), 80);
 }
 
 function closeMetricPanel() {
@@ -876,8 +1510,8 @@ function closeMetricPanel() {
   });
   const dlPill = document.querySelector("[data-metric-pill='Deadlines']");
   if (dlPill) dlPill.classList.remove("ring-2", "ring-orange-400/70");
-  requestAnimationFrame(() => positionChartPill(activeChartIdx));
-  setTimeout(() => positionChartPill(activeChartIdx), 80);
+  requestAnimationFrame(() => renderChartViewport(false));
+  setTimeout(() => renderChartViewport(false), 80);
 }
 
 function openMetricModal(metric) {
