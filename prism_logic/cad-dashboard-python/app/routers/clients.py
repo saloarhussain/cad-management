@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -21,6 +22,48 @@ from app.supabase_client import SupabaseError, sb
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+def _parse_project_assets(raw: Any) -> List[Dict[str, str]]:
+    items: List[Dict[str, str]] = []
+    if isinstance(raw, list):
+        items = [i for i in raw if isinstance(i, dict) and i.get("url")]
+    elif isinstance(raw, str) and raw.strip():
+        s = raw.strip()
+        if s.startswith("[") or s.startswith("{"):
+            try:
+                parsed = json.loads(s)
+                if isinstance(parsed, list):
+                    items = [i for i in parsed if isinstance(i, dict) and i.get("url")]
+                elif isinstance(parsed, dict) and parsed.get("url"):
+                    items = [parsed]
+            except Exception:
+                pass
+        if not items and not s.startswith(("[", "{")):
+            items = [{"url": u.strip(), "type": "image"} for u in re.split(r"[\n,]+", s) if u.strip()]
+
+    normalized: List[Dict[str, str]] = []
+    for item in items:
+        url = str(item.get("url") or "").strip()
+        if not url:
+            continue
+        lower = url.lower()
+        atype = str(item.get("type") or "").strip().lower()
+        if not atype:
+            if "/video/upload/" in lower or lower.endswith((".mp4", ".mov", ".webm")):
+                atype = "video"
+            elif lower.endswith((".3dm", ".stl", ".obj", ".step", ".stp", ".igs", ".iges", ".dxf")):
+                atype = "cad"
+            elif lower.endswith((".pdf", ".zip")):
+                atype = "document"
+            else:
+                atype = "image"
+        normalized.append({
+            "url": url,
+            "type": atype,
+            "name": str(item.get("name") or "").strip(),
+        })
+    return normalized
 
 
 def _build_client_cards(db: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -312,6 +355,11 @@ async def client_detail_page(
         paid = budget if (is_paid and parse_numeric_amount(p.get("paidAmount")) == 0) else parse_numeric_amount(p.get("paidAmount"))
         balance = max(0.0, budget - paid)
         pay_mode, bank_id = extract_project_payment_prefs(p)
+        assets = _parse_project_assets(p.get("images"))
+        thumb_url = next((a["url"] for a in assets if a["type"] == "image"), "")
+        has_video = any(a["type"] == "video" for a in assets)
+        has_cad = any(a["type"] == "cad" for a in assets)
+        has_doc = any(a["type"] == "document" for a in assets)
         computed_projects.append({
             **p,
             "row_key": str(p.get("id") or idx),
@@ -322,6 +370,12 @@ async def client_detail_page(
             "is_fully_paid": is_paid,
             "pay_mode": pay_mode or "",
             "bank_id": bank_id or "",
+            "assets": assets,
+            "asset_count": len(assets),
+            "thumb_url": thumb_url,
+            "has_video": has_video,
+            "has_cad": has_cad,
+            "has_doc": has_doc,
         })
 
     created_since = "N/A"

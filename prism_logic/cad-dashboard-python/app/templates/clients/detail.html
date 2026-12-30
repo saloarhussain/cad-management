@@ -295,13 +295,14 @@
                   <th class="py-3 px-3">Order ID</th>
                   <th class="py-3 px-3">Work Status</th>
                   <th class="py-3 px-3">Budget</th>
-                  <th class="py-3 pl-3 pr-6 text-right">Payment</th>
+                  <th class="py-3 px-3 text-right">Payment</th>
+                  <th class="py-3 pl-3 pr-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-white/5 text-xs">
                 {% for proj in projects %}
-                <tr class="hover:bg-white/[0.02] transition">
-                  <td class="py-3.5 pl-6 pr-3">
+                <tr class="hover:bg-white/[0.025] transition group">
+                  <td class="py-3 pl-6 pr-3">
                     <input
                       type="checkbox"
                       class="proj-checkbox accent-[#facc15]"
@@ -312,16 +313,81 @@
                       onchange="updateSelectedSummary()"
                     />
                   </td>
-                  <td class="py-3.5 px-3 font-semibold text-white">{{ proj.title }}</td>
-                  <td class="py-3.5 px-3 font-mono text-gray-400">{{ proj.orderId or 'Pending' }}</td>
-                  <td class="py-3.5 px-3">
+                  <td class="py-3 px-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      {% if proj.thumb_url %}
+                      <button
+                        type="button"
+                        data-lightbox-key="{{ proj.row_key }}"
+                        onclick="openAssetLightboxByKey(this.dataset.lightboxKey)"
+                        title="Preview reference image"
+                        class="relative w-10 h-10 rounded-lg overflow-hidden border border-white/10 hover:border-[#facc15]/60 bg-[#0d0e11] shrink-0 transition cursor-pointer"
+                      >
+                        <img src="{{ proj.thumb_url }}" alt="{{ proj.title }}" class="w-full h-full object-cover" loading="lazy" />
+                        {% if proj.asset_count > 1 %}
+                        <span class="absolute bottom-0 right-0 px-1 py-[1px] rounded-tl bg-black/80 text-[9px] font-mono font-bold text-[#facc15] leading-none">+{{ proj.asset_count - 1 }}</span>
+                        {% endif %}
+                      </button>
+                      {% elif proj.asset_count > 0 %}
+                      <button
+                        type="button"
+                        data-lightbox-key="{{ proj.row_key }}"
+                        onclick="openAssetLightboxByKey(this.dataset.lightboxKey)"
+                        title="View project files ({{ proj.asset_count }})"
+                        class="relative w-10 h-10 rounded-lg border border-white/10 hover:border-[#facc15]/60 bg-[#191c22] text-[#facc15] flex items-center justify-center shrink-0 transition cursor-pointer"
+                      >
+                        <span class="material-symbols-outlined text-lg">{% if proj.has_video %}play_circle{% elif proj.has_cad %}deployed_code{% elif proj.has_doc %}description{% else %}photo_library{% endif %}</span>
+                        {% if proj.asset_count > 1 %}
+                        <span class="absolute bottom-0 right-0 px-1 py-[1px] rounded-tl bg-black/80 text-[9px] font-mono font-bold text-[#facc15] leading-none">+{{ proj.asset_count - 1 }}</span>
+                        {% endif %}
+                      </button>
+                      {% else %}
+                      <a
+                        href="/projects/{{ proj.id }}?tab=gallery"
+                        title="No reference image yet — open gallery"
+                        class="w-10 h-10 rounded-lg border border-dashed border-white/10 hover:border-white/25 bg-[#101216] text-gray-600 hover:text-gray-400 flex items-center justify-center shrink-0 transition"
+                      >
+                        <span class="material-symbols-outlined text-base">image</span>
+                      </a>
+                      {% endif %}
+                      <a href="/projects/{{ proj.id }}" class="font-semibold text-white hover:text-[#facc15] transition truncate max-w-[260px]">
+                        {{ proj.title }}
+                      </a>
+                    </div>
+                  </td>
+                  <td class="py-3 px-3 font-mono text-gray-400 whitespace-nowrap">
+                    <a href="/projects/{{ proj.id }}" class="hover:text-[#facc15] transition">{{ proj.orderId or 'Pending' }}</a>
+                  </td>
+                  <td class="py-3 px-3 whitespace-nowrap">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] bg-white/5 border border-white/10 text-gray-200">{{ proj.status or 'Pending' }}</span>
                   </td>
-                  <td class="py-3.5 px-3 font-mono font-semibold text-white">${{ "{:,.2f}".format(proj.budget) }}</td>
-                  <td class="py-3.5 pl-3 pr-6 text-right">
+                  <td class="py-3 px-3 font-mono font-semibold text-white whitespace-nowrap">${{ "{:,.2f}".format(proj.budget) }}</td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] {{ 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' if proj.is_fully_paid else 'bg-red-500/10 text-red-400 border border-red-500/25' }}">
                       {{ proj.paymentStatus or 'Unpaid' }}
                     </span>
+                  </td>
+                  <td class="py-3 pl-3 pr-6 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      {% if proj.asset_count > 0 %}
+                      <button
+                        type="button"
+                        data-lightbox-key="{{ proj.row_key }}"
+                        onclick="openAssetLightboxByKey(this.dataset.lightboxKey)"
+                        title="Preview Reference Images ({{ proj.asset_count }})"
+                        class="w-7 h-7 rounded-lg bg-[#191c22] hover:bg-[#242832] border border-white/10 hover:border-[#facc15]/40 text-gray-300 hover:text-[#facc15] flex items-center justify-center transition cursor-pointer"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">photo_library</span>
+                      </button>
+                      {% endif %}
+                      <a
+                        href="/projects/{{ proj.id }}"
+                        title="Open Project Details"
+                        class="w-7 h-7 rounded-lg bg-[#191c22] hover:bg-[#242832] border border-white/10 hover:border-[#facc15]/40 text-gray-300 hover:text-[#facc15] flex items-center justify-center transition"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">open_in_new</span>
+                      </a>
+                    </div>
                   </td>
                 </tr>
                 {% endfor %}
@@ -408,6 +474,50 @@
     <div class="flex-1 overflow-hidden bg-white relative">
       <iframe id="invoice-preview-iframe" class="w-full h-full border-none absolute inset-0" title="Invoice Preview"></iframe>
     </div>
+  </div>
+</div>
+
+<!-- Reference Image / Asset Lightbox Modal -->
+<div id="client-asset-lightbox" class="hidden fixed inset-0 z-[650] flex items-center justify-center p-3 sm:p-6">
+  <div class="absolute inset-0 bg-black/90 backdrop-blur-sm" onclick="closeAssetLightbox()"></div>
+  <div class="relative w-full max-w-4xl max-h-[90vh] bg-[#14161b] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+    <div class="px-4 sm:px-5 py-3.5 border-b border-white/10 bg-[#101216] flex items-center justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <h3 id="lb-project-title" class="text-sm font-bold text-white truncate">Reference Preview</h3>
+        <div class="flex items-center gap-2 text-[11px] text-gray-400 mt-0.5">
+          <span id="lb-order-id" class="font-mono"></span>
+          <span>&middot;</span>
+          <span id="lb-counter" class="font-mono text-[#facc15]"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="lb-open-gallery" href="#" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a1d24] hover:bg-[#242832] border border-white/10 text-xs font-medium text-gray-200 transition">
+          <span class="material-symbols-outlined text-sm text-[#facc15]">photo_library</span>
+          <span>Gallery</span>
+        </a>
+        <a id="lb-open-project" href="#" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#facc15] hover:bg-amber-300 text-[#0b0c0e] text-xs font-semibold transition">
+          <span>Project Details</span>
+          <span class="material-symbols-outlined text-sm">open_in_new</span>
+        </a>
+        <button type="button" onclick="closeAssetLightbox()" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 min-h-[300px] bg-[#090a0d] flex items-center justify-center overflow-hidden p-4">
+      <button type="button" id="lb-prev-btn" onclick="stepAssetLightbox(-1)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/15 text-white flex items-center justify-center transition cursor-pointer">
+        <span class="material-symbols-outlined">chevron_left</span>
+      </button>
+
+      <div id="lb-media-stage" class="w-full h-full flex items-center justify-center max-h-[65vh]"></div>
+
+      <button type="button" id="lb-next-btn" onclick="stepAssetLightbox(1)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/15 text-white flex items-center justify-center transition cursor-pointer">
+        <span class="material-symbols-outlined">chevron_right</span>
+      </button>
+    </div>
+
+    <div id="lb-thumbs" class="hidden px-4 py-3 border-t border-white/10 bg-[#101216] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0"></div>
   </div>
 </div>
 {% endif %}
@@ -607,6 +717,137 @@ async function saveCustomBankAccount() {
     alert(data.error || "Failed to save bank account.");
   }
 }
+
+// Reference Image / Asset Lightbox
+const clientProjectMediaMap = {
+  {% for proj in projects %}
+  {% if proj.asset_count > 0 %}
+  {{ proj.row_key | tojson }}: {
+    id: {{ proj.id | tojson }},
+    title: {{ (proj.title or "Project") | tojson }},
+    orderId: {{ (proj.orderId or "Pending") | tojson }},
+    assets: {{ proj.assets | tojson }}
+  },
+  {% endif %}
+  {% endfor %}
+};
+let lbAssets = [];
+let lbIndex = 0;
+
+function openAssetLightboxByKey(key) {
+  const entry = clientProjectMediaMap[key];
+  if (!entry) return;
+  openAssetLightbox(entry.id, entry.title, entry.orderId, entry.assets, 0);
+}
+
+function openAssetLightbox(projectId, title, orderId, assets, startIdx) {
+  lbAssets = Array.isArray(assets) ? assets.filter((a) => a && a.url) : [];
+  if (!lbAssets.length) return;
+  lbIndex = Math.max(0, Math.min(startIdx || 0, lbAssets.length - 1));
+
+  document.getElementById("lb-project-title").textContent = title || "Reference Preview";
+  document.getElementById("lb-order-id").textContent = orderId || "Pending";
+  document.getElementById("lb-open-project").href = `/projects/${encodeURIComponent(projectId)}`;
+  document.getElementById("lb-open-gallery").href = `/projects/${encodeURIComponent(projectId)}?tab=gallery`;
+
+  renderAssetLightbox();
+  document.getElementById("client-asset-lightbox").classList.remove("hidden");
+}
+
+function closeAssetLightbox() {
+  const modal = document.getElementById("client-asset-lightbox");
+  if (modal) modal.classList.add("hidden");
+  const stage = document.getElementById("lb-media-stage");
+  if (stage) stage.innerHTML = "";
+}
+
+function stepAssetLightbox(delta) {
+  if (!lbAssets.length) return;
+  lbIndex = (lbIndex + delta + lbAssets.length) % lbAssets.length;
+  renderAssetLightbox();
+}
+
+function renderAssetLightbox() {
+  const asset = lbAssets[lbIndex];
+  if (!asset) return;
+  document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${lbAssets.length}`;
+
+  const stage = document.getElementById("lb-media-stage");
+  stage.innerHTML = "";
+
+  if (asset.type === "video") {
+    const video = document.createElement("video");
+    video.src = asset.url;
+    video.controls = true;
+    video.autoplay = true;
+    video.className = "max-w-full max-h-[62vh] rounded-xl bg-black";
+    stage.appendChild(video);
+  } else if (asset.type === "cad" || asset.type === "document") {
+    const card = document.createElement("div");
+    card.className = "flex flex-col items-center justify-center text-center gap-3 p-8 rounded-2xl bg-[#14161b] border border-white/10";
+    const icon = document.createElement("span");
+    icon.className = "material-symbols-outlined text-5xl text-[#facc15]";
+    icon.textContent = asset.type === "cad" ? "deployed_code" : "description";
+    const label = document.createElement("div");
+    label.className = "text-sm font-mono text-white max-w-md break-all";
+    label.textContent = asset.name || (asset.type === "cad" ? "CAD File" : "Document");
+    const link = document.createElement("a");
+    link.href = asset.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.className = "px-4 py-2 rounded-lg bg-[#facc15] text-[#0b0c0e] text-xs font-semibold hover:bg-amber-300 transition";
+    link.textContent = "Open / Download File";
+    card.append(icon, label, link);
+    stage.appendChild(card);
+  } else {
+    const img = document.createElement("img");
+    img.src = asset.url;
+    img.alt = asset.name || "Reference Image";
+    img.className = "max-w-full max-h-[62vh] object-contain rounded-xl";
+    stage.appendChild(img);
+  }
+
+  const showNav = lbAssets.length > 1;
+  document.getElementById("lb-prev-btn").classList.toggle("hidden", !showNav);
+  document.getElementById("lb-next-btn").classList.toggle("hidden", !showNav);
+
+  const thumbs = document.getElementById("lb-thumbs");
+  thumbs.classList.toggle("hidden", !showNav);
+  if (showNav) {
+    thumbs.innerHTML = "";
+    lbAssets.forEach((a, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `w-12 h-12 rounded-lg overflow-hidden border shrink-0 transition cursor-pointer flex items-center justify-center bg-[#191c22] ${idx === lbIndex ? "border-[#facc15] ring-1 ring-[#facc15]" : "border-white/10 opacity-60 hover:opacity-100"}`;
+      btn.onclick = () => { lbIndex = idx; renderAssetLightbox(); };
+      if (a.type === "image") {
+        const ti = document.createElement("img");
+        ti.src = a.url;
+        ti.alt = a.name || "";
+        ti.className = "w-full h-full object-cover";
+        btn.appendChild(ti);
+      } else {
+        const ic = document.createElement("span");
+        ic.className = "material-symbols-outlined text-lg text-[#facc15]";
+        ic.textContent = a.type === "video" ? "play_circle" : a.type === "cad" ? "deployed_code" : "description";
+        btn.appendChild(ic);
+      }
+      thumbs.appendChild(btn);
+    });
+  }
+}
+
+if (window._clientLightboxKeyHandler) {
+  document.removeEventListener("keydown", window._clientLightboxKeyHandler);
+}
+window._clientLightboxKeyHandler = function (e) {
+  const modal = document.getElementById("client-asset-lightbox");
+  if (!modal || modal.classList.contains("hidden")) return;
+  if (e.key === "Escape") closeAssetLightbox();
+  else if (e.key === "ArrowLeft") stepAssetLightbox(-1);
+  else if (e.key === "ArrowRight") stepAssetLightbox(1);
+};
+document.addEventListener("keydown", window._clientLightboxKeyHandler);
 </script>
 {% endif %}
 {% endblock %}
