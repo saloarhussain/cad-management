@@ -1008,21 +1008,31 @@ async def record_manual_payment_submit(
 
 @router.post("/projects/{project_id}/upload-asset")
 async def upload_project_asset_submit(
+    request: Request,
     project_id: str,
     file: UploadFile = File(...),
     user: dict = Depends(require_user_or_redirect),
 ):
+    wants_json = "application/json" in (request.headers.get("accept") or "").lower()
     rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
     if not rows:
+        if wants_json:
+            return JSONResponse({"success": False, "error": "Project not found."}, status_code=404)
         return RedirectResponse(url="/projects", status_code=303)
     proj = rows[0]
     if not file or not file.filename:
+        if wants_json:
+            return JSONResponse({"success": False, "error": "No file selected."}, status_code=400)
         return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=No+file+selected.", status_code=303)
 
     raw = await file.read()
     if not raw:
+        if wants_json:
+            return JSONResponse({"success": False, "error": "File is empty."}, status_code=400)
         return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=File+is+empty.", status_code=303)
     if len(raw) > 25 * 1024 * 1024:
+        if wants_json:
+            return JSONResponse({"success": False, "error": "File exceeds 25MB limit."}, status_code=400)
         return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error=File+exceeds+25MB+limit.", status_code=303)
 
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
@@ -1039,31 +1049,40 @@ async def upload_project_asset_submit(
     try:
         url = _store_project_file(user["id"], f"project-media/{project_id}", file.filename, raw, content_type)
     except Exception as exc:
+        if wants_json:
+            return JSONResponse({"success": False, "error": str(exc)[:200]}, status_code=500)
         return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&error={str(exc)[:120]}", status_code=303)
 
-    assets = _parse_images(proj.get("images"))
-    assets.append({
+    new_asset = {
         "url": url,
         "type": media_type,
         "name": file.filename,
         "uploadedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-    })
+    }
+    assets = _parse_images(proj.get("images"))
+    assets.append(new_asset)
     sb.update(
         "projects",
         {"images": assets, "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")},
         filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"},
     )
+    if wants_json:
+        return JSONResponse({"success": True, "asset": new_asset, "assets": assets})
     return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&saved=asset", status_code=303)
 
 
 @router.post("/projects/{project_id}/delete-asset")
 async def delete_project_asset_submit(
+    request: Request,
     project_id: str,
     url: str = Form(...),
     user: dict = Depends(require_user_or_redirect),
 ):
+    wants_json = "application/json" in (request.headers.get("accept") or "").lower()
     rows = sb.select("projects", filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"}, limit=1)
     if not rows:
+        if wants_json:
+            return JSONResponse({"success": False, "error": "Project not found."}, status_code=404)
         return RedirectResponse(url="/projects", status_code=303)
     proj = rows[0]
     assets = [a for a in _parse_images(proj.get("images")) if a.get("url") != url]
@@ -1072,6 +1091,8 @@ async def delete_project_asset_submit(
         {"images": assets, "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")},
         filters={"id": f"eq.{project_id}", "user_id": f"eq.{user['id']}"},
     )
+    if wants_json:
+        return JSONResponse({"success": True, "assets": assets})
     return RedirectResponse(url=f"/projects/{project_id}?tab=gallery&saved=asset_deleted", status_code=303)
 
 

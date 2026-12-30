@@ -2,185 +2,571 @@
 {% block title %}Modify Project | CADONCE{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-background text-white pt-24 pb-32 px-4 sm:px-8 xl:px-12">
-  {% if not project %}
-  <div class="min-h-[60vh] flex flex-col items-center justify-center text-center">
-    <h2 class="text-2xl font-bold mb-4">Project Not Found</h2>
-    <a href="/projects" class="text-[#fce003] hover:underline">Return to Project Studio</a>
-  </div>
-  {% else %}
-  <div class="max-w-6xl mx-auto">
-    <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div class="bg-background text-on-surface min-h-screen relative overflow-hidden pb-32 text-left text-white">
+  <div class="fixed top-[20%] left-[-10%] w-[40vw] h-[40vw] bg-[#fce003]/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
+  <div class="fixed bottom-[10%] right-[-10%] w-[30vw] h-[30vw] bg-[#FEA500]/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
+
+  <div class="pt-20 sm:pt-24 px-4 sm:px-6 md:px-10 lg:px-12 w-full mx-auto relative">
+    {% if not project %}
+    <div class="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center text-white">
+      <h2 class="text-2xl font-headline font-bold mb-4">Project Not Found</h2>
+      <a href="/projects" class="text-[#fce003] hover:underline">Return to Project Studio</a>
+    </div>
+    {% else %}
+    {% set cur_ps = (project.paymentStatus or 'Unpaid')|lower %}
+    {% set has_manual_payment = '[MANUAL_PAYMENT]' in (brief_val or '') %}
+    {% set selected_payout = 'PAID' if (has_manual_payment or (project.payoutStatus or '')|upper == 'PAID') else 'PENDING' %}
+
+    <!-- Header -->
+    <div class="mb-8 sm:mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div>
-        <span class="text-[10px] font-bold uppercase tracking-widest text-[#fce003] mb-1 block">Project Workspace</span>
+        <span class="font-label text-[10px] font-bold uppercase tracking-widest text-[#fce003] mb-1 block">Project Workspace</span>
         <h2 class="font-headline text-3xl sm:text-4xl font-extrabold tracking-tight text-white uppercase italic">Modify Project</h2>
       </div>
-      <a href="/projects/{{ project.id }}" class="px-4 py-2 text-sm font-bold text-stone-400 hover:bg-white/5 rounded uppercase tracking-widest">Discard</a>
+      <div class="flex gap-2">
+        <a href="/projects/{{ project.id }}" class="px-4 py-2 text-sm font-bold text-stone-400 hover:bg-white/5 hover:text-white rounded transition-all uppercase tracking-widest">Discard</a>
+      </div>
     </div>
 
     {% if error_banner %}
-    <div class="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">{{ error_banner }}</div>
+    <div class="mb-6 p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">{{ error_banner }}</div>
     {% endif %}
 
-    <form action="/projects/{{ project.id }}/edit" method="post" class="grid grid-cols-1 md:grid-cols-12 gap-6">
-      <div class="md:col-span-8 space-y-6">
-        <div class="bg-surface-container p-6 rounded-2xl border border-white/5 space-y-5">
-          <h3 class="font-headline text-lg font-bold text-white flex items-center gap-2 uppercase tracking-tight">
+    <form id="edit-project-form" action="/projects/{{ project.id }}/edit" method="post" class="grid grid-cols-1 md:grid-cols-12 gap-6 w-full">
+      <!-- Left 8 Cols -->
+      <div class="md:col-span-8 space-y-6 text-white">
+        <!-- Core Details Card -->
+        <div class="bg-surface-container p-6 rounded-lg shadow-sm border border-white/5">
+          <h3 class="font-headline text-lg font-bold text-white mb-6 flex items-center gap-2 uppercase tracking-tight">
             <span class="material-symbols-outlined text-sm text-[#fce003]">info</span> Core Details
           </h3>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Project Title *</label>
-            <input name="title" required value="{{ project.title or '' }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white focus:border-[#fce003] outline-none" />
+          <div class="space-y-5">
+            <!-- Assigned Client & Assigned Designer -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Assigned Client</label>
+                <div class="relative group">
+                  <select name="client" required class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                    <option value="">Select Client...</option>
+                    {% for c in clients %}
+                    {% set cname = c.companyName or c.name %}
+                    <option value="{{ cname }}" class="bg-[#14120c]" {% if project.client == cname or project.client == c.name %}selected{% endif %}>{{ cname }}</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Assigned Designer</label>
+                <div class="relative group">
+                  <select name="designer" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                    <option value="" class="bg-[#14120c]">Unassigned</option>
+                    {% for d in designers %}
+                    {% set dname = d.fullName or d.name or 'CAD Designer' %}
+                    <option value="{{ dname }}" class="bg-[#14120c]" {% if project.designer == dname %}selected{% endif %}>{{ dname }} ({{ d.specialty or 'CAD Designer' }})</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- GST Invoice Number -->
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">GST Invoice Number</label>
+              <div class="w-full bg-surface-container-lowest/60 border border-white/5 rounded p-3 text-stone-300 font-mono text-sm flex flex-wrap items-center justify-between gap-2">
+                <span>{{ project.orderId or 'Auto-assigned' }}</span>
+                <span class="text-[10px] font-bold text-amber-500 uppercase tracking-widest">Statutory Continuous Series</span>
+              </div>
+              <input type="hidden" name="orderId" value="{{ project.orderId or '' }}" />
+            </div>
+
+            <!-- Source & Source Ref ID -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Source</label>
+                <div class="relative group">
+                  <select name="source" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                    {% for src in ['Direct', 'Fiverr', 'Upwork', 'Other'] %}
+                    <option value="{{ src }}" class="bg-[#14120c]" {% if source_val == src %}selected{% endif %}>{{ src }}</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Source Ref ID (Optional)</label>
+                <input name="source_ref" value="{{ source_ref_val }}" placeholder="e.g. FO8234038CF82, Upwork ref, or external PO" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 text-sm font-mono text-white placeholder:text-stone-600 focus:ring-2 focus:ring-[#fce003] outline-none transition-all" type="text" />
+              </div>
+            </div>
+
+            <!-- Queue Status & Skills / Tags -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Queue Status</label>
+                <div class="relative group">
+                  <select name="status" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                    {% for st in ['In Progress', 'Pending', 'Pending Review', 'Revised Delivery', 'Completed', 'Approved', 'Cancelled'] %}
+                    <option value="{{ st }}" class="bg-[#14120c]" {% if (project.status or 'In Progress') == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Skills / Tags (Comma-Separated)</label>
+                <input name="tags_csv" value="{{ tags_csv }}" placeholder="e.g. High-Poly, Rhino 3D, Matrix Gold" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 text-sm text-white placeholder:text-stone-600 focus:ring-2 focus:ring-[#fce003] outline-none transition-all" type="text" />
+              </div>
+            </div>
+
+            <!-- Reference Gallery -->
+            <div class="space-y-4 pt-2">
+              <div class="flex items-center justify-between">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Reference Gallery</label>
+                <span id="media-upload-status" class="text-[10px] font-bold uppercase tracking-wider text-stone-500"></span>
+              </div>
+
+              <label for="edit-media-file-input" class="block bg-stone-950/40 hover:bg-stone-950/70 rounded-2xl p-6 border border-dashed border-white/10 hover:border-[#fce003]/40 shadow-inner transition-all cursor-pointer text-center">
+                <input id="edit-media-file-input" type="file" accept="image/*,video/*,.pdf,.zip" multiple class="hidden" />
+                <span class="material-symbols-outlined text-3xl text-[#fce003] mb-2 block">cloud_upload</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-white block">Upload Reference Images, Videos or Documents</span>
+                <span class="text-[10px] text-stone-500 uppercase tracking-wider block mt-1">Click to browse &bull; Max 25 MB per file</span>
+              </label>
+
+              <div id="edit-asset-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                {% for item in assets %}
+                {% if item.url and item.type != 'cad' %}
+                {% set is_video = item.type == 'video' or item.url.lower().endswith('.mp4') or '/video/upload/' in item.url %}
+                {% set is_doc = item.type == 'document' or item.url.lower().endswith('.pdf') or item.url.lower().endswith('.zip') %}
+                <div class="group relative aspect-square rounded-xl bg-stone-900 border border-white/5 overflow-hidden shadow-xl" data-asset-url="{{ item.url }}">
+                  {% if is_video %}
+                  <div class="w-full h-full flex flex-col items-center justify-center">
+                    <span class="material-symbols-outlined text-[#fce003] text-2xl">play_circle</span>
+                    <span class="text-[8px] font-black text-stone-400 uppercase tracking-widest mt-1">Video</span>
+                  </div>
+                  {% elif is_doc %}
+                  <div class="w-full h-full flex flex-col items-center justify-center px-2 text-center">
+                    <span class="material-symbols-outlined text-amber-400 text-2xl">description</span>
+                    <span class="text-[8px] font-bold text-stone-400 uppercase tracking-wider mt-1 truncate max-w-full">{{ item.name or 'Document' }}</span>
+                  </div>
+                  {% else %}
+                  <img src="{{ item.url }}" alt="{{ item.name or 'Asset' }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                  {% endif %}
+                  <div class="absolute bottom-1.5 left-1.5 z-20">
+                    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="w-6 h-6 rounded-md bg-black/70 backdrop-blur-md hover:bg-black/90 text-white flex items-center justify-center transition-all border border-white/10 shadow-lg" title="View Full">
+                      <span class="material-symbols-outlined text-[12px]">visibility</span>
+                    </a>
+                  </div>
+                  <div class="absolute bottom-1.5 right-1.5 z-20">
+                    <button type="button" data-delete-asset="{{ item.url }}" class="w-6 h-6 rounded-md bg-red-500/70 backdrop-blur-md hover:bg-red-500 text-white flex items-center justify-center transition-all border border-red-500/20 shadow-lg cursor-pointer" title="Delete Asset">
+                      <span class="material-symbols-outlined text-[12px]">delete</span>
+                    </button>
+                  </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+              </div>
+              <p class="text-[9px] text-stone-500 font-bold uppercase tracking-widest text-center opacity-70">Assets are synced directly to project storage</p>
+            </div>
+
+            <!-- CAD File Upload -->
+            <div class="pt-2 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-[#fce003] block">CAD File Upload</label>
+                <span id="cad-upload-status" class="text-[10px] font-bold uppercase tracking-wider text-stone-500"></span>
+              </div>
+
+              <label for="edit-cad-file-input" class="flex items-center justify-between gap-4 bg-surface-container-lowest/80 hover:bg-surface-container-lowest rounded-lg p-4 border border-dashed border-[#fce003]/30 hover:border-[#fce003]/60 transition-all cursor-pointer">
+                <input id="edit-cad-file-input" type="file" accept=".3dm,.stl,.obj,.step,.stp,.igs,.iges,.dxf,.zip" class="hidden" />
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-lg bg-[#fce003]/10 border border-[#fce003]/25 flex items-center justify-center text-[#fce003] shrink-0">
+                    <span class="material-symbols-outlined text-xl">view_in_ar</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white uppercase tracking-wider">Upload 3D CAD Model</div>
+                    <div class="text-[10px] text-stone-500 uppercase tracking-wider truncate">.3DM, .STL, .OBJ, .STEP, .IGES, .DXF &bull; Max 25 MB</div>
+                  </div>
+                </div>
+                <span class="px-3 py-1.5 rounded bg-[#fce003]/10 border border-[#fce003]/30 text-[#fce003] text-[10px] font-black uppercase tracking-widest shrink-0">Browse</span>
+              </label>
+
+              <div id="edit-cad-list" class="space-y-2">
+                {% for item in assets %}
+                {% if item.url and item.type == 'cad' %}
+                <div class="flex items-center justify-between gap-3 bg-stone-950/60 border border-white/10 rounded-lg px-3.5 py-2.5" data-asset-url="{{ item.url }}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-[#fce003] text-lg shrink-0">deployed_code</span>
+                    <span class="text-xs font-mono text-white truncate">{{ item.name or 'CAD File' }}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold uppercase tracking-wider text-stone-400 hover:text-white px-2 py-1 rounded bg-white/5">Open</a>
+                    <button type="button" data-delete-asset="{{ item.url }}" class="text-[10px] font-bold uppercase tracking-wider text-red-400 hover:text-red-300 px-2 py-1 rounded bg-red-500/10 cursor-pointer">Delete</button>
+                  </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+              </div>
+            </div>
           </div>
+        </div>
+
+        <!-- Financial Logic Card -->
+        <div class="bg-surface-container p-6 rounded-lg shadow-sm border border-white/5">
+          <h3 class="font-headline text-lg font-bold text-white mb-6 flex items-center gap-2 uppercase tracking-tight">
+            <span class="material-symbols-outlined text-sm text-[#fce003]">payments</span> Financial Logic
+          </h3>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Assigned Client</label>
-              <select name="client" required class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
-                <option value="">Select Client...</option>
-                {% for c in clients %}
-                {% set cname = c.companyName or c.name %}
-                <option value="{{ cname }}" {% if project.client == cname or project.client == c.name %}selected{% endif %}>{{ cname }}</option>
-                {% endfor %}
-              </select>
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Revenue</label>
+              <div class="relative flex items-center bg-surface-container-lowest rounded overflow-hidden focus-within:ring-2 focus-within:ring-[#fce003]">
+                <div class="relative shrink-0">
+                  <select name="revenueCurrency" class="bg-transparent border-none py-3 pl-3 pr-8 text-[#fce003] font-bold text-sm focus:ring-0 outline-none appearance-none cursor-pointer">
+                    {% for c in currencies %}
+                    <option value="{{ c.code }}" class="bg-[#14120c] text-white" {% if rev_curr == c.code %}selected{% endif %}>{{ c.symbol }} ({{ c.code }})</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-[#fce003] scale-75">expand_more</span>
+                </div>
+                <input name="revenue" required step="any" value="{{ project.revenue or 0 }}" class="w-full bg-transparent border-none p-3 text-white font-mono focus:ring-0 outline-none" type="number" />
+              </div>
             </div>
-            <div>
-              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Assigned Designer</label>
-              <select name="designer" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
-                <option value="">Unassigned</option>
-                {% for d in designers %}
-                {% set dname = d.fullName or d.name %}
-                <option value="{{ dname }}" {% if project.designer == dname %}selected{% endif %}>{{ dname }} ({{ d.specialty or 'CAD Designer' }})</option>
-                {% endfor %}
-              </select>
+
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Expense</label>
+              <div class="relative flex items-center bg-surface-container-lowest rounded overflow-hidden focus-within:ring-2 focus-within:ring-[#fce003]">
+                <div class="relative shrink-0">
+                  <select name="expenseCurrency" class="bg-transparent border-none py-3 pl-3 pr-8 text-red-400 font-bold text-sm focus:ring-0 outline-none appearance-none cursor-pointer">
+                    {% for c in currencies %}
+                    <option value="{{ c.code }}" class="bg-[#14120c] text-white" {% if exp_curr == c.code %}selected{% endif %}>{{ c.symbol }} ({{ c.code }})</option>
+                    {% endfor %}
+                  </select>
+                  <span class="material-symbols-outlined absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-red-400 scale-75">expand_more</span>
+                </div>
+                <input name="expense" required step="any" value="{{ project.expense or 0 }}" class="w-full bg-transparent border-none p-3 text-white font-mono focus:ring-0 outline-none" type="number" />
+              </div>
             </div>
           </div>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">GST Invoice Number</label>
-            <div class="w-full bg-surface-container-lowest/60 border border-white/5 rounded-xl p-3 text-stone-300 font-mono text-sm flex items-center justify-between">
-              <span>{{ project.orderId or 'Auto-assigned' }}</span>
-              <span class="text-[10px] font-bold text-amber-500 uppercase tracking-widest">Statutory Continuous Series</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5 pt-5 border-t border-white/5">
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Client Payment Status</label>
+              <div class="relative group">
+                <select name="paymentStatus" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                  <option value="Unpaid" class="bg-[#14120c]" {% if cur_ps == 'unpaid' %}selected{% endif %}>UNPAID</option>
+                  <option value="50% Advance" class="bg-[#14120c]" {% if '50%' in cur_ps or cur_ps == 'advance' %}selected{% endif %}>ADVANCE PAID (50%)</option>
+                  <option value="Partial Payment" class="bg-[#14120c]" {% if 'partial' in cur_ps %}selected{% endif %}>PARTIAL PAYMENT</option>
+                  <option value="Paid" class="bg-[#14120c]" {% if cur_ps == 'paid' %}selected{% endif %}>PAID (FULL)</option>
+                  <option value="Escrow Secured" class="bg-[#14120c]" {% if 'escrow' in cur_ps %}selected{% endif %}>ESCROW SECURED</option>
+                </select>
+                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+              </div>
             </div>
-            <input type="hidden" name="orderId" value="{{ project.orderId or '' }}" />
-          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Queue Status</label>
-              <select name="status" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
-                {% for st in ['In Progress', 'Pending', 'Pending Review', 'Revised Delivery', 'Completed', 'Approved', 'Cancelled'] %}
-                <option value="{{ st }}" {% if (project.status or 'In Progress') == st %}selected{% endif %}>{{ st }}</option>
-                {% endfor %}
-              </select>
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Designer Payout Status</label>
+              <div class="relative group">
+                <select name="payoutStatus" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                  <option value="PENDING" class="bg-[#14120c]" {% if selected_payout == 'PENDING' %}selected{% endif %}>PENDING</option>
+                  <option value="PAID" class="bg-[#14120c]" {% if selected_payout == 'PAID' %}selected{% endif %}>PAID</option>
+                </select>
+                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+              </div>
             </div>
-            <div>
-              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Source</label>
-              <select name="source" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">
-                {% for src in ['Direct', 'Fiverr', 'Upwork', 'Other'] %}
-                <option value="{{ src }}" {% if source_val == src %}selected{% endif %}>{{ src }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div>
-              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Source Ref ID</label>
-              <input name="source_ref" value="{{ source_ref_val }}" placeholder="e.g. FO8234038CF82" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm font-mono text-white outline-none" />
-            </div>
-          </div>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Skills / Tags (comma-separated)</label>
-            <input name="tags_csv" value="{{ tags_csv }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white outline-none" />
-          </div>
+            <div class="space-y-2 sm:col-span-2 lg:col-span-1">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Paid Amount</label>
+              <input name="paidAmount" type="number" step="any" value="{{ project.paidAmount or 0 }}" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 text-sm font-mono text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all" />
+            </div>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-2">Design Brief</label>
-            <textarea name="brief" rows="5" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-sm text-white outline-none">{{ brief_val }}</textarea>
+            <div class="space-y-2 sm:col-span-2 lg:col-span-3">
+              <div class="flex items-center justify-between gap-2">
+                <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Receiving Bank / Account</label>
+                <a href="/settings" class="text-[10px] font-bold text-[#fce003] hover:underline">+ Manage in Settings</a>
+              </div>
+              <div class="relative group">
+                <select name="receivingBankId" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 pr-10 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all appearance-none cursor-pointer">
+                  <option value="" class="bg-[#14120c]" {% if not receiving_bank_id %}selected{% endif %}>
+                    {% if receiving_accounts %}Select later on Invoice{% else %}No accounts saved — Add in Settings{% endif %}
+                  </option>
+                  {% for acc in receiving_accounts %}
+                  <option value="{{ acc.id }}" class="bg-[#14120c]" {% if receiving_bank_id == acc.id|string %}selected{% endif %}>{{ acc.label or acc.bankName or acc.type }}{% if acc.value or acc.holder %} — {{ acc.value or acc.holder }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-500">expand_more</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Right 4 Cols -->
       <div class="md:col-span-4 space-y-6">
-        <div class="bg-surface-container p-6 rounded-2xl border border-white/5 space-y-4">
-          <h3 class="font-headline text-base font-bold text-white uppercase">Timeline &amp; Financials</h3>
+        <!-- Timeline Card -->
+        <div class="bg-surface-container-high p-6 rounded-lg border border-white/5">
+          <h3 class="font-headline text-lg font-bold text-white mb-6 flex items-center gap-2 uppercase tracking-tight">
+            <span class="material-symbols-outlined text-sm text-[#fce003]">calendar_today</span> Timeline
+          </h3>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Order Date</label>
-            <input type="date" name="orderDate" value="{{ order_date }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white" />
-          </div>
+          <div class="space-y-5">
+            <!-- Order Date Facade -->
+            <div class="space-y-2 relative">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Order Date</label>
+              <div data-date-facade="orderDate" class="w-full bg-surface-container-lowest border border-transparent rounded p-3 focus-within:ring-2 focus-within:ring-[#fce003] transition-all flex justify-between items-center cursor-pointer relative overflow-hidden group">
+                <span id="orderDate-display" class="text-sm font-mono {{ 'text-white' if order_date else 'text-stone-600' }}">
+                  {% if order_date and '-' in order_date %}{{ order_date[8:10] }}/{{ order_date[5:7] }}/{{ order_date[0:4] }}{% else %}DD/MM/YYYY{% endif %}
+                </span>
+                <span class="material-symbols-outlined text-white pointer-events-none group-focus-within:text-[#fce003] transition-colors">calendar_month</span>
+                <input id="orderDate-input" type="date" name="orderDate" value="{{ order_date }}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              </div>
+            </div>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase text-[#fce003] block mb-1.5">Target Deadline</label>
-            <input type="date" name="deadlineDate" value="{{ deadline_date }}" class="w-full bg-surface-container-lowest border border-[#fce003]/30 rounded-xl p-3 text-xs text-white" />
-          </div>
-
-          <div>
-            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Revenue</label>
-            <div class="flex bg-surface-container-lowest border border-white/10 rounded-xl overflow-hidden">
-              <select name="revenueCurrency" class="bg-white/5 px-2.5 text-amber-400 font-bold text-xs">
-                {% for c in currencies %}
-                <option value="{{ c.code }}" class="bg-[#14120c]" {% if rev_curr == c.code %}selected{% endif %}>{{ c.symbol }} {{ c.code }}</option>
-                {% endfor %}
-              </select>
-              <input name="revenue" type="number" step="any" value="{{ project.revenue or 0 }}" class="w-full bg-transparent p-3 text-xs font-mono text-white outline-none" />
+            <!-- Deadline Date Facade -->
+            <div class="space-y-2 relative">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-[#fce003] block">Deadline Date</label>
+              <div data-date-facade="deadlineDate" class="w-full bg-surface-container-lowest border border-[#fce003]/20 rounded p-3 focus-within:ring-2 focus-within:ring-[#fce003] transition-all flex justify-between items-center cursor-pointer relative overflow-hidden group">
+                <span id="deadlineDate-display" class="text-sm font-mono {{ 'text-white' if deadline_date else 'text-stone-600' }}">
+                  {% if deadline_date and '-' in deadline_date %}{{ deadline_date[8:10] }}/{{ deadline_date[5:7] }}/{{ deadline_date[0:4] }}{% else %}DD/MM/YYYY{% endif %}
+                </span>
+                <span class="material-symbols-outlined text-white pointer-events-none group-focus-within:text-[#fce003] transition-colors">calendar_month</span>
+                <input id="deadlineDate-input" type="date" name="deadlineDate" value="{{ deadline_date }}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              </div>
             </div>
           </div>
+        </div>
 
-          <div>
-            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Expense</label>
-            <div class="flex bg-surface-container-lowest border border-white/10 rounded-xl overflow-hidden">
-              <select name="expenseCurrency" class="bg-white/5 px-2.5 text-red-400 font-bold text-xs">
-                {% for c in currencies %}
-                <option value="{{ c.code }}" class="bg-[#14120c]" {% if exp_curr == c.code %}selected{% endif %}>{{ c.symbol }} {{ c.code }}</option>
-                {% endfor %}
-              </select>
-              <input name="expense" type="number" step="any" value="{{ project.expense or 0 }}" class="w-full bg-transparent p-3 text-xs font-mono text-white outline-none" />
+        <!-- Specifications Card -->
+        <div class="bg-surface-container p-6 rounded-lg shadow-sm border border-white/5 text-white">
+          <h3 class="font-headline text-lg font-bold text-white mb-6 flex items-center gap-2 uppercase tracking-tight">
+            <span class="material-symbols-outlined text-sm text-[#fce003]">precision_manufacturing</span> Specifications
+          </h3>
+
+          <div class="space-y-5">
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 ml-1 block">Project Title *</label>
+              <input name="title" required value="{{ project.title or '' }}" class="w-full bg-surface-container-lowest border border-transparent rounded-lg p-3 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all" type="text" />
+            </div>
+
+            <div class="space-y-2">
+              <label class="font-label text-[10px] font-bold uppercase tracking-wider text-stone-400 ml-1 block">Design Brief</label>
+              <textarea name="brief" rows="7" class="w-full bg-surface-container-lowest border border-transparent rounded-lg p-3 text-sm text-white focus:ring-2 focus:ring-[#fce003] outline-none transition-all resize-y">{{ brief_val }}</textarea>
             </div>
           </div>
+        </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Client Payment</label>
-              <select name="paymentStatus" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-2.5 text-xs text-white">
-                {% for ps in ['Unpaid', '50% Advance', 'Partial Payment', 'Paid', 'Escrow Secured'] %}
-                <option value="{{ ps }}" {% if (project.paymentStatus or 'Unpaid') == ps %}selected{% endif %}>{{ ps }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div>
-              <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Designer Payout</label>
-              <select name="payoutStatus" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-2.5 text-xs text-white">
-                {% for po in ['PENDING', 'PAID'] %}
-                <option value="{{ po }}" {% if (project.payoutStatus or 'PENDING')|upper == po %}selected{% endif %}>{{ po }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Paid Amount</label>
-            <input name="paidAmount" type="number" step="any" value="{{ project.paidAmount or 0 }}" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs font-mono text-white" />
-          </div>
-
-          <div>
-            <label class="text-[10px] font-bold uppercase text-stone-400 block mb-1.5">Receiving Bank Account</label>
-            <select name="receivingBankId" class="w-full bg-surface-container-lowest border border-white/10 rounded-xl p-3 text-xs text-white">
-              {% for acc in receiving_accounts %}
-              <option value="{{ acc.id }}" {% if receiving_bank_id == acc.id|string %}selected{% endif %}>{{ acc.label or acc.bankName or acc.type }} — {{ acc.value or acc.holder }}</option>
-              {% endfor %}
-              <option value="" {% if not receiving_bank_id %}selected{% endif %}>Select later on Invoice</option>
-            </select>
-          </div>
-
-          <button type="submit" class="w-full py-4 rounded-xl electric-gradient text-black font-black uppercase tracking-widest text-xs shadow-lg cursor-pointer">
-            Save Project Changes
+        <!-- Save Changes Button -->
+        <div class="pt-2">
+          <button id="save-project-btn" class="w-full electric-gradient text-[#383100] font-black py-4 rounded-lg shadow-[0_0_20px_rgba(252,224,3,0.3)] transition-all uppercase tracking-widest text-sm flex items-center justify-center gap-2 border border-white/10 active:scale-95 cursor-pointer" type="submit">
+            <span id="save-project-label">Save Changes</span>
+            <span id="save-project-icon" class="material-symbols-outlined">bolt</span>
           </button>
         </div>
       </div>
     </form>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var projectId = "{{ project.id if project else '' }}";
+  if (!projectId) return;
+
+  // Date picker facades (DD/MM/YYYY display + native picker)
+  ["orderDate", "deadlineDate"].forEach(function (field) {
+    var input = document.getElementById(field + "-input");
+    var display = document.getElementById(field + "-display");
+    var wrapper = document.querySelector('[data-date-facade="' + field + '"]');
+    if (!input || !display) return;
+
+    function syncDisplay() {
+      var val = (input.value || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        var parts = val.split("-");
+        display.textContent = parts[2] + "/" + parts[1] + "/" + parts[0];
+        display.classList.remove("text-stone-600");
+        display.classList.add("text-white");
+      } else {
+        display.textContent = "DD/MM/YYYY";
+        display.classList.remove("text-white");
+        display.classList.add("text-stone-600");
+      }
+    }
+
+    input.addEventListener("change", syncDisplay);
+    if (wrapper) {
+      wrapper.addEventListener("click", function (e) {
+        if (e.target === input) return;
+        try {
+          if (typeof input.showPicker === "function") input.showPicker();
+        } catch (err) {}
+      });
+    }
+  });
+
+  // Save button loading feedback
+  var form = document.getElementById("edit-project-form");
+  var saveBtn = document.getElementById("save-project-btn");
+  var saveLabel = document.getElementById("save-project-label");
+  var saveIcon = document.getElementById("save-project-icon");
+  if (form && saveBtn) {
+    form.addEventListener("submit", function () {
+      saveBtn.disabled = true;
+      saveBtn.classList.add("opacity-70", "cursor-not-allowed");
+      if (saveLabel) saveLabel.textContent = "Saving...";
+      if (saveIcon) {
+        saveIcon.textContent = "sync";
+        saveIcon.classList.add("animate-spin");
+      }
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function renderGalleryItem(item) {
+    var url = escapeHtml(item.url);
+    var name = escapeHtml(item.name || "Asset");
+    var lower = String(item.url || "").toLowerCase();
+    var isVideo = item.type === "video" || lower.endsWith(".mp4") || lower.indexOf("/video/upload/") !== -1;
+    var isDoc = item.type === "document" || lower.endsWith(".pdf") || lower.endsWith(".zip");
+    var inner = isVideo
+      ? '<div class="w-full h-full flex flex-col items-center justify-center"><span class="material-symbols-outlined text-[#fce003] text-2xl">play_circle</span><span class="text-[8px] font-black text-stone-400 uppercase tracking-widest mt-1">Video</span></div>'
+      : isDoc
+        ? '<div class="w-full h-full flex flex-col items-center justify-center px-2 text-center"><span class="material-symbols-outlined text-amber-400 text-2xl">description</span><span class="text-[8px] font-bold text-stone-400 uppercase tracking-wider mt-1 truncate max-w-full">' + name + '</span></div>'
+        : '<img src="' + url + '" alt="' + name + '" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />';
+
+    return (
+      '<div class="group relative aspect-square rounded-xl bg-stone-900 border border-white/5 overflow-hidden shadow-xl" data-asset-url="' + url + '">' +
+        inner +
+        '<div class="absolute bottom-1.5 left-1.5 z-20">' +
+          '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="w-6 h-6 rounded-md bg-black/70 backdrop-blur-md hover:bg-black/90 text-white flex items-center justify-center transition-all border border-white/10 shadow-lg" title="View Full">' +
+            '<span class="material-symbols-outlined text-[12px]">visibility</span>' +
+          '</a>' +
+        '</div>' +
+        '<div class="absolute bottom-1.5 right-1.5 z-20">' +
+          '<button type="button" data-delete-asset="' + url + '" class="w-6 h-6 rounded-md bg-red-500/70 backdrop-blur-md hover:bg-red-500 text-white flex items-center justify-center transition-all border border-red-500/20 shadow-lg cursor-pointer" title="Delete Asset">' +
+            '<span class="material-symbols-outlined text-[12px]">delete</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderCadItem(item) {
+    var url = escapeHtml(item.url);
+    var name = escapeHtml(item.name || "CAD File");
+    return (
+      '<div class="flex items-center justify-between gap-3 bg-stone-950/60 border border-white/10 rounded-lg px-3.5 py-2.5" data-asset-url="' + url + '">' +
+        '<div class="flex items-center gap-2.5 min-w-0">' +
+          '<span class="material-symbols-outlined text-[#fce003] text-lg shrink-0">deployed_code</span>' +
+          '<span class="text-xs font-mono text-white truncate">' + name + '</span>' +
+        '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' +
+          '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold uppercase tracking-wider text-stone-400 hover:text-white px-2 py-1 rounded bg-white/5">Open</a>' +
+          '<button type="button" data-delete-asset="' + url + '" class="text-[10px] font-bold uppercase tracking-wider text-red-400 hover:text-red-300 px-2 py-1 rounded bg-red-500/10 cursor-pointer">Delete</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  async function uploadFiles(files, statusEl, targetContainer, isCad) {
+    if (!files || !files.length) return;
+    if (statusEl) {
+      statusEl.textContent = "Uploading " + files.length + " file" + (files.length > 1 ? "s" : "") + "...";
+      statusEl.className = "text-[10px] font-bold uppercase tracking-wider text-[#fce003]";
+    }
+    var okCount = 0;
+    var lastErr = "";
+    for (var i = 0; i < files.length; i++) {
+      var fd = new FormData();
+      fd.append("file", files[i]);
+      try {
+        var res = await fetch("/projects/" + encodeURIComponent(projectId) + "/upload-asset", {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: fd
+        });
+        var data = await res.json();
+        if (data && data.success && data.asset && targetContainer) {
+          var isAssetCad = data.asset.type === "cad";
+          var container = isAssetCad ? document.getElementById("edit-cad-list") : document.getElementById("edit-asset-grid");
+          if (container) {
+            container.insertAdjacentHTML("beforeend", isAssetCad ? renderCadItem(data.asset) : renderGalleryItem(data.asset));
+          }
+          okCount++;
+        } else {
+          lastErr = (data && data.error) || "Upload failed";
+        }
+      } catch (err) {
+        lastErr = "Network error while uploading";
+      }
+    }
+    if (statusEl) {
+      if (lastErr && okCount === 0) {
+        statusEl.textContent = lastErr;
+        statusEl.className = "text-[10px] font-bold uppercase tracking-wider text-red-400";
+      } else {
+        statusEl.textContent = okCount + " uploaded";
+        statusEl.className = "text-[10px] font-bold uppercase tracking-wider text-emerald-400";
+      }
+    }
+  }
+
+  var mediaInput = document.getElementById("edit-media-file-input");
+  if (mediaInput) {
+    mediaInput.addEventListener("change", function () {
+      uploadFiles(mediaInput.files, document.getElementById("media-upload-status"), document.getElementById("edit-asset-grid"), false);
+      mediaInput.value = "";
+    });
+  }
+
+  var cadInput = document.getElementById("edit-cad-file-input");
+  if (cadInput) {
+    cadInput.addEventListener("change", function () {
+      uploadFiles(cadInput.files, document.getElementById("cad-upload-status"), document.getElementById("edit-cad-list"), true);
+      cadInput.value = "";
+    });
+  }
+
+  // Delete asset handler (delegated to form so SPA navigation does not leak listeners)
+  if (form) form.addEventListener("click", async function (e) {
+    var btn = e.target.closest("[data-delete-asset]");
+    if (!btn) return;
+    var url = btn.getAttribute("data-delete-asset");
+    if (!url) return;
+    if (!window.confirm("Are you sure you want to delete this asset?")) return;
+    btn.disabled = true;
+    try {
+      var fd = new FormData();
+      fd.append("url", url);
+      var res = await fetch("/projects/" + encodeURIComponent(projectId) + "/delete-asset", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: fd
+      });
+      var data = await res.json();
+      if (data && data.success) {
+        var card = btn.closest("[data-asset-url]");
+        if (card) card.remove();
+      } else {
+        btn.disabled = false;
+        window.alert((data && data.error) || "Failed to delete asset.");
+      }
+    } catch (err) {
+      btn.disabled = false;
+      window.alert("Network error while deleting asset.");
+    }
+  });
+})();
+</script>
 {% endblock %}
