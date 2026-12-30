@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from app.auth import _AuthRedirectException, auth_redirect_handler, set_session_cookie
-from app.config import BASE_DIR
+from app.config import BASE_DIR, settings as app_settings
 from app.routers import (
     api_v1,
     auth,
@@ -25,6 +25,28 @@ app = FastAPI(title="CADONCE Python Dashboard", version="2.0.0")
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.add_exception_handler(_AuthRedirectException, auth_redirect_handler)
+
+for _router_mod in (
+    api_v1,
+    auth,
+    clients,
+    dashboard,
+    developers,
+    gst,
+    homepage_editor,
+    inbox,
+    incoming_orders,
+    invoices,
+    portfolio,
+    projects,
+    settings,
+    studio,
+    team,
+    transfer,
+):
+    _tpl = getattr(_router_mod, "templates", None)
+    if _tpl is not None:
+        _tpl.env.globals["ga_id"] = app_settings.GA_ID
 
 
 @app.middleware("http")

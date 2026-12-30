@@ -421,6 +421,14 @@
         history.pushState({ cadonceSpa: true, url: finalUrlObj.href }, "", finalUrlObj.href);
       }
 
+      if (typeof window.gtag === "function" && window.CADONCE_GA_ID) {
+        window.gtag("config", window.CADONCE_GA_ID, {
+          page_path: finalUrlObj.pathname + finalUrlObj.search,
+          page_location: finalUrlObj.href,
+          page_title: doc.title || document.title,
+        });
+      }
+
       window.setInterval = function () {
         const id = nativeSetInterval.apply(window, arguments);
         pageIntervals.push(id);

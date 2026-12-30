@@ -24,6 +24,19 @@
     };
   </script>
   <link rel="stylesheet" href="/static/css/cadonce.css?v=2" />
+  {% if ga_id %}
+  <!-- Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id }}"></script>
+  <script>
+    window.CADONCE_GA_ID = {{ ga_id | tojson }};
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', {{ ga_id | tojson }}, {
+      page_path: window.location.pathname,
+    });
+  </script>
+  {% endif %}
   {% block head_extra %}{% endblock %}
 </head>
 <body class="bg-background text-on-surface antialiased min-h-full">
@@ -40,7 +53,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <script src="/static/js/app.js?v=4"></script>
+  <script src="/static/js/app.js?v=5"></script>
   <div id="cadonce-page-scripts">{% block scripts %}{% endblock %}</div>
 </body>
 </html>
